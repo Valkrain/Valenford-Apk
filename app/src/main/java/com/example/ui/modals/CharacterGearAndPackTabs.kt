@@ -1,0 +1,422 @@
+package com.example.ui.modals
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.game.GameUiSnapshot
+import com.example.game.GameViewModel
+import com.example.game.data.*
+import com.example.game.model.*
+import com.example.ui.canvas.ItemSpriteCanvas
+import com.example.ui.canvas.PaperdollCanvas
+import com.example.ui.theme.*
+import kotlin.math.roundToInt
+
+@Composable
+fun GearPaperdollTab(
+    viewModel: GameViewModel,
+    uiState: GameUiSnapshot,
+) {
+    val t = LocalUiTokens.current
+    val player = viewModel.session.player
+    val slots = EquipSlot.entries
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        // Paperdoll + Secondary Loadout Swap
+        RpgPanelCard(modifier = Modifier.fillMaxWidth(), accentBorder = true) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(136.dp)
+                        .clip(RoundedCornerShape(t.radiusMd))
+                        .background(t.bgCanvas)
+                        .border(1.dp, t.borderDefault, RoundedCornerShape(t.radiusMd)),
+                ) {
+                    PaperdollCanvas(
+                        appearance = player.appearance,
+                        equipment = player.equipment,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(t.formatTitle("Equipped Arsenal"), style = MaterialTheme.typography.titleSmall, color = t.textTitle)
+                    Text("Secondary Loadout (Quick Swap)", style = MaterialTheme.typography.labelMedium, color = t.textMuted)
+                    Text(
+                        "Alt Weapon: ${player.altWeapon?.name ?: "None"}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = t.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        "Alt Offhand: ${player.altOffhand?.name ?: "None"}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = t.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        RpgPrimaryButton(
+                            text = "Swap Loadout",
+                            compact = true,
+                            onClick = { viewModel.swapLoadout() },
+                            leadingIcon = { Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(15.dp)) },
+                            modifier = Modifier.testTag("gear_swap_loadout"),
+                        )
+                        if (player.altWeapon != null) {
+                            RpgOutlineButton(
+                                text = "Clear Alt Wep",
+                                compact = true,
+                                onClick = { viewModel.unequipSlot(EquipSlot.WEAPON, fromSecondary = true) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // All 10 Equipment Slots
+        slots.forEach { slot ->
+            val item = player.equipment[slot]
+            val worn = isItemWorn(item)
+            RpgPanelCard(
+                modifier = Modifier.fillMaxWidth(),
+                accentBorder = worn,
+                contentPadding = PaddingValues(10.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(t.radiusSm))
+                            .background(t.bgCanvas)
+                            .border(1.dp, if (item != null) qualityColor(item.quality, item.isSuperior).copy(alpha = 0.6f) else t.borderSubtle, RoundedCornerShape(t.radiusSm)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (item?.visuals != null) {
+                            ItemSpriteCanvas(visuals = item.visuals, modifier = Modifier.fillMaxSize())
+                        } else {
+                            Text(slot.wire.take(3).uppercase(), fontFamily = JetBrainsMonoFamily, fontSize = 10.sp, color = t.textDim)
+                        }
+                    }
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(slot.wire.uppercase(), style = MaterialTheme.typography.labelSmall, color = t.textDim)
+                            if (item != null) {
+                                Text(
+                                    text = item.name,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = qualityColor(item.quality, item.isSuperior),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            } else {
+                                Text("Empty Slot", style = MaterialTheme.typography.bodySmall, color = t.textDim)
+                            }
+                        }
+                        if (item != null) {
+                            val stats = buildItemStatsLine(item)
+                            if (stats.isNotEmpty()) {
+                                Text(stats, style = MaterialTheme.typography.bodySmall, color = t.textSecondary)
+                            }
+                            if (item.maxDurability != null) {
+                                val dur = item.durability ?: item.maxDurability!!
+                                val durColor = if (worn) RpgColors.HpBright else if (dur < item.maxDurability!! * 0.35) RpgColors.Orange else t.textMuted
+                                Text(
+                                    "Durability: $dur/${item.maxDurability}${if (worn) " (WORN -30%)" else ""}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = durColor,
+                                )
+                            }
+                            item.enchantment?.let { ench ->
+                                Text("Enchant: ${ench.label}", style = MaterialTheme.typography.bodySmall, color = RpgColors.Violet)
+                            }
+                        }
+                    }
+
+                    if (item != null) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (item.maxDurability != null && (item.durability ?: item.maxDurability!!) < item.maxDurability!!) {
+                                RpgOutlineButton(
+                                    text = "Repair",
+                                    compact = true,
+                                    onClick = { viewModel.repairItem(item) },
+                                )
+                            }
+                            RpgOutlineButton(
+                                text = "Remove",
+                                compact = true,
+                                onClick = { viewModel.unequipSlot(slot, fromSecondary = false) },
+                                modifier = Modifier.testTag("unequip_${slot.wire}"),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun InventoryPackTab(
+    viewModel: GameViewModel,
+    uiState: GameUiSnapshot,
+) {
+    val t = LocalUiTokens.current
+    val player = viewModel.session.player
+    var filter by remember { mutableStateOf("all") }
+
+    val filters = listOf(
+        "all" to "All (${player.inventory.size})",
+        "equipment" to "Gear",
+        "consumable" to "Consumables",
+        "resource" to "Materials",
+        "quest" to "Quest",
+    )
+
+    val shown = player.inventory.filter { item ->
+        when (filter) {
+            "equipment" -> item.category == ItemCategory.EQUIPMENT
+            "consumable" -> item.category == ItemCategory.CONSUMABLE
+            "resource" -> item.category == ItemCategory.RESOURCE
+            "quest" -> item.category == ItemCategory.QUEST
+            else -> true
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        // Carry Weight Bar + Filters
+        RpgPanelCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "Pack Weight: ${uiState.carryWeightLb} / ${uiState.maxCarryWeightLb} lb",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = parseComposeColor(uiState.encumbrance.colorHex),
+                )
+                RpgChipBadge("${uiState.encumbrance.label} (${uiState.encumbrance.pct}%)", color = parseComposeColor(uiState.encumbrance.colorHex))
+            }
+            Spacer(Modifier.height(5.dp))
+            RpgProgressBar(
+                progress = uiState.encumbrance.ratio.toFloat().coerceAtMost(1f),
+                color = parseComposeColor(uiState.encumbrance.colorHex),
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            filters.forEach { (key, label) ->
+                RpgTabPill(label = label, selected = filter == key, onClick = { filter = key })
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (shown.isEmpty()) {
+                RpgPanelCard(modifier = Modifier.fillMaxWidth()) {
+                    Text("No items in this pack category.", style = MaterialTheme.typography.bodyMedium, color = t.textMuted)
+                }
+            } else {
+                shown.forEach { item ->
+                    val equippedInSlot = item.slot?.let { player.equipment[it] }
+                    val deltas = getItemComparisonDeltas(item, equippedInSlot)
+                    val unitWeight = getItemUnitWeight(item)
+                    val totalWeight = ((unitWeight * item.quantity) * 10.0).roundToInt() / 10.0
+
+                    RpgPanelCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        accentBorder = item.isUnidentified || item.locked,
+                        contentPadding = PaddingValues(10.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(t.radiusSm))
+                                    .background(t.bgCanvas)
+                                    .border(1.dp, qualityColor(item.quality, item.isSuperior).copy(alpha = 0.55f), RoundedCornerShape(t.radiusSm)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (item.visuals != null) {
+                                    ItemSpriteCanvas(visuals = item.visuals, modifier = Modifier.fillMaxSize())
+                                } else {
+                                    Text(
+                                        text = if (item.stackable) "x${item.quantity}" else item.category.wire.take(3).uppercase(),
+                                        fontFamily = JetBrainsMonoFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 11.sp,
+                                        color = t.accentText,
+                                    )
+                                }
+                            }
+
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(
+                                        text = if (item.quantity > 1) "${item.name} x${item.quantity}" else item.name,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = if (item.isUnidentified) RpgColors.Violet else qualityColor(item.quality, item.isSuperior),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                    Text("${totalWeight} lb", style = MaterialTheme.typography.labelSmall, color = t.textDim)
+                                }
+
+                                val stats = buildItemStatsLine(item)
+                                if (stats.isNotEmpty()) {
+                                    Text(stats, style = MaterialTheme.typography.bodySmall, color = t.textPrimary)
+                                }
+
+                                if (deltas != null && deltas.hasEquipped) {
+                                    val parts = mutableListOf<String>()
+                                    if (deltas.dmgDelta != 0) parts += "DMG ${if (deltas.dmgDelta > 0) "+" else ""}${deltas.dmgDelta}"
+                                    if (deltas.armorDelta != 0) parts += "ARM ${if (deltas.armorDelta > 0) "+" else ""}${deltas.armorDelta}"
+                                    if (deltas.magicDelta != 0) parts += "MAG ${if (deltas.magicDelta > 0) "+" else ""}${deltas.magicDelta}"
+                                    if (parts.isNotEmpty()) {
+                                        val positive = (deltas.dmgDelta + deltas.armorDelta + deltas.magicDelta) >= 0
+                                        Text(
+                                            "vs Equipped: ${parts.joinToString(" · ")}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (positive) RpgColors.EmeraldLight else RpgColors.Orange,
+                                        )
+                                    }
+                                }
+
+                                Text(item.description, style = MaterialTheme.typography.bodySmall, color = t.textMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+
+                                Spacer(Modifier.height(4.dp))
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    when {
+                                        item.isUnidentified -> {
+                                            RpgPrimaryButton(
+                                                text = "Identify",
+                                                compact = true,
+                                                accentColor = RpgColors.Violet,
+                                                onClick = { viewModel.identifyRelic(item) },
+                                            )
+                                        }
+                                        item.category == ItemCategory.EQUIPMENT -> {
+                                            RpgPrimaryButton(
+                                                text = "Equip",
+                                                compact = true,
+                                                onClick = { viewModel.equipItem(item, asSecondary = false) },
+                                            )
+                                            if (item.slot == EquipSlot.WEAPON || item.slot == EquipSlot.OFFHAND) {
+                                                RpgOutlineButton(
+                                                    text = "Alt",
+                                                    compact = true,
+                                                    onClick = { viewModel.equipItem(item, asSecondary = true) },
+                                                )
+                                            }
+                                        }
+                                        item.category == ItemCategory.CONSUMABLE -> {
+                                            RpgPrimaryButton(
+                                                text = "Use",
+                                                compact = true,
+                                                accentColor = RpgColors.Emerald,
+                                                onClick = { viewModel.usePackItem(item) },
+                                            )
+                                        }
+                                        else -> Unit
+                                    }
+
+                                    IconButton(
+                                        onClick = { viewModel.toggleLockItem(item) },
+                                        modifier = Modifier.size(40.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = if (item.locked) Icons.Default.Lock else Icons.Default.LockOpen,
+                                            contentDescription = if (item.locked) "Unlock Item" else "Lock Item",
+                                            tint = if (item.locked) RpgColors.Gold else t.textDim,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+
+                                    if (!item.locked && item.category != ItemCategory.QUEST) {
+                                        RpgOutlineButton(
+                                            text = "Drop",
+                                            compact = true,
+                                            textColor = RpgColors.HpBright,
+                                            onClick = { viewModel.dropItem(item) },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+fun buildItemStatsLine(item: GameItem): String {
+    val parts = mutableListOf<String>()
+    val range = getItemDamageRange(item)
+    if (range.second > 0) parts += "DMG ${range.first}-${range.second}"
+    if ((item.armor ?: 0) > 0) parts += "ARM +${item.armor}"
+    if ((item.magicBonus ?: 0) > 0) parts += "MAG +${item.magicBonus}"
+    if ((item.critBonus ?: 0.0) > 0.0) parts += "CRIT +${(item.critBonus!! * 100).roundToInt()}%"
+    if (item.healHp != null) parts += "+${item.healHp} HP"
+    if (item.healMp != null) parts += "+${item.healMp} MP"
+    if (item.restoreFood != null) parts += "+${item.restoreFood} Food"
+    if (item.restoreWater != null) parts += "+${item.restoreWater} Water"
+    if (item.buffLabel != null) parts += "Buff: ${item.buffLabel}"
+    return parts.joinToString(" · ")
+}

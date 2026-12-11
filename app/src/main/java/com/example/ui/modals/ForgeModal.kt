@@ -1,0 +1,604 @@
+package com.example.ui.modals
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.game.ForgeTab
+import com.example.game.GameUiSnapshot
+import com.example.game.GameViewModel
+import com.example.game.data.*
+import com.example.game.engine.SMELT_RECIPES
+import com.example.game.engine.getAvailableResourceQty
+import com.example.game.model.*
+import com.example.ui.canvas.ItemSpriteCanvas
+import com.example.ui.canvas.PaperdollCanvas
+import com.example.ui.theme.*
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+@Composable
+fun ForgeModal(
+    viewModel: GameViewModel,
+    uiState: GameUiSnapshot,
+    onClose: () -> Unit,
+) {
+    val t = LocalUiTokens.current
+    val player = viewModel.session.player
+    val nearBank = uiState.proximity.nearAnvilOrBank
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.68f))
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize().widthIn(max = 720.dp),
+            shape = RoundedCornerShape(t.radiusLg),
+            color = t.modalBg,
+            border = BorderStroke(1.5.dp, t.accentBorder),
+        ) {
+            Column(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Header
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = t.formatTitle("Valenford Guild Forge"),
+                            color = t.textTitle,
+                            fontFamily = t.displayFontFamily(),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                        )
+                        Text(
+                            text = if (nearBank) "Linked to Guild Bank Materials · Gold: ${player.gold}g" else "Field Pack Materials Only · Gold: ${player.gold}g",
+                            color = if (nearBank) RpgColors.EmeraldLight else t.textMuted,
+                            fontFamily = JetBrainsMonoFamily,
+                            fontSize = 10.5.sp,
+                        )
+                    }
+                    IconButton(onClick = onClose, modifier = Modifier.testTag("forge_close_button")) {
+                        Icon(Icons.Default.Close, contentDescription = "Close Forge", tint = t.textSecondary)
+                    }
+                }
+
+                // 5 Forge Tabs
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    ForgeTab.entries.forEach { tab ->
+                        RpgTabPill(
+                            label = tab.label,
+                            selected = uiState.forgeTab == tab,
+                            onClick = { viewModel.setForgeTab(tab) },
+                            modifier = Modifier.testTag("forge_tab_${tab.name.lowercase()}"),
+                        )
+                    }
+                }
+
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    when (uiState.forgeTab) {
+                        ForgeTab.FORGE -> CustomForgeTab(viewModel, uiState, nearBank)
+                        ForgeTab.SMELT -> SmeltTab(viewModel, uiState, nearBank)
+                        ForgeTab.CRAFT -> FieldCraftTab(viewModel, uiState, nearBank)
+                        ForgeTab.REPAIR -> RepairAndSalvageTab(viewModel, uiState)
+                        ForgeTab.RUNECRAFT -> RunecraftTab(viewModel, uiState, nearBank)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CustomForgeTab(
+    viewModel: GameViewModel,
+    uiState: GameUiSnapshot,
+    nearBank: Boolean,
+) {
+    val t = LocalUiTokens.current
+    val player = viewModel.session.player
+    var selectedBpIdx by remember { mutableIntStateOf(2) } // Broadsword default
+    val bp = FORGE_BLUEPRINTS[selectedBpIdx.coerceIn(FORGE_BLUEPRINTS.indices)]
+    var selectedMat by remember(bp.archetype) { mutableStateOf(bp.allowedMaterials.first()) }
+    var selectedStyle by remember { mutableStateOf(VisualStyle.CLASSIC) }
+    var selectedTrim by remember { mutableStateOf(TrimStyle.BRASS) }
+    var selectedDye by remember { mutableStateOf(DYE_PALETTE.first().hex) }
+    var customName by remember { mutableStateOf("") }
+    var lastForged by remember { mutableStateOf<GameItem?>(null) }
+
+    val matDef = MATERIALS.getValue(selectedMat)
+    val mainResId = MATERIAL_TO_RESOURCE_ID[selectedMat] ?: "copper_ingot"
+    val skillLvl = player.skills[bp.craftSkill] ?: 0.0
+    val haveMain = getAvailableResourceQty(player, mainResId, nearBank)
+    val sec = bp.secondaryRes
+    val haveSec = if (sec != null) getAvailableResourceQty(player, sec.first, nearBank) else 999
+    val canForge = skillLvl >= matDef.skillRequired && haveMain >= bp.costQty && (sec == null || haveSec >= sec.third)
+
+    val odds = getCraftingMasteryOdds(skillLvl, matDef.skillRequired)
+    val ranges = getBlueprintAttributeRanges(bp.archetype, selectedMat, selectedStyle, odds.tierSteps)
+    val previewVisuals = ItemVisuals(bp.archetype, selectedMat, selectedStyle, selectedTrim, selectedDye)
+    val previewEquipment = remember(uiState.revision, bp, selectedMat, selectedStyle, selectedTrim, selectedDye) {
+        player.equipment.toMutableMap().apply {
+            put(
+                bp.slot,
+                GameItem(
+                    id = "preview", templateId = "preview", name = bp.name,
+                    category = ItemCategory.EQUIPMENT, slot = bp.slot, visuals = previewVisuals,
+                ),
+            )
+        }
+    }
+
+    LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Live Preview + Mastery Odds
+        item {
+            RpgPanelCard(elevated = true, accentBorder = true) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(76.dp)
+                            .clip(RoundedCornerShape(t.radiusMd))
+                            .background(t.bgCanvas)
+                            .border(1.dp, t.borderStrong, RoundedCornerShape(t.radiusMd)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ItemSpriteCanvas(visuals = previewVisuals, modifier = Modifier.size(64.dp))
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(76.dp)
+                            .clip(RoundedCornerShape(t.radiusMd))
+                            .background(t.bgCanvas)
+                            .border(1.dp, t.borderStrong, RoundedCornerShape(t.radiusMd)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        PaperdollCanvas(appearance = player.appearance, equipment = previewEquipment, modifier = Modifier.size(72.dp))
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            text = "${matDef.name} ${bp.name}",
+                            color = t.textTitle,
+                            fontFamily = CinzelFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                        )
+                        Text(
+                            text = "${getSkillDisplayName(bp.craftSkill)} ${skillLvl.roundToInt()} (Req ${matDef.skillRequired.roundToInt()})",
+                            color = if (skillLvl >= matDef.skillRequired) RpgColors.EmeraldLight else RpgColors.HpBright,
+                            fontFamily = JetBrainsMonoFamily,
+                            fontSize = 10.5.sp,
+                        )
+                        val statSummary = buildList {
+                            if (ranges.normalMaxDmg.second > 0) add("DMG ${ranges.normalMinDmg.first}-${ranges.normalMaxDmg.second}")
+                            if (ranges.normalArmor.second > 0) add("DEF ${ranges.normalArmor.first}-${ranges.normalArmor.second}")
+                            if (ranges.normalMagic.second > 0) add("ARC +${ranges.normalMagic.first}-${ranges.normalMagic.second}")
+                        }.joinToString(" · ")
+                        Text(statSummary.ifEmpty { bp.description }, color = t.textPrimary, fontFamily = JetBrainsMonoFamily, fontSize = 10.5.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            RpgChipBadge("Superior ${(odds.superiorChance * 100).roundToInt()}%", RpgColors.Cyan)
+                            RpgChipBadge("Enchant ${(odds.enchantChance * 100).roundToInt()}%", RpgColors.Violet)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Blueprint Picker
+        item {
+            RpgPanelCard {
+                Text("1. Blueprint (${FORGE_BLUEPRINTS.size})", color = t.accentText, fontFamily = CinzelFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    FORGE_BLUEPRINTS.forEachIndexed { idx, candidate ->
+                        RpgTabPill(
+                            label = candidate.name,
+                            selected = idx == selectedBpIdx,
+                            onClick = { selectedBpIdx = idx },
+                            badge = candidate.slot.wire.uppercase().take(3),
+                        )
+                    }
+                }
+            }
+        }
+
+        // Material Picker
+        item {
+            RpgPanelCard {
+                Text("2. Material", color = t.accentText, fontFamily = CinzelFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    bp.allowedMaterials.forEach { mId ->
+                        val md = MATERIALS.getValue(mId)
+                        val rId = MATERIAL_TO_RESOURCE_ID[mId] ?: ""
+                        val qty = getAvailableResourceQty(player, rId, nearBank)
+                        RpgOutlineButton(
+                            text = "${md.name} ($qty/${bp.costQty})",
+                            selected = mId == selectedMat,
+                            compact = true,
+                            onClick = { selectedMat = mId },
+                            borderColor = if (mId == selectedMat) parseComposeColor(md.highlightColor, t.accent) else null,
+                        )
+                    }
+                }
+                if (sec != null) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Secondary Required: ${sec.second} ($haveSec/${sec.third})",
+                        color = if (haveSec >= sec.third) RpgColors.EmeraldLight else RpgColors.HpBright,
+                        fontFamily = JetBrainsMonoFamily,
+                        fontSize = 10.5.sp,
+                    )
+                }
+            }
+        }
+
+        // Style, Trim & Dye Customization
+        item {
+            RpgPanelCard {
+                Text("3. Craft Style, Trim & Dye", color = t.accentText, fontFamily = CinzelFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Spacer(Modifier.height(6.dp))
+                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    VISUAL_STYLES.forEach { st ->
+                        RpgOutlineButton(text = st.name, selected = st.id == selectedStyle, compact = true, onClick = { selectedStyle = st.id })
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    TRIM_STYLES.forEach { tr ->
+                        RpgOutlineButton(text = tr.name, selected = tr.id == selectedTrim, compact = true, onClick = { selectedTrim = tr.id })
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Dye:", color = t.textMuted, fontSize = 11.sp)
+                    DYE_PALETTE.forEach { dye ->
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(parseComposeColor(dye.hex))
+                                .border(if (selectedDye == dye.hex) 2.5.dp else 1.dp, if (selectedDye == dye.hex) t.accentText else t.borderStrong, CircleShape)
+                                .clickable { selectedDye = dye.hex },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = customName,
+                    onValueChange = { if (it.length <= 28) customName = it },
+                    label = { Text("Custom Inscription Name (Optional)", fontSize = 11.sp) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("forge_custom_name_input"),
+                )
+            }
+        }
+
+        // Forge Action Button + Result Banner
+        item {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                RpgPrimaryButton(
+                    text = if (canForge) "Strike Anvil & Forge ${bp.name}" else "Missing Skill or Materials",
+                    enabled = canForge,
+                    onClick = {
+                        lastForged = viewModel.forgeItem(
+                            blueprint = bp,
+                            material = selectedMat,
+                            style = selectedStyle,
+                            trim = selectedTrim,
+                            dyeColor = selectedDye,
+                            customName = customName.trim().ifEmpty { null },
+                        )
+                    },
+                    modifier = Modifier.weight(1f).testTag("forge_strike_button"),
+                )
+            }
+            lastForged?.let { crafted ->
+                Spacer(Modifier.height(6.dp))
+                RpgPanelCard(accentBorder = true) {
+                    Text("Forged: ${crafted.name}", color = qualityColor(crafted.quality, crafted.isSuperior), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(buildItemStatsLine(crafted), color = t.textSecondary, fontFamily = JetBrainsMonoFamily, fontSize = 11.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SmeltTab(
+    viewModel: GameViewModel,
+    uiState: GameUiSnapshot,
+    nearBank: Boolean,
+) {
+    val t = LocalUiTokens.current
+    val player = viewModel.session.player
+    val bs = player.skills[SkillId.BLACKSMITHING] ?: 0.0
+
+    LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(SMELT_RECIPES, key = { it.id }) { rec ->
+            val maxBatch = rec.inputs.minOfOrNull { (tid, qty) ->
+                getAvailableResourceQty(player, tid, nearBank) / max(1, qty)
+            } ?: 0
+            val canSmelt = bs >= rec.minSkill && maxBatch >= 1
+            RpgPanelCard {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(rec.name, color = t.textPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text(
+                            text = "Blacksmithing ${rec.minSkill.toInt()}+ · Inputs: " +
+                                rec.inputs.joinToString(" + ") { (tid, q) ->
+                                    "${q}x ${getItemDisplayName(tid)} (${getAvailableResourceQty(player, tid, nearBank)})"
+                                },
+                            color = if (canSmelt) t.textSecondary else RpgColors.HpBright,
+                            fontFamily = JetBrainsMonoFamily,
+                            fontSize = 10.5.sp,
+                        )
+                    }
+                    RpgPrimaryButton(
+                        text = "x1",
+                        enabled = canSmelt,
+                        compact = true,
+                        onClick = { viewModel.smelt(rec.id) },
+                        modifier = Modifier.testTag("smelt_${rec.id}_x1"),
+                    )
+                    if (maxBatch >= 5) {
+                        RpgOutlineButton(
+                            text = "x5",
+                            enabled = canSmelt,
+                            compact = true,
+                            onClick = { repeat(5) { viewModel.smelt(rec.id) } },
+                            modifier = Modifier.testTag("smelt_${rec.id}_x5"),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FieldCraftTab(
+    viewModel: GameViewModel,
+    uiState: GameUiSnapshot,
+    nearBank: Boolean,
+) {
+    val t = LocalUiTokens.current
+    val player = viewModel.session.player
+    val categories = remember { listOf("All") + FIELD_CRAFT_RECIPES.map { it.categoryLabel }.distinct() }
+    var selectedCat by remember { mutableStateOf("All") }
+    val filtered = remember(selectedCat) {
+        if (selectedCat == "All") FIELD_CRAFT_RECIPES else FIELD_CRAFT_RECIPES.filter { it.categoryLabel == selectedCat }
+    }
+
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            categories.forEach { cat ->
+                RpgTabPill(label = cat, selected = selectedCat == cat, onClick = { selectedCat = cat })
+            }
+        }
+        LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            items(filtered, key = { it.id }) { rec ->
+                val sk = player.skills[rec.skillUsed] ?: 0.0
+                val maxBatch = rec.inputs.minOfOrNull { (tid, _, q) ->
+                    getAvailableResourceQty(player, tid, nearBank) / max(1, q)
+                } ?: 0
+                val canCraft = sk >= rec.minSkill && maxBatch >= 1
+                RpgPanelCard {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("${rec.name} (x${rec.outputQty})", color = t.textPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                RpgChipBadge(rec.categoryLabel, t.accentText)
+                            }
+                            Text(rec.description, color = t.textMuted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                text = "${getSkillDisplayName(rec.skillUsed)} ${rec.minSkill.toInt()}+ · " +
+                                    rec.inputs.joinToString(" + ") { (tid, lbl, q) ->
+                                        "${q}x $lbl (${getAvailableResourceQty(player, tid, nearBank)})"
+                                    },
+                                color = if (canCraft) RpgColors.EmeraldLight else RpgColors.HpBright,
+                                fontFamily = JetBrainsMonoFamily,
+                                fontSize = 10.sp,
+                            )
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            RpgPrimaryButton(
+                                text = "Craft",
+                                enabled = canCraft,
+                                compact = true,
+                                onClick = { viewModel.craftSupply(rec.id) },
+                                modifier = Modifier.testTag("craft_${rec.id}"),
+                            )
+                            if (maxBatch >= 5) {
+                                RpgOutlineButton(
+                                    text = "x5",
+                                    enabled = canCraft,
+                                    compact = true,
+                                    onClick = { repeat(5) { viewModel.craftSupply(rec.id) } },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RepairAndSalvageTab(
+    viewModel: GameViewModel,
+    uiState: GameUiSnapshot,
+) {
+    val t = LocalUiTokens.current
+    val player = viewModel.session.player
+    val damagedGear = remember(uiState.revision) {
+        (player.equipment.values + player.inventory.filter { it.category == ItemCategory.EQUIPMENT })
+            .filter { it.maxDurability != null && (it.durability ?: it.maxDurability!!) < it.maxDurability!! }
+    }
+    val salvageable = remember(uiState.revision) {
+        player.inventory.filter { it.category == ItemCategory.EQUIPMENT && !it.isUnidentified }
+    }
+
+    LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                RpgPrimaryButton(
+                    text = "Repair All (${damagedGear.size})",
+                    enabled = damagedGear.isNotEmpty(),
+                    compact = true,
+                    onClick = { viewModel.repairAll() },
+                    modifier = Modifier.weight(1f).testTag("forge_repair_all_button"),
+                )
+                RpgOutlineButton(
+                    text = "Salvage Standard Gear",
+                    enabled = salvageable.any { !it.locked && (it.quality == QualityTier.STANDARD || it.quality == null) },
+                    compact = true,
+                    onClick = { viewModel.salvageBatch("standard") },
+                    modifier = Modifier.weight(1f).testTag("forge_salvage_batch_button"),
+                )
+            }
+        }
+        if (damagedGear.isNotEmpty()) {
+            item { Text("Damaged Equipment", color = t.accentText, fontFamily = CinzelFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+            items(damagedGear, key = { "rep_${it.id}" }) { item ->
+                val maxD = item.maxDurability ?: 100
+                val curD = item.durability ?: maxD
+                val cost = max(2, ((maxD - curD) * 0.25).roundToInt())
+                RpgPanelCard {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ItemSpriteCanvas(item.visuals, Modifier.size(34.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(item.name, color = qualityColor(item.quality, item.isSuperior), fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                            Text("Durability: $curD / $maxD", color = RpgColors.StamBright, fontFamily = JetBrainsMonoFamily, fontSize = 10.5.sp)
+                        }
+                        RpgPrimaryButton(text = "Repair (${cost}g)", compact = true, onClick = { viewModel.repairItem(item) })
+                    }
+                }
+            }
+        }
+        item { Text("Pack Gear to Salvage (Melt Down)", color = t.accentText, fontFamily = CinzelFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+        if (salvageable.isEmpty()) {
+            item { Text("No spare equipment in your pack.", color = t.textMuted, fontSize = 12.sp) }
+        } else {
+            items(salvageable, key = { "sal_${it.id}" }) { item ->
+                RpgPanelCard {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ItemSpriteCanvas(item.visuals, Modifier.size(34.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(item.name, color = qualityColor(item.quality, item.isSuperior), fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                            Text(buildItemStatsLine(item), color = t.textMuted, fontFamily = JetBrainsMonoFamily, fontSize = 10.sp)
+                        }
+                        RpgOutlineButton(
+                            text = if (item.locked) "Locked" else "Lock",
+                            compact = true,
+                            selected = item.locked,
+                            onClick = { viewModel.toggleLockItem(item) },
+                        )
+                        RpgOutlineButton(
+                            text = "Salvage",
+                            compact = true,
+                            enabled = !item.locked,
+                            textColor = RpgColors.Orange,
+                            onClick = { viewModel.salvageItem(item) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RunecraftTab(
+    viewModel: GameViewModel,
+    uiState: GameUiSnapshot,
+    nearBank: Boolean,
+) {
+    val t = LocalUiTokens.current
+    val player = viewModel.session.player
+    val rcLevel = player.skills[SkillId.RUNECRAFT] ?: 0.0
+    val blankStones = getAvailableResourceQty(player, "blank_runestone", nearBank)
+    val eligibleGear = remember(uiState.revision) {
+        (player.equipment.values + player.inventory.filter { it.category == ItemCategory.EQUIPMENT && !it.isUnidentified }).toList()
+    }
+    var selectedItemId by remember { mutableStateOf(eligibleGear.firstOrNull()?.id) }
+    val selectedItem = eligibleGear.firstOrNull { it.id == selectedItemId } ?: eligibleGear.firstOrNull()
+
+    LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item {
+            RpgPanelCard(elevated = true) {
+                Text("Runecraft Skill: ${rcLevel.roundToInt()} · Carved Runestones: $blankStones", color = RpgColors.Violet, fontFamily = JetBrainsMonoFamily, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                Spacer(Modifier.height(6.dp))
+                Text("Select Target Equipment:", color = t.textSecondary, fontSize = 11.5.sp)
+                Spacer(Modifier.height(4.dp))
+                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    eligibleGear.forEach { gear ->
+                        RpgTabPill(
+                            label = gear.name,
+                            selected = gear.id == selectedItem?.id,
+                            onClick = { selectedItemId = gear.id },
+                        )
+                    }
+                }
+            }
+        }
+        items(RUNE_ETCH_RECIPES, key = { it.id }) { recipe ->
+            val isWeaponTarget = selectedItem != null && (selectedItem.slot == EquipSlot.WEAPON || selectedItem.visuals?.archetype == ItemArchetype.PARRYBLADE)
+            val matchesType = selectedItem != null && ((recipe.targetType == "weapon" && isWeaponTarget) || (recipe.targetType == "armor" && !isWeaponTarget))
+            val extra = recipe.extraReagent
+            val hasExtra = extra == null || getAvailableResourceQty(player, extra.first, nearBank) >= extra.third
+            val canEtch = selectedItem != null && matchesType && rcLevel >= recipe.minRunecraft && blankStones >= 1 && hasExtra
+
+            RpgPanelCard {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("${recipe.name} (${recipe.targetType.uppercase()})", color = t.textPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text(recipe.enchantment.label, color = RpgColors.Cyan, fontFamily = JetBrainsMonoFamily, fontSize = 11.sp)
+                        val costStr = buildString {
+                            append("Req Runecraft ${recipe.minRunecraft.toInt()} · 1x Runestone")
+                            if (extra != null) append(" + ${extra.third}x ${extra.second}")
+                        }
+                        Text(costStr, color = if (canEtch) RpgColors.EmeraldLight else t.textMuted, fontFamily = JetBrainsMonoFamily, fontSize = 10.sp)
+                    }
+                    RpgPrimaryButton(
+                        text = "Etch",
+                        enabled = canEtch,
+                        compact = true,
+                        onClick = { selectedItem?.let { viewModel.etchRune(it, recipe) } },
+                        modifier = Modifier.testTag("etch_${recipe.id}"),
+                    )
+                }
+            }
+        }
+    }
+}

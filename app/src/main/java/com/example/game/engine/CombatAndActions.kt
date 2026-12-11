@@ -1,0 +1,1828 @@
+package com.example.game.engine
+
+import com.example.game.audio.CreatureAudioEvent
+import com.example.game.audio.VoiceEmotion
+import com.example.game.audio.sfx
+import com.example.game.data.*
+import com.example.game.model.*
+import com.example.game.world.BIOME_META
+import com.example.game.world.PLAYER_SPAWN
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.random.Random
+
+interface SimulationCallbacks {
+    fun onOpenDialogue(npc: NPC)
+    fun onOpenMarket(npc: NPC)
+    fun onOpenForge()
+    fun onOpenBank()
+    fun onOpenBountyBoard()
+    fun onPlayerDied(cause: String)
+    fun onSkillTracked(skillId: SkillId)
+    fun onSaveRequested(silent: Boolean)
+}
+
+fun gainSkill(
+    session: GameWorldSession,
+    skillId: SkillId,
+    rawXp: Double,
+    difficulty: Double? = null,
+    callbacks: SimulationCallbacks? = null,
+) {
+    val p = session.player
+    val prevVal = p.skills[skillId] ?: 0.0
+    if (prevVal >= 100.0) return
+
+    var effXp = rawXp
+    if (difficulty != null) {
+        val diff = prevVal - difficulty
+        val scale = when {
+            diff <= 5 -> 1.0
+            diff <= 15 -> 0.55
+            diff <= 25 -> 0.28
+            diff <= 38 -> 0.1
+            else -> 0.03
+        }
+        effXp = rawXp * scale
+    }
+
+    val tierDrag = when {
+        prevVal >= 85 -> 0.18
+        prevVal >= 65 -> 0.34
+        prevVal >= 40 -> 0.58
+        prevVal >= 18 -> 0.8
+        else -> 1.0
+    }
+    effXp = max(0.015, effXp * tierDrag)
+
+    var newVal = min(100.0, prevVal + effXp)
+    newVal = (newVal * 10.0).roundToInt() / 10.0
+    p.skills[skillId] = newVal
+    p.skillXp[skillId] = (p.skillXp[skillId] ?: 0.0) + effXp
+
+    if (skillId == SkillId.TACTICS) {
+        val nextMaxStam = 100.0 + (newVal * 0.6).toInt()
+        if (nextMaxStam > p.maxStamina) {
+            p.stamina = min(nextMaxStam, p.stamina + (nextMaxStam - p.maxStamina))
+            p.maxStamina = nextMaxStam
+        }
+    }
+
+    callbacks?.onSkillTracked(skillId)
+
+    val prevMilestone = floor(prevVal / 10.0).toInt()
+    val newMilestone = floor(newVal / 10.0).toInt()
+    if (newMilestone > prevMilestone && newVal >= 10.0) {
+        val rank = getSkillRankInfo(newVal)
+        spawnFloatingText(session, p.x, p.y - 1.3, "${getSkillDisplayName(skillId)} ${newVal.toInt()}! (${rank.current.title})", "#c89b3c", 1.8)
+        sfx.skillUp()
+        setStatus(session, "Skill Milestone! ${getSkillDisplayName(skillId)} reached ${newVal.toInt()}.0 (${rank.current.title}).")
+        awardFame(session, 5, "Mastering ${getSkillDisplayName(skillId)}")
+    }
+}
+
+fun awardFame(session: GameWorldSession, amount: Int, reason: String? = null) {
+    if (amount <= 0) return
+    val p = session.player
+    val prevTier = getFameInfo(p.fame).tierIndex
+    p.fame += amount
+    val nextInfo = getFameInfo(p.fame)
+    if (nextInfo.tierIndex > prevTier) {
+        sfx.skillUp()
+        spawnFloatingText(session, p.x, p.y - 1.5, "Renown: ${nextInfo.label}!", nextInfo.colorHex, 2.2)
+        val suffix = if (reason != null) " ($reason)" else ""
+        setStatus(session, "Your renown grows across the valley$suffix — people now call you \"${nextInfo.label}\"!")
+    }
+}
+
+fun advanceBountyProgress(session: GameWorldSession, kind: ContractKind, key: String, amount: Int = 1) {
+    val p = session.player
+    for (c in p.contracts) {
+        if (c.claimed || c.completed || c.kind != kind) continue
+        val matches = when (kind) {
+            ContractKind.HUNT -> c.targetKey == key || (key == "bandit_archer" && c.targetKey == "bandit")
+            ContractKind.FISH -> {
+                c.targetKey == key ||
+                    c.targetKey == "fish_trout" ||
+                    (c.targetKey == "fish_moonbass" && key in setOf(
+                        "fish_pike", "fish_snapper", "fish_carp", "fish_moonbass",
+                        "fish_reefeel", "fish_cinderloach", "fish_sturgeon", "fish_astralkoi", "fish_abyssray",
+                    ))
+            }
+            ContractKind.CRAFT -> c.targetKey == key
+        }
+        if (matches) {
+            c.progress = min(c.goal, c.progress + amount)
+            if (c.progress >= c.goal) {
+                c.completed = true
+                spawnFloatingText(session, p.x, p.y - 1.45, "Contract Complete: ${c.title}!", "#fbbf24", 1.7)
+                setStatus(session, "Guild Contract Ready! Claim \"${c.title}\" in Character -> Quests.")
+                sfx.landmark()
+            }
+        }
+    }
+}
+
+fun unlockChronicle(session: GameWorldSession, chronicleId: String) {
+    val p = session.player
+    if (chronicleId !in p.knownChronicles) {
+        p.knownChronicles += chronicleId
+        val entry = WORLD_CHRONICLE_ENTRIES.firstOrNull { it.id == chronicleId }
+        if (entry != null) {
+            spawnFloatingText(session, p.x, p.y - 1.4, "Chronicle Recorded", "#c89b3c", 1.4)
+        }
+    }
+}
+
+fun unlockRealmLore(session: GameWorldSession, zoneId: BiomeId) {
+    val p = session.player
+    if (zoneId !in p.discoveredRealms) {
+        p.discoveredRealms += zoneId
+    }
+}
+
+fun markNpcMet(session: GameWorldSession, npcId: String) {
+    val p = session.player
+    if (npcId !in p.metNpcs) {
+        p.metNpcs += npcId
+    }
+}
+
+fun addInventoryItem(session: GameWorldSession, item: GameItem) {
+    val p = session.player
+    val withWeight = if (item.weight == null) item.copy(weight = getItemUnitWeight(item)) else item
+    if (withWeight.stackable) {
+        val existing = p.inventory.firstOrNull { it.templateId == withWeight.templateId }
+        if (existing != null) {
+            existing.quantity += withWeight.quantity
+        } else {
+            p.inventory += withWeight
+        }
+    } else {
+        p.inventory += withWeight
+    }
+    syncEncumbranceStatus(session)
+}
+
+fun consumeInventoryQty(player: PlayerState, templateId: String, qty: Int): Int {
+    var remaining = qty
+    val iter = player.inventory.iterator()
+    while (iter.hasNext() && remaining > 0) {
+        val it = iter.next()
+        if (it.templateId != templateId) continue
+        if (it.quantity <= remaining) {
+            remaining -= it.quantity
+            iter.remove()
+        } else {
+            it.quantity -= remaining
+            remaining = 0
+        }
+    }
+    return qty - remaining
+}
+
+fun getInventoryResourceQty(player: PlayerState, templateId: String): Int =
+    player.inventory.filter { it.templateId == templateId }.sumOf { it.quantity }
+
+fun getAvailableResourceQty(player: PlayerState, templateId: String, nearAnvilOrBank: Boolean): Int {
+    val inv = getInventoryResourceQty(player, templateId)
+    if (!nearAnvilOrBank) return inv
+    val bank = player.bankItems.filter { it.templateId == templateId }.sumOf { it.quantity }
+    return inv + bank
+}
+
+fun consumeCraftingResourceQty(player: PlayerState, templateId: String, qty: Int, allowBank: Boolean): Boolean {
+    val avail = getAvailableResourceQty(player, templateId, allowBank)
+    if (avail < qty) return false
+    var rem = qty
+    val invTaken = consumeInventoryQty(player, templateId, rem)
+    rem -= invTaken
+    if (rem > 0 && allowBank) {
+        val iter = player.bankItems.iterator()
+        while (iter.hasNext() && rem > 0) {
+            val it = iter.next()
+            if (it.templateId != templateId) continue
+            if (it.quantity <= rem) {
+                rem -= it.quantity
+                iter.remove()
+            } else {
+                it.quantity -= rem
+                rem = 0
+            }
+        }
+    }
+    return rem <= 0
+}
+
+fun syncEncumbranceStatus(session: GameWorldSession) {
+    val p = session.player
+    val weight = getInventoryWeight(p.inventory)
+    val maxCarry = getPlayerMaxCarryWeight(p)
+    val info = getEncumbranceInfo(weight, maxCarry.toDouble(), p.skills[SkillId.ATHLETICS] ?: 0.0)
+    if (info.tier == EncumbranceTier.OVERBURDENED) {
+        setStatus(session, "Overloaded (${weight.roundToInt()}/$maxCarry lb)! Drop, smelt, sell, or bank heavy materials.")
+    }
+}
+
+fun consumeWeaponDurability(session: GameWorldSession) {
+    val p = session.player
+    val wep = p.equipment[EquipSlot.WEAPON] ?: return
+    val curDur = wep.durability ?: return
+    if (curDur <= 0) return
+    if (Random.nextDouble() < 0.25) {
+        wep.durability = max(0, curDur - 1)
+        if (wep.durability == 0) {
+            setStatus(session, "${wep.name} is Worn (0 durability)! Repair it at a Forge or use a Repair Kit.")
+        }
+    }
+}
+
+fun consumeArmorDurability(session: GameWorldSession) {
+    val p = session.player
+    val slots = listOf(EquipSlot.CHEST, EquipSlot.HEAD, EquipSlot.LEGS, EquipSlot.ARMS, EquipSlot.OFFHAND)
+    val wornSlots = slots.mapNotNull { slot -> p.equipment[slot]?.takeIf { (it.durability ?: 0) > 0 } }
+    if (wornSlots.isEmpty()) return
+    if (Random.nextDouble() < 0.3) {
+        val chosen = wornSlots.random()
+        val cur = chosen.durability ?: return
+        chosen.durability = max(0, cur - 1)
+        if (chosen.durability == 0) {
+            setStatus(session, "${chosen.name} is Worn (0 durability) — repair it to restore full armor.")
+        }
+    }
+}
+
+fun applyKillRewardAndReputation(
+    session: GameWorldSession,
+    alignment: Alignment,
+    kindOrRole: String,
+    targetName: String,
+    isBoss: Boolean,
+    x: Double,
+    y: Double,
+    eliteId: String? = null,
+    callbacks: SimulationCallbacks? = null,
+) {
+    val p = session.player
+    val repDelta = getReputationDeltaForKill(alignment, kindOrRole, isBoss)
+    if (repDelta != 0) {
+        p.reputation += repDelta
+        val color = if (repDelta > 0) "#6ee7b7" else "#f87171"
+        val sign = if (repDelta > 0) "+" else ""
+        spawnFloatingText(session, x, y - 1.35, "$sign$repDelta Rep", color, 1.3)
+    }
+
+    val fameGain = getFameGainForKill(alignment, kindOrRole, isBoss)
+    if (fameGain > 0) {
+        awardFame(session, fameGain, "slaying $targetName")
+    }
+
+    if (eliteId != null && eliteId !in p.defeatedElites) {
+        p.defeatedElites += eliteId
+        val eliteSpec = ELITE_QUARRY_DEFS.firstOrNull { it.id == eliteId }
+        if (eliteSpec != null) {
+            awardFame(session, eliteSpec.fameReward, "slaying Elite Quarry ${eliteSpec.name}")
+            setStatus(session, "Elite Quarry Slain! ${eliteSpec.name} (${eliteSpec.title}) defeated (+${eliteSpec.fameReward} Fame).")
+        }
+        sfx.skillUp()
+    }
+
+    if (alignment == Alignment.GOOD && repDelta < 0) {
+        setStatus(session, "You slew $targetName! Reputation fell by ${abs(repDelta)} (${getReputationTitle(p.reputation).label}).")
+    } else if (kindOrRole == "BanditChief") {
+        setStatus(session, "Chief Vane defeated! Collect his Dwarven Ember-Coal and return to Master Torin.")
+    }
+
+    val wepTemplate = p.equipment[EquipSlot.WEAPON]?.visuals?.archetype
+    val combatSkill = when {
+        wepTemplate == ItemArchetype.BOW -> SkillId.ARCHERY
+        wepTemplate == ItemArchetype.WARSTAFF -> SkillId.MAGERY
+        else -> SkillId.SWORDSMANSHIP
+    }
+    gainSkill(session, combatSkill, if (isBoss) 0.9 else 0.35, null, callbacks)
+    gainSkill(session, SkillId.TACTICS, if (isBoss) 0.7 else 0.25, null, callbacks)
+}
+
+fun handleEnemyDeath(
+    session: GameWorldSession,
+    en: Enemy,
+    callbacks: SimulationCallbacks? = null,
+) {
+    val p = session.player
+    en.dead = true
+    en.hp = 0.0
+    en.provoked = false
+    en.respawnTimer = if (en.isBoss || en.isElite) 90.0 else 30.0
+    if (session.lockedEnemyId == en.id) session.lockedEnemyId = null
+
+    p.kills++
+    if (en.kind !in p.encounteredCreatures) {
+        p.encounteredCreatures += en.kind
+    }
+
+    val align = getEnemyAlignment(en)
+    applyKillRewardAndReputation(
+        session = session,
+        alignment = align,
+        kindOrRole = en.kind.wire,
+        targetName = en.name,
+        isBoss = en.isBoss,
+        x = en.x,
+        y = en.y,
+        eliteId = en.eliteId,
+        callbacks = callbacks,
+    )
+
+    sfx.creatureSound(en.kind, CreatureAudioEvent.DEATH, calcAudioPan(en.x, p.x))
+
+    val activeComp = p.companions.firstOrNull { it.active }
+    if (activeComp != null) {
+        val rawCompXp = if (en.isBoss || en.isElite) 6.5 else max(1.4, getCreatureLevel(en) * 0.45)
+        val xpRes = awardActiveCompanionXp(activeComp, rawCompXp)
+        if (xpRes.levelsGained > 0) {
+            sfx.skillUp()
+            spawnFloatingText(session, activeComp.x, activeComp.y - 1.1, "${activeComp.name} Lv.${xpRes.newLevel}!", "#fbbf24", 1.8)
+            setStatus(session, "${activeComp.name} reached Level ${xpRes.newLevel} (+${xpRes.hpGain.roundToInt()} HP, +${xpRes.dmgGain.roundToInt()} DMG)!")
+        }
+    }
+
+    advanceBountyProgress(session, ContractKind.HUNT, en.kind.wire, 1)
+
+    val (minGold, maxGold) = en.goldDrop
+    val goldAmt = minGold + Random.nextInt(max(1, maxGold - minGold + 1))
+    val dropItems = mutableListOf<GameItem>()
+    if (en.lootTable.isNotEmpty()) {
+        val count = if (en.isBoss || en.isElite) 2 else 1
+        repeat(count) {
+            val tpl = en.lootTable.random()
+            val mapped = if (tpl == "raw_hide") "cured_hide" else if (tpl == "venison") "roasted_venison" else tpl
+            if (mapped == "tax_ledger") {
+                val ledgerQuest = session.quests.firstOrNull { it.id == "mayors_ledger" }
+                if (ledgerQuest != null && ledgerQuest.stage >= 1 && ledgerQuest.stage < 99) {
+                    dropItems += createItemFromTemplate("tax_ledger", 1)
+                }
+            } else if (mapped == "dwarven_coal") {
+                dropItems += createItemFromTemplate("dwarven_coal", 1)
+            } else {
+                dropItems += createItemFromTemplate(mapped, 1)
+            }
+        }
+    }
+
+    val bonusDrop = getBonusMonsterReagentDrop(en.kind, en.isBoss)
+    if (bonusDrop != null && Random.nextDouble() < bonusDrop.chance) {
+        dropItems += createItemFromTemplate(bonusDrop.templateId, 1)
+    }
+
+    // Survival field dressing bonus on beasts
+    val survSkill = p.skills[SkillId.SURVIVAL] ?: 0.0
+    val isBeast = en.kind in setOf(
+        EnemyKind.WOLF, EnemyKind.BOAR, EnemyKind.STAG, EnemyKind.FOX,
+        EnemyKind.HARE, EnemyKind.RAM, EnemyKind.ASH_WYVERN, EnemyKind.TIDE_DRAKE,
+    )
+    if (isBeast) {
+        if (Random.nextDouble() < 0.45 + survSkill * 0.004) {
+            dropItems += createItemFromTemplate("cured_hide", 1)
+        }
+        if (Random.nextDouble() < 0.50 + survSkill * 0.004) {
+            dropItems += createItemFromTemplate("roasted_venison", 1)
+        }
+        gainSkill(session, SkillId.SURVIVAL, 0.25, null, callbacks)
+    }
+
+    if ((en.isBoss || en.isElite || en.kind == EnemyKind.GOLEM || en.kind == EnemyKind.LICH_LORD) && Random.nextDouble() < (if (en.isBoss || en.isElite) 0.72 else 0.24)) {
+        dropItems += createUnidentifiedRelic(if (en.isBoss || en.isElite) 3 else 2, en.zoneId)
+    }
+
+    val mapChance = if (en.isBoss || en.isElite) 0.42 else 0.06
+    if (Random.nextDouble() < mapChance) {
+        dropItems += createItemFromTemplate("treasure_map", 1)
+    }
+
+    if (en.kind == EnemyKind.LICH_LORD) {
+        val ledgerQuest = session.quests.firstOrNull { it.id == "mayors_ledger" }
+        if (ledgerQuest != null && ledgerQuest.stage == 1 && dropItems.none { it.templateId == "tax_ledger" }) {
+            dropItems += createItemFromTemplate("tax_ledger", 1)
+            ledgerQuest.stage = 2
+            setStatus(session, "Malakor fell! Recovered the Sealed Tax Ledger — return to Mayor Aldric or speak to Mira.")
+        }
+    }
+
+    session.groundLoot += GroundLoot(
+        id = "loot_${System.nanoTime()}",
+        x = en.x,
+        y = en.y,
+        gold = goldAmt,
+        items = dropItems,
+        ttl = 120.0,
+        pickupCooldown = 0.25,
+        zoneId = en.zoneId,
+        interiorId = en.interiorId,
+    )
+    spawnParticles(session, en.x, en.y, "#f59e0b", 10, 2.4)
+}
+
+fun handleNpcDeath(
+    session: GameWorldSession,
+    npc: NPC,
+    callbacks: SimulationCallbacks? = null,
+) {
+    val p = session.player
+    npc.dead = true
+    npc.hp = 0.0
+    npc.provoked = false
+    npc.respawnTimer = 65.0
+
+    val align = getNpcAlignment(npc)
+    applyKillRewardAndReputation(
+        session = session,
+        alignment = align,
+        kindOrRole = npc.role.wire,
+        targetName = npc.name,
+        isBoss = npc.role == NpcRole.BANDIT_CHIEF,
+        x = npc.x,
+        y = npc.y,
+        callbacks = callbacks,
+    )
+    sfx.humanVoice(sfx.getNpcVoiceProfile(npc.role.wire), VoiceEmotion.WARN, sfx.getNpcPitchBias(npc.id), calcAudioPan(npc.x, p.x))
+
+    val (minGold, maxGold) = npc.goldDrop ?: (12 to 28)
+    val goldAmt = minGold + Random.nextInt(max(1, maxGold - minGold + 1))
+    val dropItems = mutableListOf<GameItem>()
+    val table = npc.lootTable ?: emptyList()
+    if (table.isNotEmpty()) {
+        for (tpl in table.take(2)) {
+            if (tpl == "tax_ledger") {
+                val ledgerQuest = session.quests.firstOrNull { it.id == "mayors_ledger" }
+                if (ledgerQuest != null && ledgerQuest.stage in 1 until 99) {
+                    dropItems += createItemFromTemplate("tax_ledger", 1)
+                }
+            } else {
+                dropItems += createItemFromTemplate(tpl, 1)
+            }
+        }
+    }
+    if (npc.role == NpcRole.BANDIT_CHIEF) {
+        if (dropItems.none { it.templateId == "dwarven_coal" }) {
+            dropItems += createItemFromTemplate("dwarven_coal", 1)
+        }
+        val anvilQuest = session.quests.firstOrNull { it.id == "fractured_anvil" }
+        if (anvilQuest != null && anvilQuest.stage == 1) {
+            anvilQuest.stage = 2
+            anvilQuest.branch = "combat_recovered"
+        }
+    }
+
+    session.groundLoot += GroundLoot(
+        id = "loot_npc_${System.nanoTime()}",
+        x = npc.x,
+        y = npc.y,
+        gold = goldAmt,
+        items = dropItems,
+        ttl = 120.0,
+        pickupCooldown = 0.25,
+        zoneId = npc.zoneId,
+        interiorId = npc.interiorId,
+    )
+    spawnParticles(session, npc.x, npc.y, "#ef4444", 10, 2.2)
+}
+
+fun triggerPlayerDeath(
+    session: GameWorldSession,
+    cause: String,
+    callbacks: SimulationCallbacks? = null,
+) {
+    val p = session.player
+    if (p.isDead) return
+
+    p.isDead = true
+    p.hp = 0.0
+    p.blocking = false
+    p.actionKind = null
+    p.targetX = null
+    p.targetY = null
+    session.isHoldingAttack = false
+    session.autoGatherTargetNodeId = null
+    session.fishingPhase = "idle"
+    session.lockedEnemyId = null
+
+    val droppedItems = p.inventory.toList()
+    val droppedGold = p.gold
+    p.inventory.clear()
+    p.gold = 0
+
+    if (droppedGold > 0 || droppedItems.isNotEmpty()) {
+        session.corpses += PlayerCorpse(
+            id = "corpse_${System.currentTimeMillis()}",
+            x = p.x,
+            y = p.y,
+            name = "${p.appearance.name}'s Remains",
+            gold = droppedGold,
+            items = droppedItems,
+            zoneId = session.currentZone,
+            interiorId = session.currentInterior,
+        )
+    }
+
+    sfx.setSpiritMode(true)
+    sfx.death()
+    setStatus(session, "Slain by $cause! You now walk as a Spirit. Return to Valenford, any Healer, or a Waystone Shrine to resurrect.")
+    callbacks?.onPlayerDied(cause)
+}
+
+fun resurrectPlayer(session: GameWorldSession, sourceLabel: String) {
+    val p = session.player
+    if (!p.isDead) return
+    p.isDead = false
+    p.hp = p.maxHp
+    p.mp = p.maxMp
+    p.stamina = p.maxStamina
+    p.hunger = max(p.hunger, 65.0)
+    p.hydration = max(p.hydration, 65.0)
+    p.rest = max(p.rest, 75.0)
+    p.invulnTimer = 2.0
+
+    val activeComp = p.companions.firstOrNull { it.active }
+    if (activeComp != null) {
+        activeComp.hp = activeComp.maxHp
+        activeComp.x = p.x + 1.0
+        activeComp.y = p.y + 1.0
+    }
+
+    sfx.setSpiritMode(false)
+    sfx.resurrect()
+    spawnParticles(session, p.x, p.y, "#34d399", 18, 2.8)
+    spawnFloatingText(session, p.x, p.y - 1.3, "Resurrected!", "#34d399", 1.8)
+    setStatus(session, "$sourceLabel restored you to mortal flesh! Reclaim your corpse marker to recover dropped items.")
+}
+
+fun lootCorpse(session: GameWorldSession, corpse: PlayerCorpse) {
+    val p = session.player
+    if (p.isDead) {
+        setStatus(session, "You must resurrect before looting your remains.")
+        return
+    }
+    p.gold += corpse.gold
+    for (it in corpse.items) {
+        addInventoryItem(session, it)
+    }
+    session.corpses.removeAll { it.id == corpse.id }
+    sfx.chest()
+    spawnFloatingText(session, p.x, p.y - 1.2, "Recovered ${corpse.gold}g & ${corpse.items.size} items!", "#fbbf24", 1.6)
+    setStatus(session, "Reclaimed your belongings (${corpse.gold}g and ${corpse.items.size} items) from your remains!")
+}
+
+fun interactWithNpc(
+    session: GameWorldSession,
+    npc: NPC,
+    callbacks: SimulationCallbacks? = null,
+) {
+    val p = session.player
+    if (p.isDead) {
+        if (npc.role == NpcRole.HEALER) {
+            resurrectPlayer(session, npc.name)
+            return
+        }
+        setStatus(session, "${npc.name} shudders as your spirit approaches — seek a Healer, Waystone, or Valenford to resurrect.")
+        return
+    }
+
+    markNpcMet(session, npc.id)
+    val voice = sfx.getNpcVoiceProfile(npc.role.wire)
+    val emotion = when {
+        npc.role == NpcRole.BANDIT_CHIEF -> VoiceEmotion.GRUFF
+        npc.role == NpcRole.HEALER -> VoiceEmotion.MYSTIC
+        else -> VoiceEmotion.GREET
+    }
+    sfx.humanVoice(voice, emotion, sfx.getNpcPitchBias(npc.id), calcAudioPan(npc.x, p.x))
+
+    if (npc.role == NpcRole.HEALER) {
+        p.hp = p.maxHp
+        p.mp = p.maxMp
+        p.stamina = p.maxStamina
+        p.hunger = max(p.hunger, 75.0)
+        p.hydration = max(p.hydration, 75.0)
+        p.rest = max(p.rest, 80.0)
+        sfx.heal()
+        spawnParticles(session, p.x, p.y, "#34d399", 10, 2.0)
+        spawnFloatingText(session, p.x, p.y - 1.2, "Healed & Restored!", "#34d399", 1.3)
+        setStatus(session, "${npc.name} tends your wounds and restores Health, Mana, Stamina & Survival!")
+    }
+
+    if (npc.opensForge) {
+        callbacks?.onOpenForge()
+        return
+    }
+    if (npc.opensMarket != null && npc.questId == null && npc.id != "npc_mira") {
+        callbacks?.onOpenMarket(npc)
+        return
+    }
+    callbacks?.onOpenDialogue(npc)
+}
+
+fun harvestNode(
+    session: GameWorldSession,
+    node: WorldNode,
+    callbacks: SimulationCallbacks? = null,
+): Boolean {
+    val p = session.player
+    if (node.respawnTimer > 0.0) return false
+
+    if (node.kind == NodeKind.WAYSTONE) {
+        if (node.id !in p.attunedWaystones) {
+            p.attunedWaystones += node.id
+            sfx.landmark()
+            spawnFloatingText(session, node.x, node.y - 1.3, "Waystone Attuned!", "#38bdf8", 1.7)
+            awardFame(session, 10, "attuning ${node.name}")
+        }
+        if (p.isDead) {
+            resurrectPlayer(session, node.name)
+            return true
+        }
+        p.hp = min(p.maxHp, p.hp + 25.0)
+        p.mp = min(p.maxMp, p.mp + 25.0)
+        p.stamina = min(p.maxStamina, p.stamina + 30.0)
+        sfx.heal()
+        spawnParticles(session, node.x, node.y, "#38bdf8", 10, 2.2)
+        setStatus(session, "${node.name} pulses with Aether (+HP/MP/Stam). Open World Atlas to fast-travel between attuned shrines.")
+        return true
+    }
+
+    if (p.isDead) {
+        setStatus(session, "Spirits cannot harvest or pry chests — resurrect at a Waystone, Healer, or Valenford first.")
+        return false
+    }
+
+    if (node.kind == NodeKind.ANVIL_FORGE || node.kind == NodeKind.CAMPFIRE) {
+        callbacks?.onOpenForge()
+        return true
+    }
+
+    if (node.kind == NodeKind.BANK_CHEST) {
+        callbacks?.onOpenBank()
+        return true
+    }
+
+    if (node.kind == NodeKind.BOUNTY_BOARD) {
+        callbacks?.onOpenBountyBoard()
+        return true
+    }
+
+    if (node.kind == NodeKind.MARKET_STALL) {
+        callbacks?.onOpenMarket(
+            NPC(
+                id = "npc_stall_${node.id}",
+                name = node.name,
+                role = NpcRole.MERCHANT,
+                x = node.x,
+                y = node.y,
+                shirtColor = "#7c5838",
+                hairColor = "#2d1d12",
+                skinColor = "#dfb08c",
+                opensMarket = MarketKind.SMITH_SUPPLY,
+                zoneId = node.biome,
+            ),
+        )
+        return true
+    }
+
+    if (node.kind == NodeKind.LANTERN) {
+        p.rest = min(100.0, p.rest + 18.0)
+        p.stamina = min(p.maxStamina, p.stamina + 20.0)
+        sfx.heal()
+        spawnFloatingText(session, p.x, p.y - 1.1, "Hearth Warmth (+Rest)", "#fb923c", 1.2)
+        setStatus(session, "Warmed by ${node.name} (+Rest & Stamina). Open Forge near an anvil or campfire to smelt & cook.")
+        return true
+    }
+
+    if (node.kind == NodeKind.SHRINE) {
+        callbacks?.onOpenDialogue(
+            NPC(
+                id = "__shrine_whispering",
+                name = "Ancient Grove Shrine",
+                role = NpcRole.HEALER,
+                x = node.x,
+                y = node.y,
+                shirtColor = "#34d399",
+                hairColor = "#ffffff",
+                skinColor = "#ffffff",
+                questId = "whispering_blight",
+                zoneId = BiomeId.WOODS,
+            ),
+        )
+        return true
+    }
+
+    if (node.kind == NodeKind.TREASURE_CHEST) {
+        val lockDiff = node.lockDifficulty ?: 0
+        if (lockDiff > 0 && !node.unlocked) {
+            val pickItem = p.inventory.firstOrNull { it.templateId == "lockpick" && it.quantity > 0 }
+            if (pickItem != null) {
+                val res = attemptLockpick(lockDiff, p.skills[SkillId.TINKERING] ?: 0.0)
+                gainSkill(session, SkillId.TINKERING, res.xpGain, null, callbacks)
+                if (res.success) {
+                    node.unlocked = true
+                    sfx.lockpick(true)
+                    spawnFloatingText(session, node.x, node.y - 1.1, "Unlocked! (${res.chancePct}%)", "#fbbf24", 1.3)
+                    setStatus(session, "Picked the Tier-$lockDiff lock! Tap again or continue to open ${node.name}.")
+                    return false
+                } else {
+                    if (res.pickBroken) consumeInventoryQty(p, "lockpick", 1)
+                    sfx.lockpick(false)
+                    spawnFloatingText(session, node.x, node.y - 1.1, if (res.pickBroken) "Pick Snapped!" else "Lock Jammed", "#f87171", 1.1)
+                    setStatus(session, "Lockpick failed (${res.chancePct}% odds)${if (res.pickBroken) " and snapped a lockpick" else ""}. Try again or craft Tempered Lockpicks.")
+                    return false
+                }
+            } else {
+                // Force Pry fallback if no lockpicks
+                if (p.stamina < 18.0) {
+                    setStatus(session, "Locked Tier-$lockDiff Chest! Carry Lockpicks (Tinkering) or rest to Force Pry (18 Stam).")
+                    return false
+                }
+                p.stamina -= 18.0
+                val pryOdds = (0.38 + (p.skills[SkillId.TACTICS] ?: 0.0) * 0.004 - lockDiff * 0.08).coerceIn(0.2, 0.85)
+                if (Random.nextDouble() >= pryOdds) {
+                    sfx.lockpick(false)
+                    spawnFloatingText(session, node.x, node.y - 1.1, "Pry Slipped!", "#fb923c", 1.1)
+                    setStatus(session, "Chest lock held firm! Try Force Pry again or bring Tempered Lockpicks.")
+                    return false
+                }
+                node.unlocked = true
+                sfx.lockpick(true)
+                spawnFloatingText(session, node.x, node.y - 1.1, "Pried Open!", "#fbbf24", 1.2)
+            }
+        }
+
+        // Open Chest Loot
+        session.openedChests += node.id
+        node.hp = 0.0
+        node.respawnTimer = 999999.0
+        session.getZone().nodes.removeAll { it.id == node.id }
+        session.rebuildPartition(session.currentZone)
+
+        val zoneDanger = when (session.currentZone) {
+            BiomeId.RUINS, BiomeId.CALDERA -> 3
+            BiomeId.IRONCRAG -> 2
+            else -> 1
+        }
+        val tier = max(zoneDanger, lockDiff)
+        val goldDrop = 24 * tier + Random.nextInt(18 * tier + 1)
+        p.gold += goldDrop
+
+        val lootCandidates = when (tier) {
+            3 -> listOf("mithril_ingot", "obsidian_shard", "fey_dust", "ectoplasm", "soul_seal", "healing_potion", "mana_potion")
+            2 -> listOf("iron_ingot", "steel_ingot", "yew_timber", "lure_fey", "rune_tether", "healing_potion")
+            else -> listOf("copper_ingot", "oak_timber", "taming_treat", "lure_copper", "healing_potion", "lockpick")
+        }
+        val lootItem = createItemFromTemplate(lootCandidates.random(), if (tier >= 2) 2 else 1)
+        addInventoryItem(session, lootItem)
+
+        var extraSummary = ""
+        if (Random.nextDouble() < 0.35 + tier * 0.12) {
+            val relic = createUnidentifiedRelic(tier, session.currentZone)
+            addInventoryItem(session, relic)
+            extraSummary += " + ${relic.name}"
+        }
+        if (Random.nextDouble() < 0.28) {
+            val map = createItemFromTemplate("treasure_map", 1)
+            addInventoryItem(session, map)
+            extraSummary += " + Treasure Map"
+        }
+        // Spell Scroll chance
+        val unlearned = SPELLS.filter { it.id !in p.knownSpells && !it.starterKnown && (p.skills[SkillId.MAGERY] ?: 0.0) + 12 >= it.minMagery }
+        if (unlearned.isNotEmpty() && Random.nextDouble() < 0.32) {
+            val learnedSpell = unlearned.random()
+            p.knownSpells += learnedSpell.id
+            if (p.pinnedSpells.size < 4 && learnedSpell.id !in p.pinnedSpells) p.pinnedSpells += learnedSpell.id
+            extraSummary += " + Spell: ${learnedSpell.name}!"
+        }
+
+        sfx.chest()
+        spawnParticles(session, node.x, node.y, "#fbbf24", 14, 2.8)
+        spawnFloatingText(session, node.x, node.y - 1.2, "+${goldDrop}g & ${lootItem.name}!", "#fbbf24", 1.7)
+        awardFame(session, 5 * tier, "opening ${node.name}")
+        setStatus(session, "Looted ${node.name}: +${goldDrop}g, ${lootItem.quantity}x ${lootItem.name}$extraSummary!")
+        return true
+    }
+
+    // Standard Resource Node (Tree, Ore, Herb)
+    val isTree = node.kind == NodeKind.TREE_OAK || node.kind == NodeKind.TREE_YEW
+    val isOre = node.kind.name.startsWith("ORE_")
+    val gatherSkill = when {
+        isTree -> SkillId.LUMBERJACKING
+        isOre -> SkillId.MINING
+        else -> SkillId.MAGERY
+    }
+
+    val skillVal = p.skills[gatherSkill] ?: 0.0
+    val hitPower = if (isTree || isOre) 12.0 + skillVal * 0.36 else 999.0
+    node.hp -= hitPower
+
+    when {
+        isTree -> sfx.chop(calcAudioPan(node.x, p.x))
+        isOre -> sfx.mine(calcAudioPan(node.x, p.x))
+        else -> sfx.herb(calcAudioPan(node.x, p.x))
+    }
+    spawnParticles(session, node.x, node.y, if (isOre) "#94a3b8" else if (isTree) "#a16207" else "#4ade80", 6, 1.8)
+
+    if (node.hp > 0.0) {
+        gainSkill(session, gatherSkill, 0.14, null, callbacks)
+        spawnFloatingText(session, node.x, node.y - 0.9, "-${hitPower.roundToInt()}", "#cbd5e1", 0.7)
+        session.autoGatherTargetNodeId = node.id
+        return false
+    }
+
+    // Node depleted
+    session.autoGatherTargetNodeId = null
+    val penalty = computeNodeDepletionPenalty(node, session.getZone().nodes)
+    node.hp = 0.0
+    node.respawnTimer = penalty.effectiveSeconds.toDouble()
+    session.rebuildBlockedNodeGridsForZone(session.currentZone)
+
+    val (yieldTemplate, qty, xp) = when (node.kind) {
+        NodeKind.TREE_OAK -> Triple("oak_timber", 2 + if (skillVal >= 35 && Random.nextBoolean()) 1 else 0, 0.55)
+        NodeKind.TREE_YEW -> Triple("yew_timber", 2 + if (skillVal >= 55 && Random.nextBoolean()) 1 else 0, 0.9)
+        NodeKind.ORE_COPPER -> Triple("copper_ore", 2 + if (skillVal >= 30 && Random.nextBoolean()) 1 else 0, 0.5)
+        NodeKind.ORE_IRON -> Triple("iron_ore", 2 + if (skillVal >= 45 && Random.nextBoolean()) 1 else 0, 0.75)
+        NodeKind.ORE_MITHRIL -> Triple("mithril_ore", 1 + if (skillVal >= 70 && Random.nextDouble() < 0.45) 1 else 0, 1.2)
+        NodeKind.ORE_OBSIDIAN -> Triple("obsidian_shard", 1 + if (skillVal >= 75 && Random.nextDouble() < 0.45) 1 else 0, 1.35)
+        NodeKind.HERB_PATCH -> if (node.name.contains("Berry", ignoreCase = true) || Random.nextDouble() < 0.35) {
+            Triple("wild_berries", 2, 0.35)
+        } else {
+            Triple("arcane_herb", 2, 0.55)
+        }
+        else -> Triple("oak_timber", 1, 0.3)
+    }
+
+    val item = createItemFromTemplate(yieldTemplate, qty)
+    addInventoryItem(session, item)
+    if (isOre && Random.nextDouble() < 0.25) {
+        addInventoryItem(session, createItemFromTemplate("coal", 1))
+    }
+    if (node.kind == NodeKind.HERB_PATCH && yieldTemplate == "arcane_herb" && Random.nextDouble() < 0.16) {
+        addInventoryItem(session, createItemFromTemplate("fey_dust", 1))
+    }
+
+    gainSkill(session, gatherSkill, xp, null, callbacks)
+    spawnFloatingText(session, node.x, node.y - 1.0, "+${qty}x ${item.name}", "#4ade80", 1.25)
+    setStatus(session, "Harvested ${qty}x ${item.name}.")
+    return true
+}
+
+fun performMeleeAttack(
+    session: GameWorldSession,
+    powerStrike: Boolean = false,
+    callbacks: SimulationCallbacks? = null,
+) {
+    val p = session.player
+    if (p.isDead) {
+        setStatus(session, "You are a Spirit and cannot attack — seek a Healer, Waystone, or Valenford.")
+        return
+    }
+    if (p.attackCooldown > 0.0) {
+        session.bufferedAttack = true
+        return
+    }
+
+    val wep = p.equipment[EquipSlot.WEAPON]
+    val off = p.equipment[EquipSlot.OFFHAND]
+    val isBow = wep?.visuals?.archetype == ItemArchetype.BOW
+
+    if (isBow) {
+        val arrowInfo = getBestCarriedArrows(p.inventory)
+        val buffs = getEffectiveBuffModifiers(p.activeBuffs, getDayPhaseInfo(session.timeOfDay).darkness > 0.35)
+        val archSkill = p.skills[SkillId.ARCHERY] ?: 0.0
+        val (minD, maxD) = getItemDamageRange(wep)
+        val wepBase = if (maxD > 0) minD + Random.nextInt(maxD - minD + 1) else 8
+        val arrowBonus = arrowInfo.bonusDmg
+        val shotMult = if (powerStrike) 1.55 else 1.0
+        if (powerStrike) {
+            if (p.stamina < 20.0) {
+                setStatus(session, "Not enough Stamina (20) for Power Volley!")
+                return
+            }
+            p.stamina -= 20.0
+        }
+        val rawDmg = ((wepBase + arrowBonus + archSkill * 0.28) * getItemEffectiveMultiplier(wep) * buffs.dmgMult * shotMult)
+        val isCrit = Random.nextDouble() < (0.08 + (wep.critBonus ?: 0.0) + arrowInfo.critBonus + archSkill * 0.0025 + buffs.critBonus)
+        val finalDmg = if (isCrit) rawDmg * 1.65 else rawDmg
+
+        if (arrowInfo.templateId != null) {
+            consumeInventoryQty(p, arrowInfo.templateId, 1)
+        }
+
+        val (dirX, dirY) = resolveAimVector(session, 11.0)
+        val speed = 15.0
+        session.projectiles += Projectile(
+            id = "arrow_${System.nanoTime()}",
+            x = p.x + dirX * 0.55,
+            y = p.y + dirY * 0.55,
+            vx = dirX * speed,
+            vy = dirY * speed,
+            damage = finalDmg,
+            fromPlayer = true,
+            color = if (arrowInfo.templateId == "mithril_arrow") "#67e8f9" else "#fde68a",
+            radius = 0.48,
+            ttl = 1.0,
+            isArrow = true,
+            isCrit = isCrit,
+            slowDuration = if (buffs.venomSlow) 2.5 else null,
+        )
+        p.actionKind = ActionKind.MELEE
+        p.attackTimer = 0.26
+        p.actionDuration = 0.26
+        p.attackCooldown = max(0.28, (0.58 / (wep.speedMod ?: 1.0)))
+        consumeWeaponDurability(session)
+        sfx.bowLoose(0f)
+        return
+    }
+
+    // Melee Attack or Harvest nearby Node if no enemy in front
+    val atkRange = if (wep?.visuals?.archetype == ItemArchetype.GREATSWORD) 2.25 else 1.85
+    val activeEnemies = session.getActiveEnemies()
+    val targetEnemy = activeEnemies
+        .filter { !it.dead && hypot(it.x - p.x, it.y - p.y) <= atkRange }
+        .minByOrNull { hypot(it.x - p.x, it.y - p.y) - getFacingDistanceDiscount(p.facing, p.x, p.y, it.x, it.y) }
+
+    val targetNpc = if (targetEnemy == null) {
+        session.getActiveNpcs()
+            .filter { !it.dead && it.provoked && hypot(it.x - p.x, it.y - p.y) <= atkRange }
+            .minByOrNull { hypot(it.x - p.x, it.y - p.y) }
+    } else null
+
+    if (targetEnemy == null && targetNpc == null && !powerStrike) {
+        // Check resource node
+        val nearNode = findClosestNodeInRange(session, 2.2) {
+            isResourceNodeKind(it.kind) || it.kind == NodeKind.TREASURE_CHEST || it.kind == NodeKind.SHRINE
+        }
+        if (nearNode != null) {
+            p.facing = computeFacingToward(p.x, p.y, nearNode.x, nearNode.y)
+            p.actionKind = ActionKind.GATHER
+            p.attackTimer = 0.24
+            p.actionDuration = 0.24
+            p.attackCooldown = 0.34
+            harvestNode(session, nearNode, callbacks)
+            return
+        }
+    }
+
+    if (powerStrike) {
+        if (p.stamina < 22.0) {
+            setStatus(session, "Need 22 Stamina for Power Strike!")
+            return
+        }
+        p.stamina -= 22.0
+    }
+
+    p.actionKind = if (powerStrike) ActionKind.POWER else ActionKind.MELEE
+    p.attackTimer = 0.28
+    p.actionDuration = 0.28
+    val spdMod = (wep?.speedMod ?: 1.0).coerceIn(0.65, 1.5)
+    p.attackCooldown = (if (powerStrike) 0.62 else 0.44) / spdMod
+    sfx.swing(0f)
+
+    val buffs = getEffectiveBuffModifiers(p.activeBuffs, getDayPhaseInfo(session.timeOfDay).darkness > 0.35)
+    val swordSkill = p.skills[SkillId.SWORDSMANSHIP] ?: 0.0
+    val tacticsSkill = p.skills[SkillId.TACTICS] ?: 0.0
+    val (minD, maxD) = getItemDamageRange(wep)
+    val wepRoll = if (maxD > 0) minD + Random.nextInt(maxD - minD + 1) else 5
+    val offParryDmg = if (off?.visuals?.archetype == ItemArchetype.PARRYBLADE) (off.damage ?: 2) else 0
+    val ringAccDmg = listOfNotNull(p.equipment[EquipSlot.RING], p.equipment[EquipSlot.BRACELET], p.equipment[EquipSlot.NECKLACE])
+        .sumOf { ((it.damage ?: 0) * getItemEffectiveMultiplier(it)).roundToInt() }
+    val activeCompBonus = getCompanionPlayerBonuses(p.companions.firstOrNull { it.active })
+    val raw = (wepRoll + offParryDmg + ringAccDmg + activeCompBonus.damageBonus + swordSkill * 0.25 + tacticsSkill * 0.12) *
+        getItemEffectiveMultiplier(wep) * buffs.dmgMult * (if (powerStrike) 1.75 else 1.0)
+    val critChance = 0.08 + (wep?.critBonus ?: 0.0) + swordSkill * 0.002 + buffs.critBonus
+    val isCrit = Random.nextDouble() < critChance
+    val finalDmg = max(2, (if (isCrit) raw * 1.65 else raw).roundToInt())
+
+    if (targetEnemy != null) {
+        p.facing = computeFacingToward(p.x, p.y, targetEnemy.x, targetEnemy.y)
+        session.lockedEnemyId = targetEnemy.id
+        damageEnemy(session, targetEnemy, finalDmg.toDouble(), isCrit, powerStrike, buffs.venomSlow, callbacks)
+        consumeWeaponDurability(session)
+    } else if (targetNpc != null) {
+        p.facing = computeFacingToward(p.x, p.y, targetNpc.x, targetNpc.y)
+        damageNpc(session, targetNpc, finalDmg.toDouble(), isCrit, callbacks)
+        consumeWeaponDurability(session)
+    } else if (powerStrike) {
+        // Also check any neutral/friendly NPC in strike arc if unprovoked
+        val hitAnyNpc = session.getActiveNpcs().firstOrNull { !it.dead && hypot(it.x - p.x, it.y - p.y) <= atkRange }
+        if (hitAnyNpc != null) {
+            ensureNpcCombatStats(hitAnyNpc)
+            hitAnyNpc.provoked = true
+            damageNpc(session, hitAnyNpc, finalDmg.toDouble(), isCrit, callbacks)
+            consumeWeaponDurability(session)
+        }
+    }
+}
+
+private fun resolveAimVector(session: GameWorldSession, maxRange: Double): Pair<Double, Double> {
+    val p = session.player
+    val locked = session.lockedEnemyId?.let { id -> session.getActiveEnemies().firstOrNull { it.id == id && !it.dead } }
+    val target = locked ?: session.getActiveEnemies()
+        .filter { !it.dead && it.disposition != CreatureDisposition.FRIENDLY && hypot(it.x - p.x, it.y - p.y) <= maxRange }
+        .minByOrNull { hypot(it.x - p.x, it.y - p.y) }
+    if (target != null) {
+        val dx = target.x - p.x
+        val dy = target.y - p.y
+        val len = hypot(dx, dy)
+        if (len > 0.05) {
+            p.facing = computeFacingToward(p.x, p.y, target.x, target.y)
+            return (dx / len) to (dy / len)
+        }
+    }
+    return when (p.facing) {
+        Direction.N -> 0.0 to -1.0
+        Direction.S -> 0.0 to 1.0
+        Direction.E -> 1.0 to 0.0
+        Direction.W -> -1.0 to 0.0
+        Direction.NE -> 0.707 to -0.707
+        Direction.NW -> -0.707 to -0.707
+        Direction.SE -> 0.707 to 0.707
+        Direction.SW -> -0.707 to 0.707
+    }
+}
+
+fun damageEnemy(
+    session: GameWorldSession,
+    en: Enemy,
+    dmg: Double,
+    isCrit: Boolean,
+    knockback: Boolean = false,
+    applySlowSec: Double = 0.0,
+    callbacks: SimulationCallbacks? = null,
+) {
+    val p = session.player
+    en.hp -= dmg
+    en.hitFlash = 0.22
+    en.provoked = true
+    if (en.aiState == AiState.IDLE) en.aiState = AiState.CHASE
+    if (applySlowSec > 0.0) en.slowTimer = max(en.slowTimer, applySlowSec)
+    if (knockback) {
+        val dx = en.x - p.x
+        val dy = en.y - p.y
+        val len = max(0.1, hypot(dx, dy))
+        en.knockbackVx = (dx / len) * 6.5
+        en.knockbackVy = (dy / len) * 6.5
+    }
+    sfx.hit(isCrit || knockback, calcAudioPan(en.x, p.x))
+    spawnFloatingText(
+        session, en.x, en.y - 1.0,
+        "${dmg.roundToInt()}${if (isCrit) "!" else ""}",
+        if (isCrit) "#fbbf24" else "#ffffff",
+        0.95,
+    )
+    spawnParticles(session, en.x, en.y, if (isCrit) "#fbbf24" else "#ef4444", if (isCrit) 10 else 6, 2.1)
+
+    if (en.hp <= 0.0) {
+        handleEnemyDeath(session, en, callbacks)
+    } else {
+        gainSkill(session, SkillId.SWORDSMANSHIP, 0.12, null, callbacks)
+        gainSkill(session, SkillId.TACTICS, 0.1, null, callbacks)
+    }
+}
+
+fun damageEnemy(
+    session: GameWorldSession,
+    en: Enemy,
+    dmg: Double,
+    isCrit: Boolean,
+    knockback: Boolean,
+    venomSlow: Boolean,
+    callbacks: SimulationCallbacks?,
+) {
+    damageEnemy(session, en, dmg, isCrit, knockback, if (venomSlow) 2.5 else 0.0, callbacks)
+}
+
+fun damageNpc(
+    session: GameWorldSession,
+    npc: NPC,
+    dmg: Double,
+    isCrit: Boolean,
+    callbacks: SimulationCallbacks? = null,
+) {
+    ensureNpcCombatStats(npc)
+    npc.provoked = true
+    npc.aiState = AiState.CHASE
+    npc.hp = (npc.hp ?: 80.0) - dmg
+    npc.hitFlash = 0.22
+    sfx.hit(isCrit, calcAudioPan(npc.x, session.player.x))
+    spawnFloatingText(session, npc.x, npc.y - 1.0, "${dmg.roundToInt()}", "#f87171", 0.95)
+    spawnParticles(session, npc.x, npc.y, "#ef4444", 6, 1.9)
+    if ((npc.hp ?: 0.0) <= 0.0) {
+        handleNpcDeath(session, npc, callbacks)
+    }
+}
+
+fun performArcaneBolt(
+    session: GameWorldSession,
+    explicitSpellId: SpellId? = null,
+    callbacks: SimulationCallbacks? = null,
+) {
+    val p = session.player
+    if (p.isDead) {
+        setStatus(session, "Spirits cannot weave spells — resurrect first.")
+        return
+    }
+    if (p.attackCooldown > 0.0) return
+
+    val spellId = explicitSpellId ?: p.activeSpellId
+    val spell = SPELL_MAP[spellId] ?: SPELL_MAP.getValue(SpellId.SPARK_DART)
+    if (spell.id !in p.knownSpells) {
+        setStatus(session, "You have not learned ${spell.name} yet.")
+        return
+    }
+
+    val magery = p.skills[SkillId.MAGERY] ?: 0.0
+    if (p.mp < spell.manaCost) {
+        setStatus(session, "Need ${spell.manaCost} MP to cast ${spell.name}!")
+        return
+    }
+
+    // Check Reagents
+    if (spell.castReagents.isNotEmpty()) {
+        for (req in spell.castReagents) {
+            if (getInventoryResourceQty(p, req.templateId) < req.quantity) {
+                val resName = RESOURCE_ITEMS[req.templateId]?.name ?: req.templateId
+                setStatus(session, "${spell.name} requires ${req.quantity}x $resName!")
+                return
+            }
+        }
+        val saveChance = getSpellReagentSaveChance(spell, magery)
+        if (Random.nextDouble() >= saveChance) {
+            for (req in spell.castReagents) {
+                consumeInventoryQty(p, req.templateId, req.quantity)
+            }
+        }
+    }
+
+    p.mp -= spell.manaCost
+    val buffs = getEffectiveBuffModifiers(p.activeBuffs, getDayPhaseInfo(session.timeOfDay).darkness > 0.35)
+    val power = (getSpellPower(spell, p) * buffs.spellMult).roundToInt()
+    val spdMod = (p.equipment[EquipSlot.WEAPON]?.speedMod ?: 1.0).coerceIn(0.8, 1.35)
+
+    p.actionKind = ActionKind.CAST
+    p.attackTimer = 0.3
+    p.actionDuration = 0.3
+    p.attackCooldown = spell.cooldown / spdMod
+    sfx.cast(0f)
+
+    when (spell.kind) {
+        SpellKind.SELF_HEAL -> {
+            p.hp = min(p.maxHp, p.hp + power)
+            sfx.heal()
+            spawnParticles(session, p.x, p.y, spell.color, 12, 2.2)
+            spawnFloatingText(session, p.x, p.y - 1.2, "+$power HP", spell.color, 1.2)
+            gainSkill(session, SkillId.MAGERY, 0.45, spell.minMagery, callbacks)
+        }
+        SpellKind.WARD -> {
+            p.hp = min(p.maxHp, p.hp + power)
+            p.stamina = min(p.maxStamina, p.stamina + 20.0)
+            p.invulnTimer = max(p.invulnTimer, spell.wardDuration ?: 1.8)
+            for (en in session.getActiveEnemies()) {
+                if (!en.dead && hypot(en.x - p.x, en.y - p.y) <= 2.8) {
+                    val dx = en.x - p.x
+                    val dy = en.y - p.y
+                    val len = max(0.1, hypot(dx, dy))
+                    en.knockbackVx = (dx / len) * 7.0
+                    en.knockbackVy = (dy / len) * 7.0
+                }
+            }
+            sfx.heal()
+            spawnParticles(session, p.x, p.y, spell.color, 16, 2.8)
+            spawnFloatingText(session, p.x, p.y - 1.3, "Runic Aegis (+$power HP)", spell.color, 1.4)
+            gainSkill(session, SkillId.MAGERY, 0.75, spell.minMagery, callbacks)
+        }
+        SpellKind.NOVA_LANCE -> {
+            p.hp = min(p.maxHp, p.hp + 40.0)
+            val rad = spell.aoeRadius ?: 3.8
+            for (en in session.getActiveEnemies()) {
+                if (!en.dead && en.disposition != CreatureDisposition.FRIENDLY && hypot(en.x - p.x, en.y - p.y) <= rad) {
+                    damageEnemy(session, en, (power * 0.85), false, true, 0.0, callbacks)
+                }
+            }
+            val (dirX, dirY) = resolveAimVector(session, 10.5)
+            session.projectiles += Projectile(
+                id = "spell_${System.nanoTime()}",
+                x = p.x + dirX * 0.5,
+                y = p.y + dirY * 0.5,
+                vx = dirX * 14.0,
+                vy = dirY * 14.0,
+                damage = power.toDouble(),
+                fromPlayer = true,
+                color = spell.color,
+                radius = 0.55,
+                ttl = 1.0,
+                spellId = spell.id,
+                aoeRadius = rad,
+            )
+            spawnParticles(session, p.x, p.y, spell.color, 18, 3.2)
+            gainSkill(session, SkillId.MAGERY, 1.05, spell.minMagery, callbacks)
+        }
+        else -> {
+            val (dirX, dirY) = resolveAimVector(session, 10.5)
+            session.projectiles += Projectile(
+                id = "spell_${System.nanoTime()}",
+                x = p.x + dirX * 0.5,
+                y = p.y + dirY * 0.5,
+                vx = dirX * 13.0,
+                vy = dirY * 13.0,
+                damage = power.toDouble(),
+                fromPlayer = true,
+                color = spell.color,
+                radius = 0.52,
+                ttl = 1.05,
+                spellId = spell.id,
+                aoeRadius = spell.aoeRadius,
+                chainTargets = spell.chainTargets,
+                lifeStealRatio = spell.lifeStealRatio,
+                slowDuration = spell.slowDuration,
+            )
+            gainSkill(session, SkillId.MAGERY, 0.35 + spell.minMagery * 0.01, spell.minMagery, callbacks)
+        }
+    }
+}
+
+fun performDodge(session: GameWorldSession, moveDirX: Double = 0.0, moveDirY: Double = 0.0) {
+    val p = session.player
+    if (p.isDead || p.dodgeCooldown > 0.0 || p.dodgeTimer > 0.0) return
+    if (p.stamina < 16.0) {
+        setStatus(session, "Need 16 Stamina to Dodge!")
+        return
+    }
+    p.stamina -= 16.0
+    p.dodgeTimer = 0.24
+    p.dodgeCooldown = 0.9
+    p.invulnTimer = max(p.invulnTimer, 0.32)
+
+    val dx = if (abs(moveDirX) > 0.1 || abs(moveDirY) > 0.1) moveDirX else when (p.facing) {
+        Direction.E -> 1.0; Direction.W -> -1.0; else -> 0.0
+    }
+    val dy = if (abs(moveDirX) > 0.1 || abs(moveDirY) > 0.1) moveDirY else when (p.facing) {
+        Direction.S -> 1.0; Direction.N -> -1.0; else -> 0.0
+    }
+    val len = max(0.1, hypot(dx, dy))
+    session.dodgeTapReady = true
+    session.dodgeTapX = dx / len
+    session.dodgeTapY = dy / len
+
+    sfx.dodge(0f)
+    spawnParticles(session, p.x, p.y, "#cbd5e1", 8, 2.2)
+}
+
+fun performSwapLoadout(session: GameWorldSession) {
+    val p = session.player
+    val curWep = p.equipment[EquipSlot.WEAPON]
+    val curOff = p.equipment[EquipSlot.OFFHAND]
+    if (p.altWeapon == null && p.altOffhand == null) {
+        setStatus(session, "Assign a Secondary Weapon/Offhand in Character -> Gear to swap combat sets.")
+        return
+    }
+    if (p.altWeapon != null) p.equipment[EquipSlot.WEAPON] = p.altWeapon!! else p.equipment.remove(EquipSlot.WEAPON)
+    if (p.altOffhand != null) p.equipment[EquipSlot.OFFHAND] = p.altOffhand!! else p.equipment.remove(EquipSlot.OFFHAND)
+    p.altWeapon = curWep
+    p.altOffhand = curOff
+    sfx.equip()
+    val nowWep = p.equipment[EquipSlot.WEAPON]?.name ?: "Unarmed"
+    spawnFloatingText(session, p.x, p.y - 1.1, "Equipped: $nowWep", "#93c5fd", 1.1)
+    setStatus(session, "Swapped combat set to $nowWep.")
+}
+
+fun performTame(
+    session: GameWorldSession,
+    callbacks: SimulationCallbacks? = null,
+) {
+    val p = session.player
+    if (p.isDead) {
+        setStatus(session, "Spirits cannot tame beasts — resurrect first.")
+        return
+    }
+    val target = session.getActiveEnemies()
+        .filter { !it.dead && hypot(it.x - p.x, it.y - p.y) <= 3.6 }
+        .minByOrNull { hypot(it.x - p.x, it.y - p.y) }
+    if (target == null) {
+        setStatus(session, "Move within 3.6 tiles of a wild beast to attempt Taming.")
+        return
+    }
+
+    val eval = evaluateTamingAttempt(target, p)
+    if (!eval.canAttempt) {
+        sfx.tame(false)
+        spawnFloatingText(session, target.x, target.y - 1.1, eval.shortTag, "#f87171", 1.2)
+        setStatus(session, "Cannot tame ${target.name}: ${eval.missingReasons.joinToString(" · ")}")
+        return
+    }
+
+    if (target.kind !in p.encounteredCreatures) {
+        p.encounteredCreatures += target.kind
+    }
+
+    val lureReq = eval.spec.requiredItem
+    if (lureReq != null && lureReq.consume) {
+        consumeInventoryQty(p, lureReq.templateId, lureReq.quantity)
+    }
+
+    val tamingSkill = p.skills[SkillId.TAMING] ?: 0.0
+    val xpGain = 0.65 + eval.spec.minTaming * 0.015
+    if (Random.nextDouble() > eval.successChance) {
+        gainSkill(session, SkillId.TAMING, xpGain * 0.45, eval.spec.minTaming, callbacks)
+        sfx.tame(false)
+        spawnFloatingText(session, target.x, target.y - 1.1, "Tame Failed (${(eval.successChance * 100).roundToInt()}%)", "#fb923c", 1.2)
+        setStatus(session, "${target.name} resisted taming (${(eval.successChance * 100).roundToInt()}% odds)! Try weakening it or crafting a stronger lure.")
+        return
+    }
+
+    // Success!
+    gainSkill(session, SkillId.TAMING, xpGain, eval.spec.minTaming, callbacks)
+    sfx.tame(true)
+
+    val existing = p.companions.firstOrNull { it.kind == target.kind }
+    if (existing != null) {
+        val upgrade = applyDuplicateTameTraining(existing, tamingSkill)
+        target.dead = true
+        target.respawnTimer = 45.0
+        val upgText = if (upgrade.upgraded) {
+            "Trained! +${upgrade.hpGain.roundToInt()} HP, +${upgrade.dmgGain.roundToInt()} DMG"
+        } else {
+            "Healed (${upgrade.tameCount}x Bond)"
+        }
+        spawnFloatingText(session, target.x, target.y - 1.2, upgText, "#34d399", 1.6)
+        setStatus(session, "Tame Mastery! ${existing.name} (#${upgrade.tameCount}): $upgText")
+    } else {
+        val hadActive = p.companions.any { it.active }
+        val newComp = createCompanionFromEnemy(target, tamingSkill, session.currentZone)
+        newComp.active = !hadActive
+        p.companions += newComp
+        target.dead = true
+        target.respawnTimer = 45.0
+        awardFame(session, if (target.isBoss || target.isElite) 25 else 8, "taming ${target.name}")
+        spawnParticles(session, target.x, target.y, "#34d399", 14, 2.5)
+        spawnFloatingText(session, target.x, target.y - 1.2, "Tamed ${target.name}!", "#34d399", 1.7)
+        setStatus(session, "Tamed ${target.name}! Manage active pets & stances in Character -> Companions.")
+    }
+}
+
+fun performFish(
+    session: GameWorldSession,
+    callbacks: SimulationCallbacks? = null,
+) {
+    val p = session.player
+    if (p.isDead) {
+        setStatus(session, "Spirits cannot fish — resurrect first.")
+        return
+    }
+    if (session.fishingPhase == "waiting") {
+        session.fishingPhase = "idle"
+        setStatus(session, "Reeled in your line early.")
+        return
+    }
+    if (session.fishingPhase == "bite") {
+        completeFishingCatch(session, callbacks)
+        return
+    }
+
+    val map = session.getActiveMap()
+    val spot = findFishableWaterSpot(p.x, p.y, map.tiles, session.currentInterior != null)
+    if (spot == null) {
+        setStatus(session, "Stand near river, pond, or coastal water to cast a fishing line.")
+        return
+    }
+
+    val gear = getPlayerFishingGearAndBait(p)
+    val spotX = spot.wx.toDouble()
+    val spotY = spot.wy.toDouble()
+    p.facing = computeFacingToward(p.x, p.y, spotX, spotY)
+    session.fishingPhase = "waiting"
+    session.fishingSpotX = spotX
+    session.fishingSpotY = spotY
+    session.fishingWaterTileX = spot.wx
+    session.fishingWaterTileY = spot.wy
+    session.fishingZone = session.currentZone
+
+    val baseWait = 2.6 + Random.nextDouble() * 2.2
+    val weatherBoost = when (session.weather) {
+        WeatherKind.RAIN -> 0.78
+        WeatherKind.STORM -> 0.84
+        else -> 1.0
+    }
+    session.fishingTimer = max(1.1, baseWait * (1.0 - gear.speedBonus) * weatherBoost)
+    sfx.splash(calcAudioPan(spotX, p.x))
+    spawnParticles(session, spotX, spotY, "#67e8f9", 8, 1.8)
+    setStatus(session, "Cast line${if (gear.baitName != null) " (${gear.baitName})" else ""}... Watch the bobber!")
+}
+
+fun completeFishingCatch(
+    session: GameWorldSession,
+    callbacks: SimulationCallbacks? = null,
+) {
+    val p = session.player
+    session.fishingPhase = "idle"
+    val gear = getPlayerFishingGearAndBait(p)
+    if (gear.baitId != null) {
+        consumeInventoryQty(p, gear.baitId, 1)
+    }
+    val fishSkill = p.skills[SkillId.FISHING] ?: 0.0
+    val cartSkill = p.skills[SkillId.CARTOGRAPHY] ?: 0.0
+    val dayPhase = getDayPhaseInfo(session.timeOfDay).phase
+    val res = rollFishingCatch(fishSkill, cartSkill, session.fishingZone, dayPhase, gear)
+
+    sfx.fishCatch()
+    spawnParticles(session, session.fishingSpotX, session.fishingSpotY, res.colorHex, 12, 2.4)
+    spawnFloatingText(session, p.x, p.y - 1.25, res.floatText, res.colorHex, 1.6)
+    gainSkill(session, SkillId.FISHING, res.xpGain, null, callbacks)
+
+    if (res.gold > 0) p.gold += res.gold
+    if (res.fame > 0) awardFame(session, res.fame, "fishing catch")
+
+    for (item in res.items) {
+        addInventoryItem(session, item)
+        if (item.templateId.startsWith("fish_")) {
+            p.fishingStats.totalCaught += item.quantity
+            val rec = p.fishingStats.species.getOrPut(item.templateId) { FishCatchRecord() }
+            rec.count += item.quantity
+            val w = rollFishCatchWeightLb(item.templateId, fishSkill)
+            if (w > rec.heaviestLb) rec.heaviestLb = w
+            advanceBountyProgress(session, ContractKind.FISH, item.templateId, item.quantity)
+        }
+    }
+
+    when (res.kind) {
+        FishingCatchKind.SUNKEN_TREASURE -> p.fishingStats.coffersOpened++
+        FishingCatchKind.TREASURE_MAP -> p.fishingStats.mapsFished++
+        FishingCatchKind.RARE_ENEMY -> {
+            p.fishingStats.monstersHooked++
+            val spec = res.spawnEnemy
+            if (spec != null) {
+                val zone = session.getZone()
+                zone.enemies += Enemy(
+                    id = "fish_en_${System.nanoTime()}",
+                    kind = spec.kind,
+                    name = spec.name,
+                    disposition = spec.disposition,
+                    provoked = true,
+                    x = p.x + 1.2,
+                    y = p.y + 0.8,
+                    homeX = p.x + 1.2,
+                    homeY = p.y + 0.8,
+                    hp = spec.hp,
+                    maxHp = spec.hp,
+                    damage = spec.damage,
+                    speed = spec.speed,
+                    aggroRange = 9.0,
+                    attackRange = spec.attackRange,
+                    attackCooldown = 0.0,
+                    lootTable = spec.lootTable,
+                    goldDrop = spec.goldDrop,
+                    zoneId = session.currentZone,
+                    interiorId = session.currentInterior,
+                    aiState = AiState.CHASE,
+                )
+                session.rebuildPartition(session.currentZone)
+                sfx.creatureSound(spec.kind, CreatureAudioEvent.AGGRO, 0f)
+            }
+        }
+        else -> Unit
+    }
+
+    setStatus(session, res.statusMessage)
+}
+
+fun useQuickConsumable(
+    session: GameWorldSession,
+    kind: String, // "heal" | "mana" | "stamina"
+    callbacks: SimulationCallbacks? = null,
+) {
+    val p = session.player
+    if (p.isDead) {
+        setStatus(session, "Spirits cannot consume provisions — resurrect first.")
+        return
+    }
+    val item = when (kind) {
+        "heal" -> p.inventory.firstOrNull { (it.healHp ?: 0) > 0 && it.quantity > 0 }
+        "mana" -> p.inventory.firstOrNull { (it.healMp ?: 0) > 0 && it.quantity > 0 }
+        else -> p.inventory.firstOrNull { (it.healStam ?: 0) > 0 && it.quantity > 0 }
+    }
+    if (item == null) {
+        setStatus(session, "No matching $kind item in Pack.")
+        return
+    }
+    consumeInventoryQty(p, item.templateId, 1)
+    item.healHp?.let { p.hp = min(p.maxHp, p.hp + it) }
+    item.healMp?.let { p.mp = min(p.maxMp, p.mp + it) }
+    item.healStam?.let { p.stamina = min(p.maxStamina, p.stamina + it) }
+    item.restoreFood?.let { p.hunger = min(100.0, p.hunger + it) }
+    item.restoreWater?.let { p.hydration = min(100.0, p.hydration + it) }
+    item.restoreRest?.let { p.rest = min(100.0, p.rest + it) }
+
+    sfx.heal()
+    spawnFloatingText(session, p.x, p.y - 1.1, "Used ${item.name}", "#34d399", 1.1)
+    setStatus(session, "Used ${item.name}.")
+    syncEncumbranceStatus(session)
+}
+
+fun useBestFood(session: GameWorldSession) {
+    val p = session.player
+    if (p.isDead) return
+    val food = findRestFood(p)
+    if (food == null) {
+        setStatus(session, "No food in Pack! Hunt beasts, fish, or buy rations.")
+        return
+    }
+    applyConsumableItem(session, food)
+}
+
+fun useBestDrink(session: GameWorldSession) {
+    val p = session.player
+    if (p.isDead) return
+    if (isNearFreshWater(session, p.x, p.y, 3.3)) {
+        p.hydration = min(100.0, p.hydration + 50.0)
+        p.stamina = min(p.maxStamina, p.stamina + 15.0)
+        sfx.splash(0f)
+        spawnFloatingText(session, p.x, p.y - 1.1, "+50 Hydration (Spring)", "#38bdf8", 1.2)
+        setStatus(session, "Drank crisp spring water directly from the bank (+50 Hydration).")
+        return
+    }
+    val drink = p.inventory.firstOrNull { (it.restoreWater ?: 0) > 0 && it.quantity > 0 }
+    if (drink == null) {
+        setStatus(session, "No waterskin or drink in Pack, and no fresh water nearby.")
+        return
+    }
+    applyConsumableItem(session, drink)
+}
+
+fun applyConsumableItem(session: GameWorldSession, item: GameItem) {
+    val p = session.player
+    consumeInventoryQty(p, item.templateId, 1)
+    item.healHp?.let { p.hp = min(p.maxHp, p.hp + it) }
+    item.healMp?.let { p.mp = min(p.maxMp, p.mp + it) }
+    item.healStam?.let { p.stamina = min(p.maxStamina, p.stamina + it) }
+    item.restoreFood?.let { p.hunger = min(100.0, p.hunger + it) }
+    item.restoreWater?.let { p.hydration = min(100.0, p.hydration + it) }
+    item.restoreRest?.let { p.rest = min(100.0, p.rest + it) }
+
+    val bKind = item.buffKind
+    val bDur = item.buffDurationSec
+    if (bKind != null && bDur != null && bDur > 0) {
+        p.activeBuffs.removeAll { it.kind == bKind }
+        p.activeBuffs += TimedBuff(
+            id = "buff_${bKind.wire}",
+            kind = bKind,
+            label = item.buffLabel ?: bKind.wire,
+            color = item.buffColor ?: "#fbbf24",
+            remainingSec = bDur.toDouble(),
+            durationSec = bDur.toDouble(),
+            summary = item.buffSummary ?: "",
+        )
+        sfx.alchemy()
+    } else {
+        sfx.heal()
+    }
+    spawnFloatingText(session, p.x, p.y - 1.15, "Used ${item.name}", "#34d399", 1.2)
+    setStatus(session, "Consumed ${item.name}.")
+    syncEncumbranceStatus(session)
+}
+
+fun performRest(
+    session: GameWorldSession,
+    callbacks: SimulationCallbacks? = null,
+) {
+    val p = session.player
+    if (p.isDead) return
+
+    val nearbyThreat = session.getActiveEnemies().any {
+        !it.dead && it.disposition == CreatureDisposition.HOSTILE && hypot(it.x - p.x, it.y - p.y) <= 7.0
+    }
+    if (nearbyThreat) {
+        setStatus(session, "Enemies nearby! Clear threats within 7 tiles before making camp.")
+        return
+    }
+
+    val nearWarmth = session.getActiveNodes().any {
+        (it.kind == NodeKind.LANTERN || it.kind == NodeKind.CAMPFIRE || it.kind == NodeKind.ANVIL_FORGE) &&
+            hypot(it.x - p.x, it.y - p.y) <= 4.5
+    }
+    val food = findRestFood(p)
+    val kindling = if (!nearWarmth && session.currentInterior == null) findRestKindling(p) else null
+
+    if (food != null) applyConsumableItem(session, food)
+    if (kindling != null && session.currentInterior == null) {
+        consumeInventoryQty(p, kindling.templateId, 1)
+        val zone = session.getZone()
+        zone.nodes += WorldNode(
+            id = "camp_${System.nanoTime()}",
+            kind = NodeKind.CAMPFIRE,
+            name = "Traveler's Campfire",
+            x = (p.x + 1.1),
+            y = (p.y + 0.4),
+            hp = 999.0,
+            maxHp = 999.0,
+            biome = session.currentZone,
+            blocksMovement = false,
+            ttl = 120.0,
+        )
+        session.rebuildPartition(session.currentZone)
+    }
+
+    p.hp = min(p.maxHp, p.hp + 38.0)
+    p.mp = min(p.maxMp, p.mp + 28.0)
+    p.stamina = p.maxStamina
+    p.rest = 100.0
+    if (isNearFreshWater(session, p.x, p.y, 4.0)) {
+        p.hydration = min(100.0, p.hydration + 35.0)
+    }
+
+    gainSkill(session, SkillId.SURVIVAL, 0.55, null, callbacks)
+    sfx.heal()
+    spawnParticles(session, p.x, p.y, "#fb923c", 12, 2.2)
+    spawnFloatingText(session, p.x, p.y - 1.25, "Rested at Camp!", "#fbbf24", 1.5)
+    setStatus(session, "Made camp and rested (+Rest 100%, +HP/MP/Stamina).")
+}
+
+fun interactWithFriendlyCreature(session: GameWorldSession, creature: Enemy) {
+    val p = session.player
+    if (creature.interactCooldown > 0.0) {
+        setStatus(session, "${creature.name} is still resting — wait a moment.")
+        return
+    }
+    creature.interactCooldown = 12.0
+    sfx.tame(true)
+    val surv = p.skills[SkillId.SURVIVAL] ?: 0.0
+    p.rest = min(100.0, p.rest + 14.0 + surv * 0.1)
+    p.stamina = min(p.maxStamina, p.stamina + 16.0)
+    spawnParticles(session, creature.x, creature.y, "#f472b6", 8, 2.0)
+    spawnFloatingText(session, creature.x, creature.y - 1.0, "Comforted (+Rest)", "#f472b6", 1.3)
+    setStatus(session, "Gentle moment with ${creature.name} restores +Rest and Stamina.")
+}
+
+fun digTreasureClue(
+    session: GameWorldSession,
+    clue: TreasureMapClue,
+    callbacks: SimulationCallbacks? = null,
+) {
+    val p = session.player
+    if (p.isDead) return
+    val loot = rollTreasureDigLoot(clue.tier, clue.zoneId, p.skills[SkillId.CARTOGRAPHY] ?: 0.0)
+    p.gold += loot.gold
+    for (it in loot.items) addInventoryItem(session, it)
+    p.treasureClues.removeAll { it.id == clue.id }
+    gainSkill(session, SkillId.CARTOGRAPHY, 1.2 + clue.tier * 0.4, null, callbacks)
+    awardFame(session, 15 * clue.tier, "unearthing ${clue.title}")
+    sfx.chest()
+    spawnParticles(session, p.x, p.y, "#fbbf24", 18, 3.0)
+    spawnFloatingText(session, p.x, p.y - 1.35, "Treasure Unearthed! +${loot.gold}g", "#fbbf24", 2.0)
+    setStatus(session, "Unearthed \"${clue.title}\"! Found ${loot.gold}g and ${loot.items.joinToString { "${it.quantity}x ${it.name}" }}!")
+}
+
+fun enterBuilding(session: GameWorldSession, b: BuildingPortal) {
+    val p = session.player
+    session.overworldReturnPos = b.doorX.toDouble() to (b.doorY + 1.15)
+    session.currentInterior = b.interiorId
+    b.discovered = true
+    if (b.id !in p.discoveredStructures) p.discoveredStructures += b.id
+    p.x = b.spawnX
+    p.y = b.spawnY
+    p.targetX = null
+    p.targetY = null
+    session.fishingPhase = "idle"
+    session.lockedEnemyId = null
+    session.rebuildPartition(session.currentZone)
+    sfx.door()
+    setStatus(session, "Entered ${b.name}.")
+}
+
+fun exitBuilding(session: GameWorldSession) {
+    val p = session.player
+    val b = session.getCurrentBuilding()
+    val (rx, ry) = if (b != null) b.doorX.toDouble() to (b.doorY + 1.2) else session.overworldReturnPos
+    session.currentInterior = null
+    p.x = rx
+    p.y = ry
+    p.targetX = null
+    p.targetY = null
+    session.fishingPhase = "idle"
+    session.lockedEnemyId = null
+    session.rebuildPartition(session.currentZone)
+    sfx.door()
+    setStatus(session, "Stepped outside into ${biomeName(session.currentZone)}.")
+}
+
+fun travelViaPortal(session: GameWorldSession, portal: ZonePortal) {
+    val p = session.player
+    session.currentZone = portal.toZone
+    session.currentInterior = null
+    p.x = portal.targetX
+    p.y = portal.targetY
+    p.targetX = null
+    p.targetY = null
+    session.fishingPhase = "idle"
+    session.lockedEnemyId = null
+    session.autoMarchActive = false
+    unlockRealmLore(session, portal.toZone)
+
+    val activeComp = p.companions.firstOrNull { it.active }
+    if (activeComp != null) {
+        activeComp.x = p.x + 1.0
+        activeComp.y = p.y + 0.8
+    }
+
+    session.worldTileChunkDirty = true
+    session.minimapNeedsRebuild = true
+    session.lastRevealX = -999
+    session.rebuildPartition(session.currentZone)
+
+    if (portal.toZone == BiomeId.VALENFORD && p.isDead) {
+        resurrectPlayer(session, "Valenford Sanctuary")
+    } else {
+        setStatus(session, "Arrived in ${biomeName(portal.toZone)}.")
+    }
+    sfx.door()
+}
+
+fun interactNearest(
+    session: GameWorldSession,
+    callbacks: SimulationCallbacks? = null,
+) {
+    val p = session.player
+    val zone = session.getZone()
+
+    // 1. Dig treasure clue if standing within 3.0 tiles
+    val nearClue = p.treasureClues.firstOrNull {
+        it.zoneId == session.currentZone && session.currentInterior == null && hypot(it.x - p.x, it.y - p.y) <= 3.2
+    }
+    if (nearClue != null && !p.isDead) {
+        digTreasureClue(session, nearClue, callbacks)
+        return
+    }
+
+    // 2. Corpse recovery
+    val nearCorpse = session.corpses.firstOrNull {
+        it.zoneId == session.currentZone && it.interiorId == session.currentInterior && hypot(it.x - p.x, it.y - p.y) <= 2.4
+    }
+    if (nearCorpse != null && !p.isDead) {
+        lootCorpse(session, nearCorpse)
+        return
+    }
+
+    // 3. Building exit/entry
+    val curBldg = session.getCurrentBuilding()
+    if (curBldg != null && hypot(curBldg.exitDoorX - p.x, curBldg.exitDoorY - p.y) <= 2.2) {
+        exitBuilding(session)
+        return
+    }
+    if (session.currentInterior == null) {
+        val nearBldg = zone.buildings.firstOrNull { hypot(it.doorX - p.x, it.doorY - p.y) <= 2.2 }
+        if (nearBldg != null) {
+            enterBuilding(session, nearBldg)
+            return
+        }
+        val nearPortal = zone.portals.firstOrNull { hypot(it.x - p.x, it.y - p.y) <= 2.6 }
+        if (nearPortal != null) {
+            travelViaPortal(session, nearPortal)
+            return
+        }
+    }
+
+    // 4. Closest NPC
+    val npc = findClosestNpcInRange(session, 2.8)
+    if (npc != null) {
+        interactWithNpc(session, npc, callbacks)
+        return
+    }
+
+    // 5. Closest interactive WorldNode (Waystone, Shrine, Chest, Anvil, Campfire, Brazier, Resource)
+    val node = findClosestNodeInRange(session, 2.6) { true }
+    if (node != null) {
+        harvestNode(session, node, callbacks)
+        return
+    }
+
+    // 6. Friendly creature petting
+    val friendly = session.getActiveEnemies().firstOrNull {
+        !it.dead && it.disposition == CreatureDisposition.FRIENDLY && hypot(it.x - p.x, it.y - p.y) <= 2.6
+    }
+    if (friendly != null) {
+        interactWithFriendlyCreature(session, friendly)
+        return
+    }
+
+    // 7. Reel in if fishing
+    if (session.fishingPhase != "idle") {
+        performFish(session, callbacks)
+        return
+    }
+
+    // 8. Fresh water drink fallback
+    if (isNearFreshWater(session, p.x, p.y, 2.8) && p.hydration < 95.0) {
+        useBestDrink(session)
+        return
+    }
+
+    setStatus(session, "Nothing nearby to interact with.")
+}

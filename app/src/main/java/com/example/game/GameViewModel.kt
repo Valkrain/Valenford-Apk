@@ -1,0 +1,1204 @@
+package com.example.game
+
+import android.app.Application
+import androidx.compose.runtime.MutableLongState
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.game.audio.CreatureAudioEvent
+import com.example.game.audio.HumanVoiceProfile
+import com.example.game.audio.VoiceEmotion
+import com.example.game.audio.sfx
+import com.example.game.data.*
+import com.example.game.engine.*
+import com.example.game.model.*
+import com.example.game.storage.SaveRepository
+import com.example.game.world.BIOME_META
+import com.example.game.world.BIOME_ORDER
+import com.example.game.world.MAP_SIZE
+import com.example.game.world.PLAYER_SPAWN
+import com.example.game.world.generateWorld
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+enum class ScreenMode {
+    TITLE,
+    CUTSCENE,
+    PLAYING,
+}
+
+enum class ActiveModal {
+    NONE,
+    CHARACTER,
+    FORGE,
+    MARKET,
+    BANK,
+    DIALOGUE,
+    WORLD_MAP,
+    SETTINGS,
+    STORY_INTRO,
+}
+
+enum class CharacterTab(val label: String) {
+    STATS("Stats"),
+    GEAR("Gear"),
+    PACK("Pack"),
+    QUESTS("Quests"),
+    COMPANIONS("Pets"),
+    SPELLS("Spells"),
+    LORE("Lore"),
+}
+
+enum class ForgeTab(val label: String) {
+    FORGE("Forge"),
+    SMELT("Smelt"),
+    CRAFT("Field Craft"),
+    REPAIR("Repair & Salvage"),
+    RUNECRAFT("Runecraft"),
+}
+
+enum class SettingsTab(val label: String) {
+    AUDIO("Audio"),
+    GRAPHICS("Graphics"),
+    THEME("Theme"),
+    DEBUG("Debug"),
+}
+
+data class GameUiSnapshot(
+    val revision: Long = 0L,
+    val screen: ScreenMode = ScreenMode.TITLE,
+    val activeModal: ActiveModal = ActiveModal.NONE,
+    val characterTab: CharacterTab = CharacterTab.STATS,
+    val forgeTab: ForgeTab = ForgeTab.FORGE,
+    val settingsTab: SettingsTab = SettingsTab.AUDIO,
+    val activeMerchantNpc: NPC? = null,
+    val activeDialogueNpc: NPC? = null,
+    val dialogueNodeId: String = "root",
+    val trackedSkill: SkillId = SkillId.SWORDSMANSHIP,
+    val hasSavedGame: Boolean = false,
+    val proximity: ProximitySnapshot = ProximitySnapshot(),
+    val autoMarchActive: Boolean = false,
+    val isBlocking: Boolean = false,
+    val isHoldingAttack: Boolean = false,
+    val fishingPhase: String = "idle",
+    val statusMessage: String = "",
+    val statusVisible: Boolean = true,
+    val timeOfDay: Double = 0.36,
+    val dayCount: Int = 1,
+    val weather: WeatherKind = WeatherKind.CLEAR,
+    val freezeTime: Boolean = false,
+    val cameraZoom: Double = 1.0,
+    val cameraRot: Int = 0,
+    val currentZone: BiomeId = BiomeId.VALENFORD,
+    val currentInteriorName: String? = null,
+    val hp: Double = 100.0,
+    val maxHp: Double = 100.0,
+    val mp: Double = 50.0,
+    val maxMp: Double = 50.0,
+    val stamina: Double = 100.0,
+    val maxStamina: Double = 100.0,
+    val hunger: Double = 100.0,
+    val hydration: Double = 100.0,
+    val rest: Double = 100.0,
+    val gold: Int = 65,
+    val fame: Int = 0,
+    val reputation: Int = 0,
+    val isDead: Boolean = false,
+    val playerX: Double = PLAYER_SPAWN.first.toDouble(),
+    val playerY: Double = PLAYER_SPAWN.second.toDouble(),
+    val activeSpellId: SpellId = SpellId.SPARK_DART,
+    val knownSpells: List<SpellId> = emptyList(),
+    val pinnedSpells: List<SpellId> = emptyList(),
+    val activeCompanion: TamedCompanion? = null,
+    val questsCompletedCount: Int = 0,
+    val activeBuffs: List<TimedBuff> = emptyList(),
+    val carryWeightLb: Double = 0.0,
+    val maxCarryWeightLb: Int = 80,
+    val encumbrance: EncumbranceInfo = getEncumbranceInfo(0.0, 80.0),
+)
+
+class GameViewModel(application: Application) : AndroidViewModel(application) {
+    private val appContext = application.applicationContext
+
+    val session = GameWorldSession()
+    val renderTick: MutableLongState = mutableLongStateOf(0L)
+
+    private val _settings = MutableStateFlow(SettingsManager.loadStoredSettings(appContext))
+    val settings: StateFlow<GameSettings> = _settings.asStateFlow()
+
+    private val _themeTokens = MutableStateFlow(SettingsManager.computeThemeTokens(_settings.value))
+    val themeTokens: StateFlow<UiThemeTokens> = _themeTokens.asStateFlow()
+
+    private var screen: ScreenMode = ScreenMode.TITLE
+    private var activeModal: ActiveModal = ActiveModal.NONE
+    private var characterTab: CharacterTab = CharacterTab.STATS
+    private var forgeTab: ForgeTab = ForgeTab.FORGE
+    private var settingsTab: SettingsTab = SettingsTab.AUDIO
+    private var activeMerchantNpc: NPC? = null
+    private var activeDialogueNpc: NPC? = null
+    private var dialogueNodeId: String = "root"
+    private var trackedSkill: SkillId = SaveRepository.loadTrackedSkill(appContext)
+    private var hasSavedGame: Boolean = SaveRepository.hasSave(appContext)
+    private var lastProximity: ProximitySnapshot = ProximitySnapshot()
+    private var inputDx: Double = 0.0
+    private var inputDy: Double = 0.0
+    private var freezeTime: Boolean = false
+    private var lastUiEmitMs: Long = 0L
+    private var lastAutoSaveMs: Long = 0L
+    private var revisionCounter: Long = 0L
+    private var simJob: Job? = null
+    private var pendingIntroOnStart: Boolean = false
+
+    private val _uiState = MutableStateFlow(buildSnapshot())
+    val uiState: StateFlow<GameUiSnapshot> = _uiState.asStateFlow()
+
+    private val simCallbacks = object : SimulationCallbacks {
+        override fun onOpenDialogue(npc: NPC) {
+            activeDialogueNpc = npc
+            dialogueNodeId = "root"
+            activeModal = ActiveModal.DIALOGUE
+            emitUiNow()
+        }
+
+        override fun onOpenMarket(npc: NPC) {
+            activeMerchantNpc = npc
+            activeModal = ActiveModal.MARKET
+            emitUiNow()
+        }
+
+        override fun onOpenForge() {
+            activeModal = ActiveModal.FORGE
+            emitUiNow()
+        }
+
+        override fun onOpenBank() {
+            activeModal = ActiveModal.BANK
+            emitUiNow()
+        }
+
+        override fun onOpenBountyBoard() {
+            characterTab = CharacterTab.QUESTS
+            activeModal = ActiveModal.CHARACTER
+            emitUiNow()
+        }
+
+        override fun onPlayerDied(cause: String) {
+            saveGame(silent = true)
+            emitUiNow()
+        }
+
+        override fun onSkillTracked(skillId: SkillId) {
+            if (trackedSkill != skillId) {
+                trackedSkill = skillId
+                SaveRepository.saveTrackedSkill(appContext, skillId)
+            }
+        }
+
+        override fun onSaveRequested(silent: Boolean) {
+            saveGame(silent = silent)
+        }
+    }
+
+    init {
+        runCatching {
+            sfx.setScreenSilent(true)
+            applyAudioSettings(_settings.value)
+        }
+        emitUiNow()
+    }
+
+    private fun applyAudioSettings(s: GameSettings) {
+        sfx.setMasterVolume(s.masterVolume / 100f)
+        sfx.setMusicVolume(s.musicVolume / 100f)
+        sfx.setSfxVolume(s.sfxVolume / 100f)
+        sfx.setAmbientVolume(s.ambientVolume / 100f)
+        sfx.setMuted(s.muted)
+        sfx.setMusicEnabled(s.musicEnabled)
+    }
+
+    fun updateSettings(transform: (GameSettings) -> GameSettings) {
+        val next = transform(_settings.value)
+        _settings.value = next
+        _themeTokens.value = SettingsManager.computeThemeTokens(next)
+        SettingsManager.saveStoredSettings(appContext, next)
+        applyAudioSettings(next)
+    }
+
+    fun applyThemePreset(preset: UiThemePreset) {
+        updateSettings {
+            it.copy(
+                uiThemePreset = preset.id,
+                uiSurfaceHue = preset.surfaceHue,
+                uiSurfaceSaturation = preset.surfaceSat,
+                uiSurfaceLightness = preset.surfaceLight,
+                uiBorderContrast = preset.borderContrast,
+                uiBackgroundOpacity = preset.bgOpacity,
+                uiCornerStyle = preset.cornerStyle,
+                uiFontStyle = preset.fontStyle,
+                uiTextTone = preset.textTone,
+                uiAccentHue = preset.hue,
+                uiAccentSaturation = preset.sat,
+                uiAccentLightness = preset.light,
+            )
+        }
+        sfx.click()
+    }
+
+    fun startNewGame(appearance: CharacterAppearance, playCutscene: Boolean = true) {
+        session.world = generateWorld().toMutableMap()
+        session.player = createFreshPlayer(appearance)
+        session.currentZone = BiomeId.VALENFORD
+        session.currentInterior = null
+        session.overworldReturnPos = PLAYER_SPAWN.first.toDouble() to PLAYER_SPAWN.second.toDouble()
+        session.quests = createInitialQuests()
+        session.economy = createInitialEconomy()
+        session.particles.clear()
+        session.floatingTexts.clear()
+        session.projectiles.clear()
+        session.groundLoot.clear()
+        session.corpses.clear()
+        session.exploredByZone.clear()
+        session.exploredByZone.putAll(SaveRepository.createEmptyExploredByZone())
+        session.exploredRleCache.clear()
+        session.openedChests.clear()
+        session.timeOfDay = 0.36
+        session.dayCount = 1
+        session.weather = WeatherKind.CLEAR
+        session.cameraZoom = 1.0
+        session.cameraRot = 0
+        session.lockedEnemyId = null
+        session.fishingPhase = "idle"
+        session.partitions.clear()
+        session.blockedOverworldGrids.clear()
+        session.blockedInteriorGrids.clear()
+        session.minimapArgbByZone.clear()
+        session.worldTileChunkDirty = true
+        session.minimapNeedsRebuild = true
+        session.lastRevealX = -999
+        session.lastRevealY = -999
+        session.lastRevealZone = null
+        session.rebuildPartition(BiomeId.VALENFORD)
+        val grid = session.exploredByZone.getOrPut(BiomeId.VALENFORD) { SaveRepository.createEmptyExplored() }
+        revealAround(
+            session.getZone(),
+            grid,
+            session.player.x.roundToInt(),
+            session.player.y.roundToInt(),
+            getCartographyRevealRadius(session.player.skills[SkillId.CARTOGRAPHY] ?: 0.0),
+        )
+        setStatus(session, "Welcome to Valenford, ${appearance.name}! Explore the square, craft gear, or speak with Master Torin.")
+
+        pendingIntroOnStart = true
+        activeModal = ActiveModal.NONE
+        saveGame(silent = true)
+        hasSavedGame = true
+
+        if (playCutscene) {
+            enterCutsceneMode()
+        } else {
+            enterPlayingMode(showIntroIfPending = true)
+        }
+    }
+
+    fun continueSavedGame(): Boolean {
+        val bundle = SaveRepository.loadSave(appContext) ?: return false
+        applyLoadedSaveToSession(session, bundle)
+        pendingIntroOnStart = false
+        activeModal = ActiveModal.NONE
+        enterPlayingMode(showIntroIfPending = false)
+        setStatus(session, "Welcome back to ${biomeName(session.currentZone)}, ${session.player.appearance.name}!")
+        emitUiNow()
+        return true
+    }
+
+    fun deleteSaveData() {
+        SaveRepository.clearSave(appContext)
+        hasSavedGame = false
+        sfx.click()
+        emitUiNow()
+    }
+
+    private fun enterCutsceneMode() {
+        simJob?.cancel()
+        simJob = null
+        screen = ScreenMode.CUTSCENE
+        sfx.setScreenSilent(false)
+        sfx.stopMusic()
+        sfx.stopAmbience()
+        emitUiNow()
+    }
+
+    fun finishCutscene() {
+        enterPlayingMode(showIntroIfPending = pendingIntroOnStart)
+        pendingIntroOnStart = false
+    }
+
+    private fun enterPlayingMode(showIntroIfPending: Boolean) {
+        screen = ScreenMode.PLAYING
+        activeModal = if (showIntroIfPending) ActiveModal.STORY_INTRO else ActiveModal.NONE
+        sfx.setScreenSilent(false)
+        sfx.setSpiritMode(session.player.isDead)
+        sfx.startAmbience()
+        if (_settings.value.musicEnabled) {
+            sfx.startMusic()
+        }
+        startSimulationLoop()
+        emitUiNow()
+    }
+
+    fun returnToTitle() {
+        saveGame(silent = true)
+        simJob?.cancel()
+        simJob = null
+        screen = ScreenMode.TITLE
+        activeModal = ActiveModal.NONE
+        inputDx = 0.0
+        inputDy = 0.0
+        sfx.setScreenSilent(true)
+        emitUiNow()
+    }
+
+    private fun startSimulationLoop() {
+        simJob?.cancel()
+        simJob = viewModelScope.launch {
+            var lastNs = System.nanoTime()
+            while (isActive) {
+                delay(16L)
+                val nowNs = System.nanoTime()
+                val dt = ((nowNs - lastNs) / 1_000_000_000.0).coerceIn(0.001, 0.05)
+                lastNs = nowNs
+
+                if (screen == ScreenMode.PLAYING && activeModal == ActiveModal.NONE) {
+                    val savedTod = session.timeOfDay
+                    lastProximity = stepSimulation(
+                        session = session,
+                        dt = dt,
+                        nowMs = System.currentTimeMillis(),
+                        inputVec = PlayerInputVector(inputDx, inputDy),
+                        nightSightSetting = false,
+                        callbacks = simCallbacks,
+                    )
+                    if (freezeTime) {
+                        session.timeOfDay = savedTod
+                    }
+                    renderTick.longValue += 1L
+
+                    val nowMs = System.currentTimeMillis()
+                    if (nowMs - lastUiEmitMs >= 66L) {
+                        lastUiEmitMs = nowMs
+                        _uiState.value = buildSnapshot()
+                    }
+                    if (nowMs - lastAutoSaveMs >= 30_000L) {
+                        lastAutoSaveMs = nowMs
+                        saveGame(silent = true)
+                    }
+                } else {
+                    renderTick.longValue += 1L
+                }
+            }
+        }
+    }
+
+    fun saveGame(silent: Boolean = false): Boolean {
+        if (session.world.isEmpty()) return false
+        val rleMap = BIOME_ORDER.associateWith { id ->
+            session.exploredRleCache[id] ?: run {
+                val grid = session.exploredByZone[id] ?: SaveRepository.createEmptyExplored()
+                SaveRepository.encodeExplored(grid).also { session.exploredRleCache[id] = it }
+            }
+        }
+        val allLandmarks = BIOME_ORDER.flatMap { session.world.getValue(it).landmarks }
+        val allRespawning = BIOME_ORDER.flatMap { session.world.getValue(it).nodes }
+        val ok = SaveRepository.saveGame(
+            context = appContext,
+            player = session.player,
+            currentZone = session.currentZone,
+            currentInterior = session.currentInterior,
+            overworldReturnPos = session.overworldReturnPos,
+            quests = session.quests,
+            economy = session.economy,
+            corpses = session.corpses,
+            exploredByZoneRle = rleMap,
+            landmarks = allLandmarks,
+            openedChests = session.openedChests,
+            respawningNodes = allRespawning,
+            groundLoot = session.groundLoot,
+            timeOfDay = session.timeOfDay,
+            dayCount = session.dayCount,
+            weather = session.weather,
+            cameraZoom = session.cameraZoom,
+            cameraRot = session.cameraRot,
+        )
+        if (ok) {
+            hasSavedGame = true
+            if (!silent) {
+                setStatus(session, "Progress saved cleanly to device.")
+                sfx.click()
+                emitUiNow()
+            }
+        }
+        return ok
+    }
+
+    fun onAppPause() {
+        sfx.onAppPause()
+        if (screen == ScreenMode.PLAYING) {
+            saveGame(silent = true)
+        }
+    }
+
+    fun onAppResume() {
+        sfx.onAppResume()
+    }
+
+    // --- Modal & Tab Routing ---
+    fun openModal(modal: ActiveModal) {
+        activeModal = modal
+        inputDx = 0.0
+        inputDy = 0.0
+        session.isHoldingAttack = false
+        session.player.blocking = false
+        sfx.click()
+        emitUiNow()
+    }
+
+    fun closeModal() {
+        activeModal = ActiveModal.NONE
+        activeDialogueNpc = null
+        activeMerchantNpc = null
+        sfx.click()
+        emitUiNow()
+    }
+
+    fun setCharacterTab(tab: CharacterTab) {
+        characterTab = tab
+        sfx.click()
+        emitUiNow()
+    }
+
+    fun setForgeTab(tab: ForgeTab) {
+        forgeTab = tab
+        sfx.click()
+        emitUiNow()
+    }
+
+    fun setSettingsTab(tab: SettingsTab) {
+        settingsTab = tab
+        sfx.click()
+        emitUiNow()
+    }
+
+    fun selectTrackedSkill(skillId: SkillId) {
+        trackedSkill = skillId
+        SaveRepository.saveTrackedSkill(appContext, skillId)
+        sfx.click()
+        emitUiNow()
+    }
+
+    // --- Movement, Camera & World Tap ---
+    fun setJoystickVector(dx: Double, dy: Double) {
+        // Convert screen-axis joystick vector into rotated world space so camera rotation stays intuitive
+        val rad = when (session.cameraRot % 4) {
+            1 -> -Math.PI / 2
+            2 -> Math.PI
+            3 -> Math.PI / 2
+            else -> 0.0
+        }
+        // Screen right = iso (+1, -1); screen down = iso (+1, +1) -> world space basis
+        val rawWx = dx + dy
+        val rawWy = -dx + dy
+        val rotWx = when (session.cameraRot % 4) {
+            1 -> rawWy
+            2 -> -rawWx
+            3 -> -rawWy
+            else -> rawWx
+        }
+        val rotWy = when (session.cameraRot % 4) {
+            1 -> -rawWx
+            2 -> -rawWy
+            3 -> rawWx
+            else -> rawWy
+        }
+        val len = hypot(rotWx, rotWy)
+        if (len > 0.05) {
+            inputDx = (rotWx / len) * min(1.0, hypot(dx, dy))
+            inputDy = (rotWy / len) * min(1.0, hypot(dx, dy))
+        } else {
+            inputDx = 0.0
+            inputDy = 0.0
+        }
+    }
+
+    fun toggleAutoMarch() {
+        session.autoMarchActive = !session.autoMarchActive
+        session.player.targetX = null
+        session.player.targetY = null
+        sfx.click()
+        emitUiNow()
+    }
+
+    fun adjustZoom(factor: Double) {
+        session.cameraZoom = (session.cameraZoom * factor).coerceIn(0.6, 2.15)
+        emitUiNow()
+    }
+
+    fun rotateCamera(delta: Int) {
+        session.cameraRot = ((session.cameraRot + delta) % 4 + 4) % 4
+        sfx.click()
+        emitUiNow()
+    }
+
+    fun handleCanvasTapWorld(wx: Double, wy: Double) {
+        if (screen != ScreenMode.PLAYING || activeModal != ActiveModal.NONE) return
+        val p = session.player
+        session.autoMarchActive = false
+
+        // 1. Tap Enemy -> Lock + Attack or Move
+        val tappedEnemy = session.getActiveEnemies()
+            .filter { !it.dead && hypot(it.x - wx, it.y - wy) <= 1.35 }
+            .minByOrNull { hypot(it.x - wx, it.y - wy) }
+        if (tappedEnemy != null) {
+            session.lockedEnemyId = tappedEnemy.id
+            val dist = hypot(tappedEnemy.x - p.x, tappedEnemy.y - p.y)
+            val isBow = p.equipment[EquipSlot.WEAPON]?.visuals?.archetype == ItemArchetype.BOW
+            val range = if (isBow) 8.5 else 2.1
+            if (dist <= range) {
+                p.facing = computeFacingToward(p.x, p.y, tappedEnemy.x, tappedEnemy.y)
+                performMeleeAttack(session, false, simCallbacks)
+            } else {
+                p.targetX = tappedEnemy.x
+                p.targetY = tappedEnemy.y
+            }
+            emitUiNow()
+            return
+        }
+
+        // 2. Tap NPC -> Interact if close else walk there
+        val tappedNpc = session.getActiveNpcs()
+            .filter { !it.dead && hypot(it.x - wx, it.y - wy) <= 1.4 }
+            .minByOrNull { hypot(it.x - wx, it.y - wy) }
+        if (tappedNpc != null) {
+            if (hypot(tappedNpc.x - p.x, tappedNpc.y - p.y) <= 3.0) {
+                p.facing = computeFacingToward(p.x, p.y, tappedNpc.x, tappedNpc.y)
+                interactWithNpc(session, tappedNpc, simCallbacks)
+            } else {
+                p.targetX = tappedNpc.x
+                p.targetY = tappedNpc.y
+            }
+            emitUiNow()
+            return
+        }
+
+        // 3. Tap Node -> Harvest/Interact if close else walk there
+        val tappedNode = session.getActiveNodes()
+            .filter { it.respawnTimer <= 0.0 && hypot(it.x - wx, it.y - wy) <= 1.4 }
+            .minByOrNull { hypot(it.x - wx, it.y - wy) }
+        if (tappedNode != null) {
+            if (hypot(tappedNode.x - p.x, tappedNode.y - p.y) <= 2.6) {
+                p.facing = computeFacingToward(p.x, p.y, tappedNode.x, tappedNode.y)
+                harvestNode(session, tappedNode, simCallbacks)
+            } else {
+                p.targetX = tappedNode.x
+                p.targetY = tappedNode.y
+            }
+            emitUiNow()
+            return
+        }
+
+        // 4. Tap Corpse or Building Door
+        val tappedCorpse = session.corpses.firstOrNull {
+            it.zoneId == session.currentZone && it.interiorId == session.currentInterior && hypot(it.x - wx, it.y - wy) <= 1.5
+        }
+        if (tappedCorpse != null && hypot(tappedCorpse.x - p.x, tappedCorpse.y - p.y) <= 2.5) {
+            lootCorpse(session, tappedCorpse)
+            emitUiNow()
+            return
+        }
+
+        // 5. Move to tapped ground coordinate
+        val map = session.getActiveMap()
+        val clampedX = wx.coerceIn(1.0, (map.width - 2).toDouble())
+        val clampedY = wy.coerceIn(1.0, (map.height - 2).toDouble())
+        p.targetX = clampedX
+        p.targetY = clampedY
+        spawnParticles(session, clampedX, clampedY, "#fbbf24", 4, 1.0, z = 0.1, size = 2.0, ttl = 0.35)
+        emitUiNow()
+    }
+
+    // --- Combat & World Actions ---
+    fun attack(powerStrike: Boolean = false) {
+        performMeleeAttack(session, powerStrike, simCallbacks)
+        emitUiNow()
+    }
+
+    fun setHoldingAttack(holding: Boolean) {
+        session.isHoldingAttack = holding
+        if (holding) performMeleeAttack(session, false, simCallbacks)
+        emitUiNow()
+    }
+
+    fun setBlocking(blocking: Boolean) {
+        session.player.blocking = blocking && !session.player.isDead
+        emitUiNow()
+    }
+
+    fun castSpell(explicitSpellId: SpellId? = null) {
+        performArcaneBolt(session, explicitSpellId, simCallbacks)
+        emitUiNow()
+    }
+
+    fun selectActiveSpell(spellId: SpellId) {
+        if (spellId in session.player.knownSpells) {
+            session.player.activeSpellId = spellId
+            sfx.click()
+            emitUiNow()
+        }
+    }
+
+    fun cycleSpell() {
+        val list = session.player.pinnedSpells.ifEmpty { session.player.knownSpells }
+        if (list.isEmpty()) return
+        val idx = list.indexOf(session.player.activeSpellId)
+        session.player.activeSpellId = list[(idx + 1) % list.size]
+        sfx.click()
+        emitUiNow()
+    }
+
+    fun dodge() {
+        performDodge(session, inputDx, inputDy)
+        emitUiNow()
+    }
+
+    fun swapLoadout() {
+        performSwapLoadout(session)
+        emitUiNow()
+    }
+
+    fun tameNearest() {
+        performTame(session, simCallbacks)
+        emitUiNow()
+    }
+
+    fun fishAction() {
+        performFish(session, simCallbacks)
+        emitUiNow()
+    }
+
+    fun restAction() {
+        performRest(session, simCallbacks)
+        emitUiNow()
+    }
+
+    fun eatFood() {
+        useBestFood(session)
+        emitUiNow()
+    }
+
+    fun drinkWater() {
+        useBestDrink(session)
+        emitUiNow()
+    }
+
+    fun quickUse(kind: String) {
+        useQuickConsumable(session, kind, simCallbacks)
+        emitUiNow()
+    }
+
+    fun interactNearestAction() {
+        interactNearest(session, simCallbacks)
+        emitUiNow()
+    }
+
+    // --- Modal Crafting / Inventory / Bank / Market / Quests / Map ---
+    fun smelt(recipeId: String) {
+        handleSmelt(session, recipeId, lastProximity.nearAnvilOrBank, simCallbacks)
+        emitUiNow()
+    }
+
+    fun craftSupply(recipeId: String) {
+        handleCraftSupply(session, recipeId, lastProximity.nearAnvilOrBank, simCallbacks)
+        emitUiNow()
+    }
+
+    fun forgeItem(
+        blueprint: ForgeBlueprintDef,
+        material: MaterialId,
+        style: VisualStyle,
+        trim: TrimStyle,
+        dyeColor: String,
+        customName: String?,
+    ): GameItem? {
+        val crafted = handleForgeCustomItem(
+            session, blueprint, material, style, trim, dyeColor, customName, lastProximity.nearAnvilOrBank, simCallbacks
+        )
+        emitUiNow()
+        return crafted
+    }
+
+    fun equipItem(item: GameItem, asSecondary: Boolean = false) {
+        handleEquipItem(session, item, asSecondary)
+        emitUiNow()
+    }
+
+    fun unequipSlot(slot: EquipSlot, fromSecondary: Boolean = false) {
+        handleUnequipSlot(session, slot, fromSecondary)
+        emitUiNow()
+    }
+
+    fun dropItem(item: GameItem) {
+        handleDropItem(session, item)
+        emitUiNow()
+    }
+
+    fun usePackItem(item: GameItem) {
+        handleUseItemFromPack(session, item, simCallbacks)
+        emitUiNow()
+    }
+
+    fun repairItem(item: GameItem) {
+        handleRepairItem(session, item, simCallbacks)
+        emitUiNow()
+    }
+
+    fun repairAll() {
+        handleRepairAll(session, simCallbacks)
+        emitUiNow()
+    }
+
+    fun toggleLockItem(item: GameItem) {
+        handleToggleLockItem(session, item)
+        emitUiNow()
+    }
+
+    fun salvageItem(item: GameItem) {
+        handleSalvageItem(session, item, simCallbacks)
+        emitUiNow()
+    }
+
+    fun salvageBatch(mode: String) {
+        handleSalvageBatch(session, mode, simCallbacks)
+        emitUiNow()
+    }
+
+    fun identifyRelic(item: GameItem) {
+        handleIdentifyRelic(session, item, simCallbacks)
+        emitUiNow()
+    }
+
+    fun etchRune(item: GameItem, recipe: RuneEtchRecipeDef) {
+        handleEtchRune(session, item, recipe, lastProximity.nearAnvilOrBank, simCallbacks)
+        emitUiNow()
+    }
+
+    fun depositBank(item: GameItem) {
+        handleDepositBank(session, item)
+        emitUiNow()
+    }
+
+    fun withdrawBank(item: GameItem) {
+        handleWithdrawBank(session, item)
+        emitUiNow()
+    }
+
+    fun depositAllMaterials() {
+        handleDepositAllMaterials(session)
+        emitUiNow()
+    }
+
+    fun depositMatchingStacks() {
+        handleDepositMatchingStacks(session)
+        emitUiNow()
+    }
+
+    fun buyMarket(templateId: String, qty: Int) {
+        handleBuyMarket(session, templateId, qty, activeMerchantNpc?.id, simCallbacks)
+        emitUiNow()
+    }
+
+    fun sellMarket(item: GameItem, qty: Int) {
+        handleSellMarket(session, item, qty, activeMerchantNpc?.id, simCallbacks)
+        emitUiNow()
+    }
+
+    fun sellMarketBatch(filter: String) {
+        handleSellMarketBatch(session, filter, activeMerchantNpc?.id, simCallbacks)
+        emitUiNow()
+    }
+
+    fun waystoneTravel(node: WorldNode) {
+        if (handleWaystoneFastTravel(session, node, simCallbacks)) {
+            activeModal = ActiveModal.NONE
+        }
+        emitUiNow()
+    }
+
+    fun setCustomWaypoint(zoneId: BiomeId, x: Double, y: Double, label: String?) {
+        session.player.customWaypoint = CustomWaypoint(zoneId, x, y, label)
+        sfx.click()
+        setStatus(session, "Pinned custom waypoint in ${biomeName(zoneId)} (${x.roundToInt()}, ${y.roundToInt()}).")
+        emitUiNow()
+    }
+
+    fun clearCustomWaypoint() {
+        session.player.customWaypoint = null
+        sfx.click()
+        emitUiNow()
+    }
+
+    fun claimFishingMilestone(goal: Int) {
+        handleClaimFishingMilestone(session, goal)
+        emitUiNow()
+    }
+
+    fun claimContract(contractId: String) {
+        handleClaimContract(session, contractId, simCallbacks)
+        emitUiNow()
+    }
+
+    fun refreshContracts() {
+        handleRefreshContracts(session)
+        emitUiNow()
+    }
+
+    fun selectDialogueChoice(choice: DialogueChoice) {
+        handleDialogueChoice(session, choice, simCallbacks)
+        when {
+            choice.nextNodeId == "__OPEN_MARKET__" -> {
+                activeMerchantNpc = activeDialogueNpc
+                activeModal = ActiveModal.MARKET
+            }
+            choice.nextNodeId == "__OPEN_FORGE__" -> {
+                activeModal = ActiveModal.FORGE
+            }
+            choice.nextNodeId == "__OPEN_BANK__" -> {
+                activeModal = ActiveModal.BANK
+            }
+            choice.nextNodeId == null -> {
+                activeModal = ActiveModal.NONE
+                activeDialogueNpc = null
+            }
+            else -> {
+                dialogueNodeId = choice.nextNodeId
+            }
+        }
+        emitUiNow()
+    }
+
+    fun resolveShrine(purify: Boolean) {
+        handleShrineResolution(session, purify, simCallbacks)
+        activeModal = ActiveModal.NONE
+        activeDialogueNpc = null
+        emitUiNow()
+    }
+
+    fun toggleCompanionActive(compId: String) {
+        handleCompanionToggleActive(session, compId)
+        emitUiNow()
+    }
+
+    fun setCompanionStance(compId: String, stance: CompanionStance) {
+        handleCompanionSetStance(session, compId, stance)
+        emitUiNow()
+    }
+
+    fun healCompanion(compId: String) {
+        handleCompanionHeal(session, compId)
+        emitUiNow()
+    }
+
+    fun releaseCompanion(compId: String) {
+        handleCompanionRelease(session, compId)
+        emitUiNow()
+    }
+
+    fun researchSpell(spellId: SpellId, tutorGoldOnly: Boolean = false) {
+        handleResearchSpell(session, spellId, tutorGoldOnly, simCallbacks)
+        emitUiNow()
+    }
+
+    fun togglePinSpell(spellId: SpellId) {
+        handleTogglePinSpell(session, spellId)
+        emitUiNow()
+    }
+
+    // --- Debug Workbench ---
+    fun unlockDebug(code: String): Boolean {
+        return if (code.trim().equals("xtmn8", ignoreCase = true)) {
+            updateSettings { it.copy(debugUnlocked = true) }
+            sfx.skillUp()
+            emitUiNow()
+            true
+        } else {
+            false
+        }
+    }
+
+    fun debugSetTimeOfDay(tod: Double) {
+        session.timeOfDay = tod.coerceIn(0.0, 0.999)
+        emitUiNow()
+    }
+
+    fun debugAdvanceTime(hours: Double) {
+        val next = session.timeOfDay + hours / 24.0
+        if (next >= 1.0) {
+            session.dayCount += next.toInt()
+        }
+        session.timeOfDay = ((next % 1.0) + 1.0) % 1.0
+        emitUiNow()
+    }
+
+    fun debugToggleFreezeTime() {
+        freezeTime = !freezeTime
+        emitUiNow()
+    }
+
+    fun debugSetWeather(weather: WeatherKind) {
+        session.weather = weather
+        emitUiNow()
+    }
+
+    fun debugPatchPlayerVitals(
+        gold: Int? = null,
+        fame: Int? = null,
+        rep: Int? = null,
+        hp: Double? = null,
+        mp: Double? = null,
+        stamina: Double? = null,
+        hunger: Double? = null,
+        hydration: Double? = null,
+        rest: Double? = null,
+        saddlebagTier: Int? = null,
+    ) {
+        val p = session.player
+        gold?.let { p.gold = max(0, it) }
+        fame?.let { p.fame = max(0, it) }
+        rep?.let { p.reputation = it }
+        hp?.let { p.hp = it.coerceIn(1.0, p.maxHp) }
+        mp?.let { p.mp = it.coerceIn(0.0, p.maxMp) }
+        stamina?.let { p.stamina = it.coerceIn(0.0, p.maxStamina) }
+        hunger?.let { p.hunger = it.coerceIn(0.0, 100.0) }
+        hydration?.let { p.hydration = it.coerceIn(0.0, 100.0) }
+        rest?.let { p.rest = it.coerceIn(0.0, 100.0) }
+        saddlebagTier?.let { p.saddlebagTier = it.coerceIn(0, 3) }
+        emitUiNow()
+    }
+
+    fun debugFullRestore() {
+        val p = session.player
+        if (p.isDead) resurrectPlayer(session, "Developer Altar")
+        p.hp = p.maxHp
+        p.mp = p.maxMp
+        p.stamina = p.maxStamina
+        p.hunger = 100.0
+        p.hydration = 100.0
+        p.rest = 100.0
+        sfx.heal()
+        emitUiNow()
+    }
+
+    fun debugLearnAllSpells() {
+        val p = session.player
+        for (sp in SPELLS) {
+            if (sp.id !in p.knownSpells) p.knownSpells += sp.id
+        }
+        sfx.skillUp()
+        setStatus(session, "Debug: Learned all 10 Arcane Spells.")
+        emitUiNow()
+    }
+
+    fun debugRevealZone() {
+        val grid = session.exploredByZone.getOrPut(session.currentZone) { SaveRepository.createEmptyExplored() }
+        for (y in 0 until MAP_SIZE) {
+            for (x in 0 until MAP_SIZE) {
+                grid[y][x] = true
+            }
+        }
+        session.getZone().landmarks.forEach { it.discovered = true }
+        session.exploredRleCache.remove(session.currentZone)
+        session.minimapNeedsRebuild = true
+        sfx.landmark()
+        setStatus(session, "Debug: Revealed entire ${biomeName(session.currentZone)} map & landmarks.")
+        emitUiNow()
+    }
+
+    fun debugGiveItem(templateId: String, qty: Int) {
+        addInventoryItem(session, createItemFromTemplate(templateId, max(1, qty)))
+        sfx.coin()
+        emitUiNow()
+    }
+
+    fun debugSpawnGmGear() {
+        val gmItems = listOf(
+            FORGE_BLUEPRINTS.first { it.archetype == ItemArchetype.GREATSWORD } to MaterialId.OBSIDIAN,
+            FORGE_BLUEPRINTS.first { it.archetype == ItemArchetype.WARSTAFF } to MaterialId.MITHRIL,
+            FORGE_BLUEPRINTS.first { it.archetype == ItemArchetype.PLATE } to MaterialId.MITHRIL,
+            FORGE_BLUEPRINTS.first { it.archetype == ItemArchetype.CROWNEDHELM } to MaterialId.MITHRIL,
+            FORGE_BLUEPRINTS.first { it.archetype == ItemArchetype.TOWERSHIELD } to MaterialId.OBSIDIAN,
+            FORGE_BLUEPRINTS.first { it.archetype == ItemArchetype.CLOAK } to MaterialId.MITHRIL,
+        )
+        for ((bp, mat) in gmItems) {
+            val rolled = rollCraftedEquipment(bp, mat, VisualStyle.RUNED, TrimStyle.GOLD, "#7c3aed", 100.0, "GM Forge")
+            addInventoryItem(session, rolled.item)
+        }
+        sfx.forge()
+        setStatus(session, "Debug: Granted Masterwork Mithril & Obsidian Arsenal.")
+        emitUiNow()
+    }
+
+    fun debugTeleportZone(zoneId: BiomeId) {
+        session.ensureWorldLoaded()
+        val targetZone = session.world.getValue(zoneId)
+        val anchor = targetZone.nodes.firstOrNull { it.kind == NodeKind.WAYSTONE }
+        val tx = anchor?.x ?: 190.0
+        val ty = (anchor?.y ?: 190.0) + 1.5
+        session.currentZone = zoneId
+        session.currentInterior = null
+        session.player.x = tx
+        session.player.y = ty
+        session.player.targetX = null
+        session.player.targetY = null
+        unlockRealmLore(session, zoneId)
+        session.worldTileChunkDirty = true
+        session.minimapNeedsRebuild = true
+        session.lastRevealX = -999
+        session.rebuildPartition(zoneId)
+        sfx.cast()
+        setStatus(session, "Debug: Teleported to ${biomeName(zoneId)}.")
+        emitUiNow()
+    }
+
+    fun debugSetSkill(skillId: SkillId, level: Double) {
+        val clamped = level.coerceIn(0.0, 100.0)
+        session.player.skills[skillId] = clamped
+        if (skillId == SkillId.TACTICS) {
+            session.player.maxStamina = 100.0 + (clamped * 0.6).toInt()
+            session.player.stamina = session.player.maxStamina
+        }
+        emitUiNow()
+    }
+
+    fun debugSetAllSkills(level: Double) {
+        val clamped = level.coerceIn(0.0, 100.0)
+        for (s in SkillId.entries) {
+            session.player.skills[s] = clamped
+        }
+        session.player.maxStamina = 100.0 + (clamped * 0.6).toInt()
+        session.player.stamina = session.player.maxStamina
+        sfx.skillUp()
+        emitUiNow()
+    }
+
+    fun debugPlaySoundCue(cueId: String) {
+        when (cueId) {
+            "anvil_1" -> sfx.anvilStrike(1)
+            "anvil_2" -> sfx.anvilStrike(2)
+            "anvil_3" -> sfx.anvilStrike(3)
+            "forge" -> sfx.forge()
+            "smelt" -> sfx.smelt()
+            "sword" -> sfx.swing(0f)
+            "hit" -> sfx.hit(true, 0f)
+            "parry" -> sfx.parry(0f)
+            "bow" -> sfx.bowLoose(0f)
+            "cast" -> sfx.cast(0f)
+            "heal" -> sfx.heal()
+            "coin" -> sfx.coin()
+            "chest" -> sfx.chest()
+            "skillup" -> sfx.skillUp()
+            "landmark" -> sfx.landmark()
+            "tame" -> sfx.tame(true)
+            "fish" -> sfx.fishCatch()
+            "wolf" -> sfx.creatureSound(EnemyKind.WOLF, CreatureAudioEvent.AGGRO, 0f)
+            "wyvern" -> sfx.creatureSound(EnemyKind.ASH_WYVERN, CreatureAudioEvent.AGGRO, 0f)
+            "lich" -> sfx.creatureSound(EnemyKind.LICH_LORD, CreatureAudioEvent.AGGRO, 0f)
+            "voice_torin" -> sfx.humanVoice(HumanVoiceProfile.MASCULINE_GRUFF, VoiceEmotion.GREET, 0.94f, 0f)
+            "voice_lyra" -> sfx.humanVoice(HumanVoiceProfile.FEMININE_CLEAR, VoiceEmotion.GREET, 1.18f, 0f)
+            "death" -> sfx.death()
+            "resurrect" -> sfx.resurrect()
+        }
+    }
+
+    fun debugReplayCutscene() {
+        activeModal = ActiveModal.NONE
+        enterCutsceneMode()
+    }
+
+    private fun emitUiNow() {
+        _uiState.value = buildSnapshot()
+        renderTick.longValue += 1L
+    }
+
+    private fun buildSnapshot(): GameUiSnapshot {
+        val p = session.player
+        val weight = getInventoryWeight(p.inventory)
+        val maxCarry = getPlayerMaxCarryWeight(p)
+        val enc = getEncumbranceInfo(weight, maxCarry.toDouble(), p.skills[SkillId.ATHLETICS] ?: 0.0)
+        return GameUiSnapshot(
+            revision = ++revisionCounter,
+            screen = screen,
+            activeModal = activeModal,
+            characterTab = characterTab,
+            forgeTab = forgeTab,
+            settingsTab = settingsTab,
+            activeMerchantNpc = activeMerchantNpc,
+            activeDialogueNpc = activeDialogueNpc,
+            dialogueNodeId = dialogueNodeId,
+            trackedSkill = trackedSkill,
+            hasSavedGame = hasSavedGame,
+            proximity = lastProximity,
+            autoMarchActive = session.autoMarchActive,
+            isBlocking = p.blocking,
+            isHoldingAttack = session.isHoldingAttack,
+            fishingPhase = session.fishingPhase,
+            statusMessage = session.statusMessage,
+            statusVisible = session.statusAge < 9.5,
+            timeOfDay = session.timeOfDay,
+            dayCount = session.dayCount,
+            weather = session.weather,
+            freezeTime = freezeTime,
+            cameraZoom = session.cameraZoom,
+            cameraRot = session.cameraRot,
+            currentZone = session.currentZone,
+            currentInteriorName = session.getCurrentBuilding()?.name,
+            hp = p.hp,
+            maxHp = p.maxHp,
+            mp = p.mp,
+            maxMp = p.maxMp,
+            stamina = p.stamina,
+            maxStamina = p.maxStamina,
+            hunger = p.hunger,
+            hydration = p.hydration,
+            rest = p.rest,
+            gold = p.gold,
+            fame = p.fame,
+            reputation = p.reputation,
+            isDead = p.isDead,
+            playerX = p.x,
+            playerY = p.y,
+            activeSpellId = p.activeSpellId,
+            knownSpells = p.knownSpells.toList(),
+            pinnedSpells = p.pinnedSpells.toList(),
+            activeCompanion = p.companions.firstOrNull { it.active }?.copy(),
+            questsCompletedCount = session.quests.count { it.stage >= 99 },
+            activeBuffs = p.activeBuffs.map { it.copy() },
+            carryWeightLb = weight,
+            maxCarryWeightLb = maxCarry,
+            encumbrance = enc,
+        )
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        simJob?.cancel()
+        sfx.stopMusic()
+        sfx.stopAmbience()
+    }
+}

@@ -1,0 +1,194 @@
+package com.example.ui.modals
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.game.GameUiSnapshot
+import com.example.game.GameViewModel
+import com.example.game.data.MERCHANT_CATALOGS
+import com.example.game.data.createItemFromTemplate
+import com.example.game.engine.getEffectiveBuyPrice
+import com.example.game.engine.getEffectiveSellPrice
+import com.example.game.model.MarketKind
+import com.example.game.model.SkillId
+import com.example.ui.canvas.ItemSpriteCanvas
+import com.example.ui.theme.*
+import kotlin.math.roundToInt
+
+@Composable
+fun MarketModal(
+    viewModel: GameViewModel,
+    uiState: GameUiSnapshot,
+    onClose: () -> Unit,
+) {
+    val t = LocalUiTokens.current
+    val session = viewModel.session
+    val player = session.player
+    val merchant = uiState.activeMerchantNpc
+    val marketKind = merchant?.opensMarket ?: MarketKind.SMITH_SUPPLY
+    val catalogIds = MERCHANT_CATALOGS[marketKind] ?: MERCHANT_CATALOGS.getValue(MarketKind.SMITH_SUPPLY)
+    var tab by remember { mutableStateOf("buy") }
+    val activeEvt = session.economy.activeEvent
+    val mercLvl = (player.skills[SkillId.MERCANTILE] ?: 0.0).roundToInt()
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.68f))
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize().widthIn(max = 680.dp),
+            shape = RoundedCornerShape(t.radiusLg),
+            color = t.modalBg,
+            border = BorderStroke(1.5.dp, t.accentBorder),
+        ) {
+            Column(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = t.formatTitle(merchant?.name ?: "Valenford Market"),
+                            color = t.textTitle,
+                            fontFamily = t.displayFontFamily(),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                        )
+                        Text(
+                            text = "Gold: ${player.gold}g · Mercantile $mercLvl",
+                            color = RpgColors.Gold,
+                            fontFamily = JetBrainsMonoFamily,
+                            fontSize = 11.sp,
+                        )
+                    }
+                    IconButton(onClick = onClose, modifier = Modifier.testTag("market_close_button")) {
+                        Icon(Icons.Default.Close, contentDescription = "Close Market", tint = t.textSecondary)
+                    }
+                }
+
+                if (activeEvt != null) {
+                    RpgPanelCard(elevated = true, accentBorder = true, contentPadding = PaddingValues(8.dp)) {
+                        Text("Market Event: ${activeEvt.title}", color = RpgColors.Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text(activeEvt.description, color = t.textSecondary, fontSize = 11.sp)
+                    }
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    RpgTabPill("Buy Goods", tab == "buy", { tab = "buy" }, modifier = Modifier.testTag("market_tab_buy"), badge = "${catalogIds.size}")
+                    RpgTabPill("Sell Pack", tab == "sell", { tab = "sell" }, modifier = Modifier.testTag("market_tab_sell"), badge = "${player.inventory.size}")
+                }
+
+                if (tab == "buy") {
+                    LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        items(catalogIds, key = { it }) { templateId ->
+                            val sample = remember(templateId) { createItemFromTemplate(templateId, 1) }
+                            val price = getEffectiveBuyPrice(session, sample, merchant?.id)
+                            val canBuy1 = player.gold >= price
+                            val canBuy5 = sample.stackable && player.gold >= price * 5
+                            RpgPanelCard {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    ItemSpriteCanvas(sample.visuals, Modifier.size(34.dp))
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(sample.name, color = t.textPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                        Text(sample.description, color = t.textMuted, fontSize = 10.5.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        Text("${price}g each", color = RpgColors.Gold, fontFamily = JetBrainsMonoFamily, fontSize = 11.sp)
+                                    }
+                                    RpgPrimaryButton(
+                                        text = "Buy",
+                                        enabled = canBuy1,
+                                        compact = true,
+                                        onClick = { viewModel.buyMarket(templateId, 1) },
+                                        modifier = Modifier.testTag("market_buy_$templateId"),
+                                    )
+                                    if (sample.stackable) {
+                                        RpgOutlineButton(
+                                            text = "x5",
+                                            enabled = canBuy5,
+                                            compact = true,
+                                            onClick = { viewModel.buyMarket(templateId, 5) },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                        RpgOutlineButton(
+                            text = "Sell Raw Fish",
+                            compact = true,
+                            onClick = { viewModel.sellMarketBatch("fish") },
+                            modifier = Modifier.weight(1f).testTag("market_sell_fish_batch"),
+                        )
+                        RpgOutlineButton(
+                            text = "Sell Standard Gear",
+                            compact = true,
+                            onClick = { viewModel.sellMarketBatch("standard_gear") },
+                            modifier = Modifier.weight(1f).testTag("market_sell_gear_batch"),
+                        )
+                    }
+                    val packItems = remember(uiState.revision) { player.inventory.toList() }
+                    LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        if (packItems.isEmpty()) {
+                            item { Text("Your pack is empty.", color = t.textMuted, fontSize = 12.sp) }
+                        } else {
+                            items(packItems, key = { it.id }) { item ->
+                                val unitSell = getEffectiveSellPrice(session, item, merchant?.id)
+                                RpgPanelCard {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        ItemSpriteCanvas(item.visuals, Modifier.size(34.dp))
+                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(
+                                                text = if (item.quantity > 1) "${item.name} x${item.quantity}" else item.name,
+                                                color = qualityColor(item.quality, item.isSuperior),
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 12.5.sp,
+                                            )
+                                            Text("Sell: ${unitSell}g each", color = RpgColors.Gold, fontFamily = JetBrainsMonoFamily, fontSize = 10.5.sp)
+                                        }
+                                        RpgOutlineButton(
+                                            text = if (item.locked) "Locked" else "Lock",
+                                            selected = item.locked,
+                                            compact = true,
+                                            onClick = { viewModel.toggleLockItem(item) },
+                                        )
+                                        RpgPrimaryButton(
+                                            text = "Sell 1",
+                                            enabled = !item.locked,
+                                            compact = true,
+                                            onClick = { viewModel.sellMarket(item, 1) },
+                                        )
+                                        if (item.quantity > 1) {
+                                            RpgOutlineButton(
+                                                text = "All",
+                                                enabled = !item.locked,
+                                                compact = true,
+                                                onClick = { viewModel.sellMarket(item, item.quantity) },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

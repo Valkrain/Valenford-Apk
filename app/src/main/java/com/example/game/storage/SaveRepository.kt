@@ -1,0 +1,1118 @@
+package com.example.game.storage
+
+import android.content.Context
+import com.example.game.data.*
+import com.example.game.model.*
+import com.example.game.world.BIOME_ORDER
+import com.example.game.world.MAP_SIZE
+import com.example.game.world.PLAYER_SPAWN
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.math.max
+import kotlin.math.min
+
+data class LoadedSaveBundle(
+    val player: PlayerState,
+    val currentZone: BiomeId,
+    val currentInterior: String?,
+    val overworldReturnPos: Pair<Double, Double>,
+    val quests: MutableList<QuestProgress>,
+    val economy: EconomyState,
+    val corpses: MutableList<PlayerCorpse>,
+    val exploredByZone: Map<BiomeId, Array<BooleanArray>>,
+    val exploredRleCache: MutableMap<BiomeId, String>,
+    val landmarkDiscoveredById: Map<String, Boolean>,
+    val openedChests: Set<String>,
+    val depletedNodesByBiome: Map<BiomeId, Map<String, Double>>,
+    val groundLoot: MutableList<GroundLoot>,
+    val timeOfDay: Double,
+    val dayCount: Int,
+    val weather: WeatherKind,
+    val cameraZoom: Double,
+    val cameraRot: Int,
+)
+
+object SaveRepository {
+    private const val PREFS_NAME = "valenford_saves_v1"
+    private const val SAVE_KEY = "valenford_rpg_save_v1"
+    private const val TRACKED_SKILL_KEY = "valenford_tracked_skill_v1"
+
+    fun hasSave(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).contains(SAVE_KEY)
+
+    fun clearSave(context: Context) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .remove(SAVE_KEY)
+            .apply()
+    }
+
+    fun loadTrackedSkill(context: Context): SkillId {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(TRACKED_SKILL_KEY, null)
+        return SkillId.fromWire(raw) ?: SkillId.SWORDSMANSHIP
+    }
+
+    fun saveTrackedSkill(context: Context, skillId: SkillId) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(TRACKED_SKILL_KEY, skillId.wire)
+            .apply()
+    }
+
+    fun createEmptyExplored(): Array<BooleanArray> =
+        Array(MAP_SIZE) { BooleanArray(MAP_SIZE) }
+
+    fun createEmptyExploredByZone(): MutableMap<BiomeId, Array<BooleanArray>> =
+        BIOME_ORDER.associateWith { createEmptyExplored() }.toMutableMap()
+
+    fun encodeExplored(grid: Array<BooleanArray>): String {
+        val sb = StringBuilder(4096)
+        var curr = false
+        var run = 0
+        var first = true
+        for (y in 0 until MAP_SIZE) {
+            val row = grid[y]
+            for (x in 0 until MAP_SIZE) {
+                val v = row[x]
+                if (run == 0) {
+                    curr = v
+                    run = 1
+                } else if (v == curr) {
+                    run++
+                } else {
+                    if (!first) sb.append(',')
+                    first = false
+                    sb.append(if (curr) '1' else '0').append(':').append(run)
+                    curr = v
+                    run = 1
+                }
+            }
+        }
+        if (run > 0) {
+            if (!first) sb.append(',')
+            sb.append(if (curr) '1' else '0').append(':').append(run)
+        }
+        return sb.toString()
+    }
+
+    fun decodeExplored(raw: String?): Array<BooleanArray> {
+        val grid = createEmptyExplored()
+        if (raw.isNullOrEmpty()) return grid
+        val tokens = raw.split(',')
+        var idx = 0
+        val maxCells = MAP_SIZE * MAP_SIZE
+        for (tok in tokens) {
+            val colon = tok.indexOf(':')
+            if (colon <= 0) continue
+            val flag = tok.substring(0, colon) == "1"
+            val count = tok.substring(colon + 1).toIntOrNull() ?: 0
+            if (flag) {
+                var k = 0
+                while (k < count && idx < maxCells) {
+                    val y = idx / MAP_SIZE
+                    val x = idx % MAP_SIZE
+                    grid[y][x] = true
+                    idx++
+                    k++
+                }
+            } else {
+                idx += count
+            }
+        }
+        return grid
+    }
+
+    fun saveGame(
+        context: Context,
+        player: PlayerState,
+        currentZone: BiomeId,
+        currentInterior: String?,
+        overworldReturnPos: Pair<Double, Double>,
+        quests: List<QuestProgress>,
+        economy: EconomyState,
+        corpses: List<PlayerCorpse>,
+        exploredByZoneRle: Map<BiomeId, String>,
+        landmarks: List<Landmark>,
+        openedChests: Set<String>,
+        respawningNodes: Iterable<WorldNode>,
+        groundLoot: List<GroundLoot>,
+        timeOfDay: Double,
+        dayCount: Int,
+        weather: WeatherKind,
+        cameraZoom: Double,
+        cameraRot: Int,
+    ): Boolean {
+        return try {
+            val root = JSONObject().apply {
+                put("worldFormat", "separated_biomes_v1")
+                put("mapSize", MAP_SIZE)
+                put("player", encodePlayer(player))
+                put("currentZone", currentZone.wire)
+                if (currentInterior != null) put("currentInterior", currentInterior)
+                else put("currentInterior", JSONObject.NULL)
+                put("overworldReturnPos", JSONObject().apply {
+                    put("x", overworldReturnPos.first)
+                    put("y", overworldReturnPos.second)
+                })
+                put("quests", JSONArray().apply {
+                    for (q in quests) put(encodeQuest(q))
+                })
+                put("economy", encodeEconomy(economy))
+                put("corpses", JSONArray().apply {
+                    for (c in corpses) put(encodeCorpse(c))
+                })
+                put("exploredByZoneRle", JSONObject().apply {
+                    for (id in BIOME_ORDER) {
+                        put(id.wire, exploredByZoneRle[id] ?: "")
+                    }
+                })
+                put("landmarks", JSONArray().apply {
+                    for (lm in landmarks) {
+                        put(JSONObject().apply {
+                            put("id", lm.id)
+                            put("discovered", lm.discovered)
+                        })
+                    }
+                })
+                put("openedChests", JSONArray().apply {
+                    for (cid in openedChests) put(cid)
+                })
+                put("depletedNodes", JSONArray().apply {
+                    for (n in respawningNodes) {
+                        if (n.respawnTimer > 0.0 && isResourceNodeKind(n.kind)) {
+                            put(JSONObject().apply {
+                                put("id", n.id)
+                                put("biome", n.biome.wire)
+                                put("respawnTimer", (n.respawnTimer * 10.0).toInt() / 10.0)
+                            })
+                        }
+                    }
+                })
+                put("groundLoot", JSONArray().apply {
+                    for (g in groundLoot) put(encodeGroundLoot(g))
+                })
+                put("timeOfDay", timeOfDay)
+                put("dayCount", dayCount)
+                put("weather", weather.wire)
+                put("cameraZoom", cameraZoom)
+                put("cameraRot", cameraRot)
+            }
+
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putString(SAVE_KEY, root.toString())
+                .commit()
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    fun loadSave(context: Context): LoadedSaveBundle? {
+        return try {
+            val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getString(SAVE_KEY, null) ?: return null
+            val root = JSONObject(raw)
+            val playerObj = root.optJSONObject("player") ?: return null
+            val player = decodePlayer(playerObj)
+
+            val savedZone = BiomeId.fromWire(root.optString("currentZone", "valenford"))
+            val savedInterior = if (root.isNull("currentInterior")) null else root.optString("currentInterior", "").ifEmpty { null }
+            val retObj = root.optJSONObject("overworldReturnPos")
+            val retPos = if (retObj != null) {
+                retObj.optDouble("x", PLAYER_SPAWN.first.toDouble()) to retObj.optDouble("y", PLAYER_SPAWN.second.toDouble())
+            } else {
+                player.x to player.y
+            }
+
+            val isSeparatedSave = root.optString("worldFormat") == "separated_biomes_v1" &&
+                root.optInt("mapSize", 0) == MAP_SIZE
+
+            val exploredByZone = createEmptyExploredByZone()
+            val exploredRleCache = mutableMapOf<BiomeId, String>()
+            if (isSeparatedSave) {
+                val rleObj = root.optJSONObject("exploredByZoneRle")
+                if (rleObj != null) {
+                    for (id in BIOME_ORDER) {
+                        val rleStr = rleObj.optString(id.wire, "")
+                        if (rleStr.isNotEmpty()) {
+                            exploredByZone[id] = decodeExplored(rleStr)
+                            exploredRleCache[id] = rleStr
+                        }
+                    }
+                }
+            }
+
+            val landmarkMap = mutableMapOf<String, Boolean>()
+            val lmArr = root.optJSONArray("landmarks")
+            if (lmArr != null) {
+                for (i in 0 until lmArr.length()) {
+                    val o = lmArr.optJSONObject(i) ?: continue
+                    val id = o.optString("id")
+                    if (id.isNotEmpty()) landmarkMap[id] = o.optBoolean("discovered", false)
+                }
+            }
+
+            val openedChests = mutableSetOf<String>()
+            val chestArr = root.optJSONArray("openedChests")
+            if (chestArr != null) {
+                for (i in 0 until chestArr.length()) {
+                    chestArr.optString(i).takeIf { it.isNotEmpty() }?.let { openedChests.add(it) }
+                }
+            }
+
+            val depletedByBiome = BIOME_ORDER.associateWith { mutableMapOf<String, Double>() }
+            val depArr = root.optJSONArray("depletedNodes")
+            if (depArr != null) {
+                for (i in 0 until depArr.length()) {
+                    val o = depArr.optJSONObject(i) ?: continue
+                    val id = o.optString("id")
+                    val b = BiomeId.fromWire(o.optString("biome"))
+                    val t = o.optDouble("respawnTimer", 0.0)
+                    if (id.isNotEmpty() && t > 0.0) {
+                        depletedByBiome[b]?.put(id, min(600.0, t))
+                    }
+                }
+            }
+
+            val quests = createInitialQuests().toMutableList()
+            val qArr = root.optJSONArray("quests")
+            if (qArr != null) {
+                for (i in 0 until qArr.length()) {
+                    val o = qArr.optJSONObject(i) ?: continue
+                    val qId = o.optString("id")
+                    val target = quests.firstOrNull { it.id == qId }
+                    if (target != null) {
+                        target.stage = o.optInt("stage", 0)
+                        target.branch = if (o.isNull("branch")) null else o.optString("branch", "").ifEmpty { null }
+                    }
+                }
+            }
+
+            val economy = decodeEconomy(root.optJSONObject("economy"))
+
+            val corpses = mutableListOf<PlayerCorpse>()
+            val cArr = root.optJSONArray("corpses")
+            if (cArr != null) {
+                for (i in 0 until cArr.length()) {
+                    val o = cArr.optJSONObject(i) ?: continue
+                    corpses += decodeCorpse(o, isSeparatedSave)
+                }
+            }
+
+            val groundLoot = mutableListOf<GroundLoot>()
+            if (isSeparatedSave) {
+                val gArr = root.optJSONArray("groundLoot")
+                if (gArr != null) {
+                    for (i in 0 until gArr.length()) {
+                        val o = gArr.optJSONObject(i) ?: continue
+                        groundLoot += decodeGroundLoot(o)
+                    }
+                }
+            }
+
+            LoadedSaveBundle(
+                player = player,
+                currentZone = if (isSeparatedSave) savedZone else BiomeId.VALENFORD,
+                currentInterior = if (isSeparatedSave) savedInterior else null,
+                overworldReturnPos = if (isSeparatedSave) retPos else (PLAYER_SPAWN.first.toDouble() to PLAYER_SPAWN.second.toDouble()),
+                quests = quests,
+                economy = economy,
+                corpses = corpses,
+                exploredByZone = exploredByZone,
+                exploredRleCache = exploredRleCache,
+                landmarkDiscoveredById = landmarkMap,
+                openedChests = openedChests,
+                depletedNodesByBiome = depletedByBiome,
+                groundLoot = groundLoot,
+                timeOfDay = root.optDouble("timeOfDay", 0.36).let { if (it.isFinite()) it else 0.36 },
+                dayCount = max(1, root.optInt("dayCount", 1)),
+                weather = WeatherKind.fromWire(root.optString("weather", "clear")),
+                cameraZoom = root.optDouble("cameraZoom", 1.0).coerceIn(0.55, 2.2),
+                cameraRot = ((root.optInt("cameraRot", 0) % 4) + 4) % 4,
+            )
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private fun encodePlayer(p: PlayerState): JSONObject = JSONObject().apply {
+        put("x", p.x)
+        put("y", p.y)
+        put("facing", p.facing.wire)
+        put("hp", p.hp)
+        put("maxHp", p.maxHp)
+        put("mp", p.mp)
+        put("maxMp", p.maxMp)
+        put("stamina", p.stamina)
+        put("maxStamina", p.maxStamina)
+        put("gold", p.gold)
+        put("appearance", encodeAppearance(p.appearance))
+        put("skills", JSONObject().apply {
+            for (s in SkillId.entries) put(s.wire, p.skills[s] ?: 0.0)
+        })
+        put("skillXp", JSONObject().apply {
+            for (s in SkillId.entries) put(s.wire, p.skillXp[s] ?: 0.0)
+        })
+        put("equipment", JSONObject().apply {
+            for ((slot, item) in p.equipment) put(slot.wire, encodeItem(item))
+        })
+        put("altWeapon", p.altWeapon?.let { encodeItem(it) } ?: JSONObject.NULL)
+        put("altOffhand", p.altOffhand?.let { encodeItem(it) } ?: JSONObject.NULL)
+        put("inventory", JSONArray().apply { p.inventory.forEach { put(encodeItem(it)) } })
+        put("bankItems", JSONArray().apply { p.bankItems.forEach { put(encodeItem(it)) } })
+        put("saddlebagTier", p.saddlebagTier)
+        put("activeBuffs", JSONArray().apply {
+            p.activeBuffs.forEach { b ->
+                put(JSONObject().apply {
+                    put("id", b.id)
+                    put("kind", b.kind.wire)
+                    put("label", b.label)
+                    put("color", b.color)
+                    put("remainingSec", b.remainingSec)
+                    put("durationSec", b.durationSec)
+                    put("summary", b.summary)
+                })
+            }
+        })
+        put("fishingStats", encodeFishingStats(p.fishingStats))
+        put("contracts", JSONArray().apply { p.contracts.forEach { put(encodeContract(it)) } })
+        put("kills", p.kills)
+        put("itemsForged", p.itemsForged)
+        put("reputation", p.reputation)
+        put("fame", p.fame)
+        put("isDead", p.isDead)
+        put("hunger", p.hunger)
+        put("hydration", p.hydration)
+        put("rest", p.rest)
+        put("companions", JSONArray().apply { p.companions.forEach { put(encodeCompanion(it)) } })
+        put("encounteredCreatures", JSONArray().apply { p.encounteredCreatures.forEach { put(it.wire) } })
+        put("knownRumors", JSONArray().apply { p.knownRumors.forEach { put(it) } })
+        put("knownChronicles", JSONArray().apply { p.knownChronicles.forEach { put(it) } })
+        put("discoveredRealms", JSONArray().apply { p.discoveredRealms.forEach { put(it.wire) } })
+        put("metNpcs", JSONArray().apply { p.metNpcs.forEach { put(it) } })
+        put("knownSpells", JSONArray().apply { p.knownSpells.forEach { put(it.wire) } })
+        put("activeSpellId", p.activeSpellId.wire)
+        put("pinnedSpells", JSONArray().apply { p.pinnedSpells.forEach { put(it.wire) } })
+        put("attunedWaystones", JSONArray().apply { p.attunedWaystones.forEach { put(it) } })
+        put("customWaypoint", p.customWaypoint?.let { wp ->
+            JSONObject().apply {
+                put("zoneId", wp.zoneId.wire)
+                put("x", wp.x)
+                put("y", wp.y)
+                if (wp.label != null) put("label", wp.label)
+            }
+        } ?: JSONObject.NULL)
+        put("defeatedElites", JSONArray().apply { p.defeatedElites.forEach { put(it) } })
+        put("treasureClues", JSONArray().apply {
+            p.treasureClues.forEach { tc ->
+                put(JSONObject().apply {
+                    put("id", tc.id)
+                    put("title", tc.title)
+                    put("zoneId", tc.zoneId.wire)
+                    put("x", tc.x)
+                    put("y", tc.y)
+                    put("tier", tc.tier)
+                })
+            }
+        })
+        put("discoveredStructures", JSONArray().apply { p.discoveredStructures.forEach { put(it) } })
+    }
+
+    private fun decodePlayer(o: JSONObject): PlayerState {
+        val appearance = decodeAppearance(o.optJSONObject("appearance"))
+        val skills = SkillId.entries.associateWith { 0.0 }.toMutableMap()
+        val sObj = o.optJSONObject("skills")
+        if (sObj != null) {
+            for (s in SkillId.entries) {
+                skills[s] = sObj.optDouble(s.wire, 0.0).coerceIn(0.0, 100.0)
+            }
+        }
+        val skillXp = SkillId.entries.associateWith { 0.0 }.toMutableMap()
+        val xpObj = o.optJSONObject("skillXp")
+        if (xpObj != null) {
+            for (s in SkillId.entries) {
+                skillXp[s] = xpObj.optDouble(s.wire, 0.0).coerceAtLeast(0.0)
+            }
+        }
+
+        val equipment = mutableMapOf<EquipSlot, GameItem>()
+        val eqObj = o.optJSONObject("equipment")
+        if (eqObj != null) {
+            val keys = eqObj.keys()
+            while (keys.hasNext()) {
+                val rawKey = keys.next()
+                val slot = normalizeEquipSlot(rawKey) ?: continue
+                val itemObj = eqObj.optJSONObject(rawKey) ?: continue
+                equipment[slot] = decodeItem(itemObj).copy(slot = slot)
+            }
+        }
+
+        val inventory = decodeItemList(o.optJSONArray("inventory"))
+        val bankItems = decodeItemList(o.optJSONArray("bankItems"))
+        val companions = mutableListOf<TamedCompanion>()
+        val compArr = o.optJSONArray("companions")
+        if (compArr != null) {
+            for (i in 0 until compArr.length()) {
+                compArr.optJSONObject(i)?.let { decodeCompanion(it) }?.let { companions += it }
+            }
+        }
+
+        val buffs = mutableListOf<TimedBuff>()
+        val bArr = o.optJSONArray("activeBuffs")
+        if (bArr != null) {
+            for (i in 0 until bArr.length()) {
+                val bo = bArr.optJSONObject(i) ?: continue
+                val kind = BuffKind.fromWire(bo.optString("kind")) ?: continue
+                buffs += TimedBuff(
+                    id = bo.optString("id", "buff_$i"),
+                    kind = kind,
+                    label = bo.optString("label", kind.wire),
+                    color = bo.optString("color", "#fbbf24"),
+                    remainingSec = bo.optDouble("remainingSec", 60.0),
+                    durationSec = bo.optDouble("durationSec", 60.0),
+                    summary = bo.optString("summary", ""),
+                )
+            }
+        }
+
+        val contracts = mutableListOf<GuildContract>()
+        val ctArr = o.optJSONArray("contracts")
+        if (ctArr != null) {
+            for (i in 0 until ctArr.length()) {
+                ctArr.optJSONObject(i)?.let { contracts += decodeContract(it) }
+            }
+        }
+        if (contracts.isEmpty()) contracts.addAll(rollBountyContracts())
+
+        val encountered = mutableSetOf<EnemyKind>()
+        o.optJSONArray("encounteredCreatures")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                EnemyKind.fromWire(arr.optString(i))?.let { encountered += it }
+            }
+        }
+        companions.forEach { encountered += it.kind }
+
+        val rumors = mutableSetOf<String>().apply { addAll(STARTER_RUMOR_IDS) }
+        o.optJSONArray("knownRumors")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                arr.optString(i).takeIf { it.isNotEmpty() }?.let { rumors += it }
+            }
+        }
+
+        val chronicles = mutableListOf<String>()
+        o.optJSONArray("knownChronicles")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val id = arr.optString(i)
+                if (id.isNotEmpty() && id !in chronicles) chronicles += id
+            }
+        }
+
+        val realms = mutableListOf(BiomeId.VALENFORD)
+        o.optJSONArray("discoveredRealms")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val b = BiomeId.fromWire(arr.optString(i))
+                if (b !in realms) realms += b
+            }
+        }
+
+        val metNpcs = mutableListOf<String>()
+        o.optJSONArray("metNpcs")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val id = arr.optString(i)
+                if (id.isNotEmpty() && id !in metNpcs) metNpcs += id
+            }
+        }
+
+        val starterSpells = getStarterKnownSpells(appearance)
+        val knownSpells = starterSpells.toMutableSet()
+        o.optJSONArray("knownSpells")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                SpellId.fromWire(arr.optString(i))?.let { knownSpells += it }
+            }
+        }
+
+        var activeSpell = SpellId.fromWire(o.optString("activeSpellId"))
+        if (activeSpell == null || activeSpell !in knownSpells) {
+            activeSpell = if (SpellId.ARCANE_BOLT in knownSpells) SpellId.ARCANE_BOLT else SpellId.SPARK_DART
+        }
+
+        val pinnedSpells = mutableListOf<SpellId>()
+        o.optJSONArray("pinnedSpells")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val sp = SpellId.fromWire(arr.optString(i))
+                if (sp != null && sp !in pinnedSpells) pinnedSpells += sp
+            }
+        }
+        if (pinnedSpells.isEmpty()) pinnedSpells.addAll(knownSpells.take(4))
+
+        val attunedWaystones = mutableListOf("waystone_valenford_west")
+        o.optJSONArray("attunedWaystones")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val id = arr.optString(i)
+                if (id.isNotEmpty() && id !in attunedWaystones) attunedWaystones += id
+            }
+        }
+
+        val customWp = o.optJSONObject("customWaypoint")?.let { w ->
+            CustomWaypoint(
+                zoneId = BiomeId.fromWire(w.optString("zoneId")),
+                x = w.optDouble("x", PLAYER_SPAWN.first.toDouble()),
+                y = w.optDouble("y", PLAYER_SPAWN.second.toDouble()),
+                label = if (w.has("label") && !w.isNull("label")) w.optString("label") else null,
+            )
+        }
+
+        val defeatedElites = mutableListOf<String>()
+        o.optJSONArray("defeatedElites")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val id = arr.optString(i)
+                if (id.isNotEmpty() && id !in defeatedElites) defeatedElites += id
+            }
+        }
+
+        val treasureClues = mutableListOf<TreasureMapClue>()
+        o.optJSONArray("treasureClues")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val to = arr.optJSONObject(i) ?: continue
+                treasureClues += TreasureMapClue(
+                    id = to.optString("id", "clue_$i"),
+                    title = to.optString("title", "Buried Cache"),
+                    zoneId = BiomeId.fromWire(to.optString("zoneId")),
+                    x = to.optInt("x", 100),
+                    y = to.optInt("y", 100),
+                    tier = to.optInt("tier", 1),
+                )
+            }
+        }
+
+        val discoveredStructures = mutableListOf<String>()
+        o.optJSONArray("discoveredStructures")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val id = arr.optString(i)
+                if (id.isNotEmpty() && id !in discoveredStructures) discoveredStructures += id
+            }
+        }
+
+        val tacticsStam = 100.0 + ((skills[SkillId.TACTICS] ?: 0.0) * 0.6).toInt()
+        val maxStam = max(o.optDouble("maxStamina", 100.0), tacticsStam)
+        val maxHp = o.optDouble("maxHp", 100.0)
+        val maxMp = o.optDouble("maxMp", 50.0)
+        val kills = o.optInt("kills", 0)
+        val itemsForged = o.optInt("itemsForged", 0)
+        val fame = if (o.has("fame")) o.optInt("fame", 0) else kills * 4 + itemsForged * 3
+
+        val player = PlayerState(
+            x = o.optDouble("x", PLAYER_SPAWN.first.toDouble()),
+            y = o.optDouble("y", PLAYER_SPAWN.second.toDouble()),
+            facing = Direction.fromWire(o.optString("facing", "S")),
+            hp = o.optDouble("hp", maxHp).coerceIn(0.0, maxHp),
+            maxHp = maxHp,
+            mp = o.optDouble("mp", maxMp).coerceIn(0.0, maxMp),
+            maxMp = maxMp,
+            stamina = o.optDouble("stamina", maxStam).coerceIn(0.0, maxStam),
+            maxStamina = maxStam,
+            gold = o.optInt("gold", 65),
+            appearance = appearance,
+            skills = skills,
+            skillXp = skillXp,
+            equipment = equipment,
+            altWeapon = o.optJSONObject("altWeapon")?.let { decodeItem(it) },
+            altOffhand = o.optJSONObject("altOffhand")?.let { decodeItem(it) },
+            inventory = inventory,
+            bankItems = bankItems,
+            saddlebagTier = o.optInt("saddlebagTier", 0),
+            activeBuffs = buffs,
+            fishingStats = decodeFishingStats(o.optJSONObject("fishingStats")),
+            contracts = contracts,
+            kills = kills,
+            itemsForged = itemsForged,
+            reputation = o.optInt("reputation", 0),
+            fame = fame,
+            isDead = o.optBoolean("isDead", false),
+            hunger = o.optDouble("hunger", 100.0).coerceIn(0.0, 100.0),
+            hydration = o.optDouble("hydration", 100.0).coerceIn(0.0, 100.0),
+            rest = o.optDouble("rest", 100.0).coerceIn(0.0, 100.0),
+            companions = companions,
+            encounteredCreatures = encountered.toMutableList(),
+            knownRumors = rumors.toMutableList(),
+            knownChronicles = chronicles,
+            discoveredRealms = realms,
+            metNpcs = metNpcs,
+            knownSpells = knownSpells.toMutableList(),
+            activeSpellId = activeSpell,
+            treasureClues = treasureClues,
+            discoveredStructures = discoveredStructures,
+            attunedWaystones = attunedWaystones,
+            pinnedSpells = pinnedSpells,
+            customWaypoint = customWp,
+            defeatedElites = defeatedElites,
+        )
+        normalizePlayerEquipment(player)
+        return player
+    }
+
+    private fun encodeAppearance(a: CharacterAppearance): JSONObject = JSONObject().apply {
+        put("name", a.name)
+        put("origin", a.origin.wire)
+        a.customSkills?.let { pair ->
+            put("customSkills", JSONArray().apply {
+                put(pair.first.wire)
+                put(pair.second.wire)
+            })
+        }
+        put("gender", a.gender.wire)
+        put("skinColor", a.skinColor)
+        put("hairStyle", a.hairStyle.wire)
+        put("hairColor", a.hairColor)
+        put("facialHair", a.facialHair.wire)
+        put("eyeColor", a.eyeColor)
+    }
+
+    private fun decodeAppearance(o: JSONObject?): CharacterAppearance {
+        if (o == null) {
+            return CharacterAppearance(
+                name = "Alden",
+                origin = CharacterOrigin.WARRIOR,
+                skinColor = "#dfb08c",
+                hairStyle = HairStyle.SHORT,
+                hairColor = "#6b4226",
+            )
+        }
+        var customPair: Pair<SkillId, SkillId>? = null
+        o.optJSONArray("customSkills")?.let { arr ->
+            if (arr.length() >= 2) {
+                val s1 = SkillId.fromWire(arr.optString(0))
+                val s2 = SkillId.fromWire(arr.optString(1))
+                if (s1 != null && s2 != null) customPair = s1 to s2
+            }
+        }
+        return CharacterAppearance(
+            name = o.optString("name", "Alden"),
+            origin = CharacterOrigin.fromWire(o.optString("origin", "Warrior")),
+            customSkills = customPair,
+            gender = CharacterGender.fromWire(o.optString("gender", "male")),
+            skinColor = o.optString("skinColor", "#dfb08c"),
+            hairStyle = HairStyle.fromWire(o.optString("hairStyle", "short")),
+            hairColor = o.optString("hairColor", "#6b4226"),
+            facialHair = FacialHairStyle.fromWire(o.optString("facialHair", "none")),
+            eyeColor = o.optString("eyeColor", "#3a2518"),
+        )
+    }
+
+    private fun encodeItem(it: GameItem): JSONObject = JSONObject().apply {
+        put("id", it.id)
+        put("templateId", it.templateId)
+        put("name", it.name)
+        put("category", it.category.wire)
+        if (it.slot != null) put("slot", it.slot.wire)
+        put("stackable", it.stackable)
+        put("quantity", it.quantity)
+        put("baseValue", it.baseValue)
+        if (it.weight != null) put("weight", it.weight)
+        put("description", it.description)
+        it.visuals?.let { v ->
+            put("visuals", JSONObject().apply {
+                put("archetype", v.archetype.wire)
+                put("material", v.material.wire)
+                put("style", v.style.wire)
+                put("trim", v.trim.wire)
+                put("dyeColor", v.dyeColor)
+            })
+        }
+        it.quality?.let { put("quality", it.wire) }
+        if (it.isSuperior) put("isSuperior", true)
+        if (it.isUnidentified) put("isUnidentified", true)
+        it.damage?.let { put("damage", it) }
+        it.minDamage?.let { put("minDamage", it) }
+        it.maxDamage?.let { put("maxDamage", it) }
+        it.armor?.let { put("armor", it) }
+        it.critBonus?.let { put("critBonus", it) }
+        it.magicBonus?.let { put("magicBonus", it) }
+        it.speedMod?.let { put("speedMod", it) }
+        it.durability?.let { put("durability", it) }
+        it.maxDurability?.let { put("maxDurability", it) }
+        it.craftedBy?.let { put("craftedBy", it) }
+        it.enchantment?.let { e ->
+            put("enchantment", JSONObject().apply {
+                put("id", e.id)
+                put("suffix", e.suffix)
+                put("label", e.label)
+                put("minDmgBonus", e.minDmgBonus)
+                put("maxDmgBonus", e.maxDmgBonus)
+                put("armorBonus", e.armorBonus)
+                put("magicBonus", e.magicBonus)
+                put("critBonus", e.critBonus)
+                put("speedBonus", e.speedBonus)
+                put("durabilityBonus", e.durabilityBonus)
+            })
+        }
+        it.statRollInfo?.let { s ->
+            put("statRollInfo", JSONObject().apply {
+                s.normalMinDmg?.let { put("normalMinDmg", JSONArray().apply { put(it.first); put(it.second) }) }
+                s.normalMaxDmg?.let { put("normalMaxDmg", JSONArray().apply { put(it.first); put(it.second) }) }
+                s.normalArmor?.let { put("normalArmor", JSONArray().apply { put(it.first); put(it.second) }) }
+                s.normalMagic?.let { put("normalMagic", JSONArray().apply { put(it.first); put(it.second) }) }
+                put("overLevelPct", s.overLevelPct)
+                put("tierSteps", s.tierSteps)
+            })
+        }
+        it.healHp?.let { put("healHp", it) }
+        it.healMp?.let { put("healMp", it) }
+        it.healStam?.let { put("healStam", it) }
+        it.restoreFood?.let { put("restoreFood", it) }
+        it.restoreWater?.let { put("restoreWater", it) }
+        it.restoreRest?.let { put("restoreRest", it) }
+        it.buffKind?.let { put("buffKind", it.wire) }
+        it.buffDurationSec?.let { put("buffDurationSec", it) }
+        it.buffLabel?.let { put("buffLabel", it) }
+        it.buffSummary?.let { put("buffSummary", it) }
+        it.buffColor?.let { put("buffColor", it) }
+        if (it.locked) put("locked", true)
+    }
+
+    private fun decodeItem(o: JSONObject): GameItem {
+        val visuals = o.optJSONObject("visuals")?.let { v ->
+            ItemVisuals(
+                archetype = ItemArchetype.fromWire(v.optString("archetype")) ?: ItemArchetype.SHORTSWORD,
+                material = MaterialId.fromWire(v.optString("material")),
+                style = VisualStyle.fromWire(v.optString("style")),
+                trim = TrimStyle.fromWire(v.optString("trim")),
+                dyeColor = v.optString("dyeColor", "#ffffff"),
+            )
+        }
+        val enchant = o.optJSONObject("enchantment")?.let { e ->
+            ItemEnchantment(
+                id = e.optString("id"),
+                suffix = e.optString("suffix"),
+                label = e.optString("label"),
+                minDmgBonus = e.optInt("minDmgBonus", 0),
+                maxDmgBonus = e.optInt("maxDmgBonus", 0),
+                armorBonus = e.optInt("armorBonus", 0),
+                magicBonus = e.optInt("magicBonus", 0),
+                critBonus = e.optDouble("critBonus", 0.0),
+                speedBonus = e.optDouble("speedBonus", 0.0),
+                durabilityBonus = e.optInt("durabilityBonus", 0),
+            )
+        }
+        fun optPair(arr: JSONArray?): Pair<Int, Int>? =
+            if (arr != null && arr.length() >= 2) arr.optInt(0) to arr.optInt(1) else null
+
+        val rollInfo = o.optJSONObject("statRollInfo")?.let { s ->
+            ItemStatRollInfo(
+                normalMinDmg = optPair(s.optJSONArray("normalMinDmg")),
+                normalMaxDmg = optPair(s.optJSONArray("normalMaxDmg")),
+                normalArmor = optPair(s.optJSONArray("normalArmor")),
+                normalMagic = optPair(s.optJSONArray("normalMagic")),
+                overLevelPct = s.optInt("overLevelPct", 0),
+                tierSteps = s.optInt("tierSteps", 0),
+            )
+        }
+        val slotStr = if (o.has("slot") && !o.isNull("slot")) o.optString("slot") else null
+        return GameItem(
+            id = o.optString("id", "item_${System.nanoTime()}"),
+            templateId = o.optString("templateId", "misc"),
+            name = o.optString("name", "Item"),
+            category = ItemCategory.fromWire(o.optString("category")),
+            slot = normalizeEquipSlot(slotStr),
+            stackable = o.optBoolean("stackable", false),
+            quantity = max(1, o.optInt("quantity", 1)),
+            baseValue = o.optInt("baseValue", 1),
+            weight = if (o.has("weight") && !o.isNull("weight")) o.optDouble("weight") else null,
+            description = o.optString("description", ""),
+            visuals = visuals,
+            quality = if (o.has("quality") && !o.isNull("quality")) QualityTier.fromWire(o.optString("quality")) else null,
+            isSuperior = o.optBoolean("isSuperior", false),
+            isUnidentified = o.optBoolean("isUnidentified", false),
+            damage = if (o.has("damage") && !o.isNull("damage")) o.optInt("damage") else null,
+            minDamage = if (o.has("minDamage") && !o.isNull("minDamage")) o.optInt("minDamage") else null,
+            maxDamage = if (o.has("maxDamage") && !o.isNull("maxDamage")) o.optInt("maxDamage") else null,
+            armor = if (o.has("armor") && !o.isNull("armor")) o.optInt("armor") else null,
+            critBonus = if (o.has("critBonus") && !o.isNull("critBonus")) o.optDouble("critBonus") else null,
+            magicBonus = if (o.has("magicBonus") && !o.isNull("magicBonus")) o.optInt("magicBonus") else null,
+            speedMod = if (o.has("speedMod") && !o.isNull("speedMod")) o.optDouble("speedMod") else null,
+            durability = if (o.has("durability") && !o.isNull("durability")) o.optInt("durability") else null,
+            maxDurability = if (o.has("maxDurability") && !o.isNull("maxDurability")) o.optInt("maxDurability") else null,
+            craftedBy = if (o.has("craftedBy") && !o.isNull("craftedBy")) o.optString("craftedBy") else null,
+            enchantment = enchant,
+            statRollInfo = rollInfo,
+            healHp = if (o.has("healHp") && !o.isNull("healHp")) o.optInt("healHp") else null,
+            healMp = if (o.has("healMp") && !o.isNull("healMp")) o.optInt("healMp") else null,
+            healStam = if (o.has("healStam") && !o.isNull("healStam")) o.optInt("healStam") else null,
+            restoreFood = if (o.has("restoreFood") && !o.isNull("restoreFood")) o.optInt("restoreFood") else null,
+            restoreWater = if (o.has("restoreWater") && !o.isNull("restoreWater")) o.optInt("restoreWater") else null,
+            restoreRest = if (o.has("restoreRest") && !o.isNull("restoreRest")) o.optInt("restoreRest") else null,
+            buffKind = if (o.has("buffKind") && !o.isNull("buffKind")) BuffKind.fromWire(o.optString("buffKind")) else null,
+            buffDurationSec = if (o.has("buffDurationSec") && !o.isNull("buffDurationSec")) o.optInt("buffDurationSec") else null,
+            buffLabel = if (o.has("buffLabel") && !o.isNull("buffLabel")) o.optString("buffLabel") else null,
+            buffSummary = if (o.has("buffSummary") && !o.isNull("buffSummary")) o.optString("buffSummary") else null,
+            buffColor = if (o.has("buffColor") && !o.isNull("buffColor")) o.optString("buffColor") else null,
+            locked = o.optBoolean("locked", false),
+        )
+    }
+
+    private fun decodeItemList(arr: JSONArray?): MutableList<GameItem> {
+        val list = mutableListOf<GameItem>()
+        if (arr == null) return list
+        for (i in 0 until arr.length()) {
+            arr.optJSONObject(i)?.let { list += decodeItem(it) }
+        }
+        return list
+    }
+
+    private fun encodeFishingStats(f: FishingStats): JSONObject = JSONObject().apply {
+        put("totalCaught", f.totalCaught)
+        put("coffersOpened", f.coffersOpened)
+        put("mapsFished", f.mapsFished)
+        put("monstersHooked", f.monstersHooked)
+        put("species", JSONObject().apply {
+            for ((k, rec) in f.species) {
+                put(k, JSONObject().apply {
+                    put("count", rec.count)
+                    put("heaviestLb", rec.heaviestLb)
+                })
+            }
+        })
+        put("claimedMilestones", JSONArray().apply { f.claimedMilestones.forEach { put(it) } })
+    }
+
+    private fun decodeFishingStats(o: JSONObject?): FishingStats {
+        if (o == null) return createInitialFishingStats()
+        val species = mutableMapOf<String, FishCatchRecord>()
+        o.optJSONObject("species")?.let { spObj ->
+            val keys = spObj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val r = spObj.optJSONObject(k) ?: continue
+                species[k] = FishCatchRecord(
+                    count = r.optInt("count", 0),
+                    heaviestLb = r.optDouble("heaviestLb", 0.0),
+                )
+            }
+        }
+        val milestones = mutableListOf<Int>()
+        o.optJSONArray("claimedMilestones")?.let { arr ->
+            for (i in 0 until arr.length()) milestones += arr.optInt(i)
+        }
+        return FishingStats(
+            totalCaught = o.optInt("totalCaught", 0),
+            coffersOpened = o.optInt("coffersOpened", 0),
+            mapsFished = o.optInt("mapsFished", 0),
+            monstersHooked = o.optInt("monstersHooked", 0),
+            species = species,
+            claimedMilestones = milestones,
+        )
+    }
+
+    private fun encodeContract(c: GuildContract): JSONObject = JSONObject().apply {
+        put("id", c.id)
+        put("title", c.title)
+        put("kind", c.kind.wire)
+        put("targetKey", c.targetKey)
+        put("targetLabel", c.targetLabel)
+        put("progress", c.progress)
+        put("goal", c.goal)
+        put("rewardGold", c.rewardGold)
+        put("rewardFame", c.rewardFame)
+        put("rewardRep", c.rewardRep)
+        put("rewardSkill", c.rewardSkill.wire)
+        put("rewardXp", c.rewardXp)
+        put("completed", c.completed)
+        put("claimed", c.claimed)
+    }
+
+    private fun decodeContract(o: JSONObject): GuildContract = GuildContract(
+        id = o.optString("id", "contract"),
+        title = o.optString("title", "Bounty Contract"),
+        kind = ContractKind.fromWire(o.optString("kind")),
+        targetKey = o.optString("targetKey", "wolf"),
+        targetLabel = o.optString("targetLabel", "Creatures"),
+        progress = o.optInt("progress", 0),
+        goal = max(1, o.optInt("goal", 3)),
+        rewardGold = o.optInt("rewardGold", 45),
+        rewardFame = o.optInt("rewardFame", 15),
+        rewardRep = o.optInt("rewardRep", 5),
+        rewardSkill = SkillId.fromWire(o.optString("rewardSkill")) ?: SkillId.SWORDSMANSHIP,
+        rewardXp = o.optDouble("rewardXp", 1.5),
+        completed = o.optBoolean("completed", false),
+        claimed = o.optBoolean("claimed", false),
+    )
+
+    private fun encodeCompanion(c: TamedCompanion): JSONObject = JSONObject().apply {
+        put("id", c.id)
+        put("kind", c.kind.wire)
+        put("name", c.name)
+        put("x", c.x)
+        put("y", c.y)
+        put("facing", c.facing.wire)
+        put("hp", c.hp)
+        put("maxHp", c.maxHp)
+        put("damage", c.damage)
+        put("speed", c.speed)
+        put("attackRange", c.attackRange)
+        put("stance", c.stance.wire)
+        put("active", c.active)
+        put("isBoss", c.isBoss)
+        put("rarityLabel", c.rarityLabel.wire)
+        put("companionRole", c.companionRole.wire)
+        put("isRanged", c.isRanged)
+        c.projectileColor?.let { put("projectileColor", it) }
+        c.tamedAtZone?.let { put("tamedAtZone", it.wire) }
+        put("tameCount", c.tameCount)
+        put("upgradeCount", c.upgradeCount)
+        put("bonusHp", c.bonusHp)
+        put("bonusDamage", c.bonusDamage)
+        put("bonusSpeed", c.bonusSpeed)
+        c.baseMaxHp?.let { put("baseMaxHp", it) }
+        c.baseDamage?.let { put("baseDamage", it) }
+        put("level", c.level)
+        put("xp", c.xp)
+    }
+
+    private fun decodeCompanion(o: JSONObject): TamedCompanion? {
+        val kind = EnemyKind.fromWire(o.optString("kind")) ?: return null
+        return TamedCompanion(
+            id = o.optString("id", "comp_${System.nanoTime()}"),
+            kind = kind,
+            name = o.optString("name", kind.wire),
+            x = o.optDouble("x", PLAYER_SPAWN.first.toDouble()),
+            y = o.optDouble("y", PLAYER_SPAWN.second.toDouble()),
+            facing = Direction.fromWire(o.optString("facing", "S")),
+            hp = o.optDouble("hp", 40.0),
+            maxHp = o.optDouble("maxHp", 40.0),
+            damage = o.optDouble("damage", 8.0),
+            speed = o.optDouble("speed", 3.6),
+            attackRange = o.optDouble("attackRange", 1.3),
+            attackCooldown = 0.0,
+            stance = CompanionStance.fromWire(o.optString("stance", "assist")),
+            active = o.optBoolean("active", false),
+            isBoss = o.optBoolean("isBoss", false),
+            rarityLabel = CreatureRarity.fromWire(o.optString("rarityLabel")),
+            companionRole = CompanionRole.entries.firstOrNull { it.wire == o.optString("companionRole") } ?: CompanionRole.MELEE,
+            isRanged = o.optBoolean("isRanged", false),
+            projectileColor = if (o.has("projectileColor") && !o.isNull("projectileColor")) o.optString("projectileColor") else null,
+            tamedAtZone = if (o.has("tamedAtZone") && !o.isNull("tamedAtZone")) BiomeId.fromWire(o.optString("tamedAtZone")) else null,
+            tameCount = max(1, o.optInt("tameCount", 1)),
+            upgradeCount = o.optInt("upgradeCount", 0),
+            bonusHp = o.optDouble("bonusHp", 0.0),
+            bonusDamage = o.optDouble("bonusDamage", 0.0),
+            bonusSpeed = o.optDouble("bonusSpeed", 0.0),
+            baseMaxHp = if (o.has("baseMaxHp") && !o.isNull("baseMaxHp")) o.optDouble("baseMaxHp") else null,
+            baseDamage = if (o.has("baseDamage") && !o.isNull("baseDamage")) o.optDouble("baseDamage") else null,
+            level = max(1, o.optInt("level", 1)),
+            xp = o.optDouble("xp", 0.0),
+        )
+    }
+
+    private fun encodeQuest(q: QuestProgress): JSONObject = JSONObject().apply {
+        put("id", q.id)
+        put("stage", q.stage)
+        if (q.branch != null) put("branch", q.branch) else put("branch", JSONObject.NULL)
+    }
+
+    private fun encodeEconomy(e: EconomyState): JSONObject = JSONObject().apply {
+        put("supplyDemand", JSONObject().apply {
+            for ((k, v) in e.supplyDemand) put(k, v)
+        })
+        e.activeEvent?.let { evt ->
+            put("activeEvent", JSONObject().apply {
+                put("id", evt.id)
+                put("title", evt.title)
+                put("description", evt.description)
+                put("remainingSec", evt.remainingSec)
+                put("modifiers", JSONObject().apply {
+                    for ((k, v) in evt.modifiers) put(k, v)
+                })
+            })
+        }
+        put("tickTimer", e.tickTimer)
+    }
+
+    private fun decodeEconomy(o: JSONObject?): EconomyState {
+        val firstEvt = MARKET_EVENTS.first()
+        if (o == null) {
+            return EconomyState(
+                supplyDemand = mutableMapOf(),
+                activeEvent = MarketEvent(firstEvt.id, firstEvt.title, firstEvt.description, firstEvt.modifiers, 95.0),
+                tickTimer = 0.0,
+            )
+        }
+        val sd = mutableMapOf<String, Double>()
+        o.optJSONObject("supplyDemand")?.let { sdObj ->
+            val keys = sdObj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                sd[k] = sdObj.optDouble(k, 1.0)
+            }
+        }
+        val evt = o.optJSONObject("activeEvent")?.let { eo ->
+            val mods = mutableMapOf<String, Double>()
+            eo.optJSONObject("modifiers")?.let { mo ->
+                val keys = mo.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    mods[k] = mo.optDouble(k, 0.0)
+                }
+            }
+            MarketEvent(
+                id = eo.optString("id", firstEvt.id),
+                title = eo.optString("title", firstEvt.title),
+                description = eo.optString("description", firstEvt.description),
+                modifiers = mods,
+                remainingSec = eo.optDouble("remainingSec", 95.0),
+            )
+        } ?: MarketEvent(firstEvt.id, firstEvt.title, firstEvt.description, firstEvt.modifiers, 95.0)
+        return EconomyState(
+            supplyDemand = sd,
+            activeEvent = evt,
+            tickTimer = o.optDouble("tickTimer", 0.0),
+        )
+    }
+
+    private fun encodeCorpse(c: PlayerCorpse): JSONObject = JSONObject().apply {
+        put("id", c.id)
+        put("x", c.x)
+        put("y", c.y)
+        put("name", c.name)
+        put("gold", c.gold)
+        put("items", JSONArray().apply { c.items.forEach { put(encodeItem(it)) } })
+        c.zoneId?.let { put("zoneId", it.wire) }
+        c.interiorId?.let { put("interiorId", it) }
+    }
+
+    private fun decodeCorpse(o: JSONObject, isSeparated: Boolean): PlayerCorpse = PlayerCorpse(
+        id = o.optString("id", "corpse_${System.nanoTime()}"),
+        x = if (isSeparated) o.optDouble("x", PLAYER_SPAWN.first.toDouble()) else PLAYER_SPAWN.first.toDouble() + 2.0,
+        y = if (isSeparated) o.optDouble("y", PLAYER_SPAWN.second.toDouble()) else PLAYER_SPAWN.second.toDouble() + 2.0,
+        name = o.optString("name", "Traveler"),
+        gold = o.optInt("gold", 0),
+        items = decodeItemList(o.optJSONArray("items")),
+        zoneId = if (isSeparated) BiomeId.fromWire(o.optString("zoneId")) else BiomeId.VALENFORD,
+        interiorId = if (isSeparated && o.has("interiorId") && !o.isNull("interiorId")) o.optString("interiorId") else null,
+    )
+
+    private fun encodeGroundLoot(g: GroundLoot): JSONObject = JSONObject().apply {
+        put("id", g.id)
+        put("x", g.x)
+        put("y", g.y)
+        put("gold", g.gold)
+        put("items", JSONArray().apply { g.items.forEach { put(encodeItem(it)) } })
+        put("ttl", g.ttl)
+        put("pickupCooldown", g.pickupCooldown)
+        g.zoneId?.let { put("zoneId", it.wire) }
+        g.interiorId?.let { put("interiorId", it) }
+    }
+
+    private fun decodeGroundLoot(o: JSONObject): GroundLoot = GroundLoot(
+        id = o.optString("id", "loot_${System.nanoTime()}"),
+        x = o.optDouble("x", PLAYER_SPAWN.first.toDouble()),
+        y = o.optDouble("y", PLAYER_SPAWN.second.toDouble()),
+        gold = o.optInt("gold", 0),
+        items = decodeItemList(o.optJSONArray("items")),
+        ttl = o.optDouble("ttl", 120.0),
+        pickupCooldown = o.optDouble("pickupCooldown", 0.0),
+        zoneId = BiomeId.fromWire(o.optString("zoneId")),
+        interiorId = if (o.has("interiorId") && !o.isNull("interiorId")) o.optString("interiorId") else null,
+    )
+}

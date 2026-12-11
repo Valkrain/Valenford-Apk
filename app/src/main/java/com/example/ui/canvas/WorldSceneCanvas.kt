@@ -1,0 +1,1086 @@
+package com.example.ui.canvas
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.DashPathEffect
+import android.graphics.Paint
+import android.graphics.Typeface
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableLongState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.pointerInput
+import com.example.game.engine.getDayPhaseInfo
+import com.example.game.model.GameSettings
+import com.example.game.engine.GameWorldSession
+import com.example.game.engine.isoToWorldRot
+import com.example.game.engine.rotateGrid
+import com.example.game.engine.worldToIsoRot
+import com.example.game.model.BuffKind
+import com.example.game.model.BuildingPortal
+import com.example.game.model.CharacterAppearance
+import com.example.game.model.CharacterGender
+import com.example.game.model.CharacterOrigin
+import com.example.game.model.CreatureDisposition
+import com.example.game.model.Direction
+import com.example.game.model.Enemy
+import com.example.game.model.EquipSlot
+import com.example.game.model.GameItem
+import com.example.game.model.HairStyle
+import com.example.game.model.ItemCategory
+import com.example.game.model.ItemVisuals
+import com.example.game.model.MaterialId
+import com.example.game.model.NPC
+import com.example.game.model.NodeKind
+import com.example.game.model.NpcRole
+import com.example.game.model.PlayerCorpse
+import com.example.game.model.SkillId
+import com.example.game.model.TamedCompanion
+import com.example.game.model.TileType
+import com.example.game.model.VisualStyle
+import com.example.game.model.WeatherKind
+import com.example.game.model.WorldNode
+import com.example.game.model.ZonePortal
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+private data class FishingBobberState(
+    val x: Double,
+    val y: Double,
+    val biteReady: Boolean,
+)
+
+private sealed class RenderItem(val depth: Double) {
+    class Wall(depth: Double, val sx: Float, val sy: Float) : RenderItem(depth)
+    class NodeFull(depth: Double, val sx: Float, val sy: Float, val node: WorldNode) : RenderItem(depth)
+    class NodeOverlay(depth: Double, val sx: Float, val sy: Float, val node: WorldNode) : RenderItem(depth)
+    class Exit(depth: Double, val sx: Float, val sy: Float) : RenderItem(depth)
+    class Portal(depth: Double, val sx: Float, val sy: Float, val portal: ZonePortal) : RenderItem(depth)
+    class BuildingFull(depth: Double, val sx: Float, val sy: Float, val building: BuildingPortal) : RenderItem(depth)
+    class BuildingOverlay(depth: Double, val sx: Float, val sy: Float, val building: BuildingPortal) : RenderItem(depth)
+    class NpcItem(depth: Double, val sx: Float, val sy: Float, val npc: NPC, val facingLeft: Boolean) : RenderItem(depth)
+    class EnemyItem(depth: Double, val sx: Float, val sy: Float, val enemy: Enemy, val facingLeft: Boolean) : RenderItem(depth)
+    class CompanionItem(depth: Double, val sx: Float, val sy: Float, val companion: TamedCompanion, val facingLeft: Boolean) : RenderItem(depth)
+    class CorpseItem(depth: Double, val sx: Float, val sy: Float, val corpse: PlayerCorpse) : RenderItem(depth)
+    class PlayerItem(depth: Double, val sx: Float, val sy: Float) : RenderItem(depth)
+}
+
+private data class DynEntityPos(
+    val wx: Double,
+    val wy: Double,
+    val depth: Double,
+    val ix: Float,
+    val iy: Float,
+)
+
+private val renderQueue = ArrayList<RenderItem>(128)
+private val visibleChunksScratch = ArrayList<StaticWorldChunk>(24)
+private val dynamicEntitiesScratch = ArrayList<DynEntityPos>(64)
+private val occluderKeysScratch = HashSet<Int>(128)
+private var cachedLightBitmap: Bitmap? = null
+
+private fun getLightBitmap(w: Int, h: Int): Bitmap {
+    val existing = cachedLightBitmap
+    if (existing != null && existing.width == w && existing.height == h) return existing
+    return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { cachedLightBitmap = it }
+}
+
+private val GHOST_SHROUD_EQUIP: Map<EquipSlot, GameItem> = mapOf(
+    EquipSlot.CLOAK to GameItem(
+        id = "ghost_shroud",
+        templateId = "ghost_shroud",
+        name = "Spirit Shroud",
+        category = ItemCategory.EQUIPMENT,
+        stackable = false,
+        quantity = 1,
+        baseValue = 0,
+        description = "",
+        visuals = ItemVisuals(
+            archetype = com.example.game.model.ItemArchetype.CLOAK,
+            material = MaterialId.OAK,
+            style = VisualStyle.CLASSIC,
+            trim = com.example.game.model.TrimStyle.NONE,
+            dyeColor = "#e4e4e7",
+        ),
+    ),
+)
+
+private val dashTargetPaint = Paint().apply {
+    style = Paint.Style.STROKE
+    strokeWidth = 1.8f
+    isAntiAlias = false
+    pathEffect = DashPathEffect(floatArrayOf(4f, 3f), 0f)
+    color = Color.argb(219, 245, 158, 11)
+}
+
+private val floatTextPaint = Paint().apply {
+    isAntiAlias = false
+    textAlign = Paint.Align.CENTER
+    typeface = Typeface.MONOSPACE
+    textSize = 12f
+    isFakeBoldText = true
+}
+
+private val lightAdditivePaint = Paint().apply {
+    isAntiAlias = true
+    isFilterBitmap = true
+    xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.ADD)
+}
+
+private fun isFacingLeftRotated(facing: Direction, rot: Int): Boolean {
+    val fx = when (facing) {
+        Direction.E, Direction.NE, Direction.SE -> 1.0
+        Direction.W, Direction.NW, Direction.SW -> -1.0
+        else -> 0.0
+    }
+    val fy = when (facing) {
+        Direction.S, Direction.SE, Direction.SW -> 1.0
+        Direction.N, Direction.NE, Direction.NW -> -1.0
+        else -> 0.0
+    }
+    val (rx, ry) = rotateGrid(fx, fy, rot)
+    val ix = rx - ry
+    return if (ix != 0.0) ix < 0.0 else (rx + ry) < 0.0
+}
+
+private fun drawRadialLight(
+    canvas: Canvas,
+    x: Float,
+    y: Float,
+    radius: Float,
+    r: Int,
+    g: Int,
+    b: Int,
+    alpha: Float,
+    additivePaint: Paint = lightAdditivePaint,
+) {
+    val effAlpha = minOf(1f, alpha * PixelRenderState.lightIntensity)
+    val effRadius = radius * sqrt(PixelRenderState.lightIntensity)
+    if (effAlpha <= 0.01f || effRadius <= 1f) return
+    val cw = canvas.width
+    val ch = canvas.height
+    if (x + effRadius < 0f || x - effRadius > cw || y + effRadius < 0f || y - effRadius > ch) return
+    val sprite = getRadialLightSprite(r, g, b)
+    additivePaint.alpha = (effAlpha * 255f).roundToInt().coerceIn(0, 255)
+    PixelPaints.tmpRectF.set(x - effRadius, y - effRadius, x + effRadius, y + effRadius)
+    canvas.drawBitmap(sprite, null, PixelPaints.tmpRectF, additivePaint)
+}
+
+@Composable
+fun WorldSceneCanvas(
+    session: GameWorldSession,
+    renderTick: MutableLongState,
+    settings: GameSettings,
+    onTapWorld: (Double, Double) -> Unit,
+    onPinchZoom: (Double) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var tapMarkerWorld by remember { mutableStateOf<Pair<Double, Double>?>(null) }
+    var tapMarkerUntilMs by remember { mutableLongStateOf(0L) }
+    val animStartMs = remember { System.currentTimeMillis() }
+
+    Canvas(
+        modifier = modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        if (event.changes.count { it.pressed } >= 2) {
+                            val zoomChange = event.calculateZoom()
+                            if (abs(zoomChange - 1f) > 0.004f) {
+                                onPinchZoom(zoomChange.toDouble())
+                            }
+                            event.changes.forEach { it.consume() }
+                        }
+                        if (event.changes.all { !it.pressed }) break
+                    }
+                }
+            }
+            .pointerInput(Unit) {
+                detectTapGestures { offset ->
+                    val zoom = session.cameraZoom.coerceIn(0.55, 2.2).toFloat()
+                    val rot = ((session.cameraRot % 4) + 4) % 4
+                    val p = session.player
+                    val camIso = worldToIsoRot(p.x + 0.5, p.y + 0.5, rot)
+                    val ix = (offset.x - size.width * 0.5f) / zoom + camIso.ix.toFloat()
+                    val iy = (offset.y - size.height * 0.5f) / zoom + camIso.iy.toFloat()
+                    val worldPt = isoToWorldRot(ix.toDouble(), iy.toDouble(), rot)
+                    val wx = worldPt.wx - 0.5
+                    val wy = worldPt.wy - 0.5
+                    tapMarkerWorld = wx to wy
+                    tapMarkerUntilMs = System.currentTimeMillis() + 650L
+                    onTapWorld(wx, wy)
+                }
+            },
+    ) {
+        // Read renderTick so Canvas redraws at 60Hz cleanly without recomposing outer UI
+        @Suppress("UNUSED_VARIABLE")
+        val tick = renderTick.longValue
+        val time = ((System.currentTimeMillis() - animStartMs) / 1000.0).toFloat()
+
+        val zone = session.getZone()
+        val map = session.getActiveMap()
+        val activeBuilding = session.getCurrentBuilding()
+        val nodes = session.getActiveNodes()
+        val npcs = session.getActiveNpcs()
+        val enemies = session.getActiveEnemies()
+
+        if (session.worldTileChunkDirty) {
+            invalidateMapChunks(zone.map)
+            activeBuilding?.let { invalidateMapChunks(it.interiorMap) }
+            invalidateNodeChunkCache(zone.nodes)
+            invalidateNodeChunkCache(nodes)
+            session.worldTileChunkDirty = false
+        }
+
+        val questMap = session.quests.associateBy { it.id }
+        val questMarkers = HashMap<String, Boolean>(16)
+        for (n in npcs) {
+            val qid = n.questId ?: continue
+            val q = questMap[qid]
+            if (q != null && q.stage < 99) questMarkers[n.id] = true
+        }
+        if (activeBuilding == null) {
+            for (b in zone.buildings) {
+                val hasQ = zone.npcs.any { n ->
+                    n.interiorId == b.interiorId && n.questId != null && (questMap[n.questId]?.stage ?: 99) < 99
+                }
+                if (hasQ) questMarkers[b.id] = true
+            }
+        }
+
+        val hoverPos = if (System.currentTimeMillis() < tapMarkerUntilMs) tapMarkerWorld else null
+        val fishingBobber = if (session.fishingPhase != "idle" && activeBuilding == null) {
+            FishingBobberState(
+                x = session.fishingSpotX,
+                y = session.fishingSpotY,
+                biteReady = session.fishingPhase == "bite",
+            )
+        } else null
+
+        val activeClues = if (activeBuilding == null) {
+            session.player.treasureClues.filter { it.zoneId == session.currentZone }
+        } else emptyList()
+
+        val hasNightSight = session.player.activeBuffs.any { it.kind == BuffKind.NIGHT_SIGHT && it.remainingSec > 0.0 }
+        val survLv = session.player.skills[SkillId.SURVIVAL] ?: 0.0
+
+        val width = size.width.toInt().coerceAtLeast(1)
+        val height = size.height.toInt().coerceAtLeast(1)
+
+        drawIntoCanvas { composeCanvas ->
+            val canvas = composeCanvas.nativeCanvas
+            PixelRenderState.shadowFactor = (settings.shadowOpacity / 40f).coerceIn(0.2f, 2.5f)
+            PixelRenderState.lightIntensity = (settings.lightingIntensity / 100f).coerceIn(0.4f, 2.2f)
+
+            val dayInfo = getDayPhaseInfo(session.timeOfDay)
+            val darkness = if (activeBuilding != null) 0.55f else dayInfo.darkness.toFloat()
+            val nightLit = darkness > 0.1f
+            val zoom = session.cameraZoom.coerceIn(0.55, 2.2).toFloat()
+            val rot = ((session.cameraRot % 4) + 4) % 4
+
+            canvas.drawColor(parseHexColor("#0f1115"))
+
+            val p = session.player
+            val rawCamIso = worldToIsoRot(p.x + 0.5, p.y + 0.5, rot)
+            val camIsoX = rawCamIso.ix.toFloat()
+            val camIsoY = rawCamIso.iy.toFloat()
+            val halfW = TILE_WF * 0.5f
+            val halfH = TILE_HF * 0.5f
+
+            fun rotDepth(wx: Double, wy: Double): Double {
+                val (rx, ry) = rotateGrid(wx + 0.5, wy + 0.5, rot)
+                return rx + ry
+            }
+
+            fun entityIsoF(wx: Double, wy: Double): Pair<Float, Float> {
+                val pt = worldToIsoRot(wx + 0.5, wy + 0.5, rot)
+                return pt.ix.toFloat() to pt.iy.toFloat()
+            }
+
+            canvas.save()
+            canvas.translate((width * 0.5f).roundToInt().toFloat(), (height * 0.5f).roundToInt().toFloat())
+            canvas.scale(zoom, zoom)
+            canvas.translate(-camIsoX, -camIsoY)
+
+            val viewHalfW = width / (2f * zoom) + 8f
+            val viewHalfH = height / (2f * zoom) + 8f
+            val cullW = viewHalfW + TILE_WF * 1.4f
+            val cullTop = viewHalfH + TILE_HF * 2.5f
+            val cullBot = viewHalfH + TILE_HF * 4.5f
+
+            val userRenderDist = settings.renderDistance.coerceIn(12, 32)
+            val viewportNeeded = ceil((viewHalfW / TILE_WF + viewHalfH / TILE_HF) * 1.05f).toInt() + 2
+            val visRad = min(userRenderDist, max(12, viewportNeeded))
+            val minX = max(0, floor(p.x - visRad).toInt())
+            val maxX = min(map.width - 1, ceil(p.x + visRad).toInt())
+            val minY = max(0, floor(p.y - visRad).toInt())
+            val maxY = min(map.height - 1, ceil(p.y + visRad).toInt())
+            val waterFrame = (time * 2.4f).toInt() and 3
+
+            // 1. Gather visible terrain & static-object chunks
+            val cMinX = max(0, floor(minX.toDouble() / NODE_CHUNK_SIZE).toInt())
+            val cMaxX = min(floor((map.width - 1).toDouble() / NODE_CHUNK_SIZE).toInt(), floor(maxX.toDouble() / NODE_CHUNK_SIZE).toInt())
+            val cMinY = max(0, floor(minY.toDouble() / NODE_CHUNK_SIZE).toInt())
+            val cMaxY = min(floor((map.height - 1).toDouble() / NODE_CHUNK_SIZE).toInt(), floor(maxY.toDouble() / NODE_CHUNK_SIZE).toInt())
+
+            visibleChunksScratch.clear()
+            for (cy in cMinY..cMaxY) {
+                for (cx in cMinX..cMaxX) {
+                    val chunk = getWorldChunk(map, cx, cy, rot)
+                    if (chunk.originX + chunk.width < camIsoX - viewHalfW ||
+                        chunk.originX > camIsoX + viewHalfW ||
+                        chunk.originY + chunk.height < camIsoY - viewHalfH ||
+                        chunk.originY > camIsoY + viewHalfH
+                    ) continue
+                    visibleChunksScratch.add(chunk)
+                }
+            }
+            visibleChunksScratch.sortBy { it.centerDepth }
+
+            // 1a. Ground tile chunks
+            for (chunk in visibleChunksScratch) {
+                val bmp = getChunkGroundBitmap(map, chunk, waterFrame)
+                canvas.drawBitmap(bmp, chunk.originX.toFloat(), chunk.originY.toFloat(), PixelPaints.bitmap)
+            }
+
+            // Tap target indicator diamond
+            if (hoverPos != null) {
+                val hx = floor(hoverPos.first + 0.5).toInt()
+                val hy = floor(hoverPos.second + 0.5).toInt()
+                if (hx in 0 until map.width && hy in 0 until map.height) {
+                    val (ix, rawIy) = entityIsoF(hx.toDouble(), hy.toDouble())
+                    val iy = rawIy - halfH
+                    val pth = PixelPaints.path
+                    pth.reset()
+                    pth.moveTo(ix, iy)
+                    pth.lineTo(ix + halfW, iy + halfH)
+                    pth.lineTo(ix, iy + TILE_HF)
+                    pth.lineTo(ix - halfW, iy + halfH)
+                    pth.close()
+                    PixelPaints.stroke.color = Color.argb(140, 200, 155, 60)
+                    PixelPaints.stroke.strokeWidth = 1.5f
+                    canvas.drawPath(pth, PixelPaints.stroke)
+                }
+            }
+
+            // 1b. Static object chunks
+            val nodeChunkMap = getNodeChunkMap(nodes)
+            val buildings = zone.buildings
+            for (chunk in visibleChunksScratch) {
+                val chunkNodes = nodeChunkMap[(chunk.cy shl 10) or chunk.cx]
+                val objBmp = getChunkObjectsBitmap(map, chunk, chunkNodes, buildings, activeBuilding, nightLit)
+                if (objBmp != null) {
+                    canvas.drawBitmap(objBmp, chunk.originX.toFloat(), chunk.originY.toFloat(), PixelPaints.bitmap)
+                }
+            }
+
+            // 2. Treasure X-marks & Ground Loot
+            if (activeBuilding == null && activeClues.isNotEmpty()) {
+                val pulse = 0.65f + 0.35f * sin(time * 3.6f)
+                for (clue in activeClues) {
+                    if (clue.x < minX - 2 || clue.x > maxX + 2 || clue.y < minY - 2 || clue.y > maxY + 2) continue
+                    val (cx, cy) = entityIsoF(clue.x.toDouble(), clue.y.toDouble())
+                    PixelPaints.stroke.color = Color.argb((0.85f * pulse * 255f).roundToInt(), 251, 191, 36)
+                    PixelPaints.stroke.strokeWidth = 3f
+                    canvas.drawLine(cx - 9f, cy - 5f, cx + 9f, cy + 5f, PixelPaints.stroke)
+                    canvas.drawLine(cx + 9f, cy - 5f, cx - 9f, cy + 5f, PixelPaints.stroke)
+                    PixelPaints.stroke.color = Color.argb((0.6f * pulse * 255f).roundToInt(), 254, 243, 199)
+                    PixelPaints.stroke.strokeWidth = 1f
+                    PixelPaints.rectF.set(cx - 14f, cy - 7f, cx + 14f, cy + 7f)
+                    canvas.drawOval(PixelPaints.rectF, PixelPaints.stroke)
+                    drawCachedLabel(canvas, clue.title, cx, cy - 12f, "#fde68a", 10f, true, "#0f1115")
+                }
+            }
+
+            for (bag in session.groundLoot) {
+                if (bag.zoneId != session.currentZone || bag.interiorId != session.currentInterior) continue
+                val (bx, by) = entityIsoF(bag.x, bag.y)
+                PixelPaints.fill.color = parseHexColor("#8d5b34")
+                val l = (bx - 6f).roundToInt().toFloat()
+                val t = (by - 8f).roundToInt().toFloat()
+                canvas.drawRect(l, t, l + 12f, t + 10f, PixelPaints.fill)
+                PixelPaints.fill.color = parseHexColor("#e5b94c")
+                val l2 = (bx - 3f).roundToInt().toFloat()
+                val t2 = (by - 10f).roundToInt().toFloat()
+                canvas.drawRect(l2, t2, l2 + 6f, t2 + 3f, PixelPaints.fill)
+            }
+
+            // 3. Layer Dynamic Elements & Occluding Foreground Props
+            renderQueue.clear()
+            dynamicEntitiesScratch.clear()
+            occluderKeysScratch.clear()
+
+            val visibleNodes = getVisibleNodes(nodes, minX - 4, maxX + 4, minY - 4, maxY + 4)
+
+            if (activeBuilding != null) {
+                val (ex, ey) = entityIsoF(activeBuilding.exitDoorX, activeBuilding.exitDoorY)
+                renderQueue.add(RenderItem.Exit(rotDepth(activeBuilding.exitDoorX, activeBuilding.exitDoorY) - 0.1, ex, ey))
+            } else {
+                for (portal in zone.portals) {
+                    if (portal.x < minX - 4 || portal.x > maxX + 4 || portal.y < minY - 4 || portal.y > maxY + 4) continue
+                    val (pxP, pyP) = entityIsoF(portal.x.toDouble(), portal.y.toDouble())
+                    renderQueue.add(RenderItem.Portal(rotDepth(portal.x.toDouble(), portal.y.toDouble()) - 0.2, pxP, pyP, portal))
+                }
+            }
+
+            for (npc in npcs) {
+                if (npc.dead) continue
+                if (npc.x < minX - 2 || npc.x > maxX + 2 || npc.y < minY - 2 || npc.y > maxY + 2) continue
+                val (nx, ny) = entityIsoF(npc.x, npc.y)
+                val depth = rotDepth(npc.x, npc.y)
+                dynamicEntitiesScratch.add(DynEntityPos(npc.x, npc.y, depth, nx, ny))
+                renderQueue.add(RenderItem.NpcItem(depth, nx, ny, npc, isFacingLeftRotated(npc.facing, rot)))
+            }
+
+            for (enemy in enemies) {
+                if (enemy.dead) continue
+                if (enemy.x < minX - 2 || enemy.x > maxX + 2 || enemy.y < minY - 2 || enemy.y > maxY + 2) continue
+                val (ex, ey) = entityIsoF(enemy.x, enemy.y)
+                val dx = ex - camIsoX
+                val dy = ey - camIsoY
+                if (dx < -cullW - 24f || dx > cullW + 24f || dy < -cullTop - 40f || dy > cullBot + 64f) continue
+                val depth = rotDepth(enemy.x, enemy.y)
+                dynamicEntitiesScratch.add(DynEntityPos(enemy.x, enemy.y, depth, ex, ey))
+                renderQueue.add(RenderItem.EnemyItem(depth, ex, ey, enemy, isFacingLeftRotated(enemy.facing, rot)))
+            }
+
+            for (corpse in session.corpses) {
+                if (corpse.zoneId != session.currentZone || corpse.interiorId != session.currentInterior) continue
+                val (cx, cy) = entityIsoF(corpse.x, corpse.y)
+                val depth = rotDepth(corpse.x, corpse.y)
+                dynamicEntitiesScratch.add(DynEntityPos(corpse.x, corpse.y, depth, cx, cy))
+                renderQueue.add(RenderItem.CorpseItem(depth, cx, cy, corpse))
+            }
+
+            val activeCompanion = if (!p.isDead) p.companions.firstOrNull { it.active } else null
+            if (activeCompanion != null) {
+                val (cx, cy) = entityIsoF(activeCompanion.x, activeCompanion.y)
+                val cDepth = rotDepth(activeCompanion.x, activeCompanion.y)
+                dynamicEntitiesScratch.add(DynEntityPos(activeCompanion.x, activeCompanion.y, cDepth, cx, cy))
+                renderQueue.add(
+                    RenderItem.CompanionItem(
+                        cDepth,
+                        cx,
+                        cy,
+                        activeCompanion,
+                        isFacingLeftRotated(activeCompanion.facing, rot),
+                    ),
+                )
+            }
+
+            val (pIx, pIy) = entityIsoF(p.x, p.y)
+            val playerDepth = rotDepth(p.x, p.y)
+            dynamicEntitiesScratch.add(DynEntityPos(p.x, p.y, playerDepth, pIx, pIy))
+            renderQueue.add(RenderItem.PlayerItem(playerDepth, pIx, pIy))
+
+            // 2.5D Occluders immediately in front of dynamic entities
+            for (ent in dynamicEntitiesScratch) {
+                val ex0 = max(0, floor(ent.wx - 2.0).toInt())
+                val ex1 = min(map.width - 1, ceil(ent.wx + 2.0).toInt())
+                val ey0 = max(0, floor(ent.wy - 2.0).toInt())
+                val ey1 = min(map.height - 1, ceil(ent.wy + 2.0).toInt())
+
+                for (ty in ey0..ey1) {
+                    val row = map.tiles[ty]
+                    for (tx in ex0..ex1) {
+                        if (row[tx] != TileType.WALL) continue
+                        val wDepth = rotDepth(tx.toDouble(), ty.toDouble())
+                        if (wDepth <= ent.depth) continue
+                        val (wx, wy) = entityIsoF(tx.toDouble(), ty.toDouble())
+                        if (abs(wx - ent.ix) > 42f || wy < ent.iy - 8f || wy > ent.iy + 52f) continue
+                        val oKey = 10_000_000 + (ty shl 10) + tx
+                        if (occluderKeysScratch.add(oKey)) {
+                            renderQueue.add(RenderItem.Wall(wDepth, wx, wy - halfH))
+                        }
+                    }
+                }
+
+                if (activeBuilding == null) {
+                    for (bIdx in buildings.indices) {
+                        val b = buildings[bIdx]
+                        if (abs(b.overworldX - ent.wx) > 3.5 || abs(b.overworldY - ent.wy) > 3.5) continue
+                        val bDepth = rotDepth(b.overworldX.toDouble(), b.overworldY.toDouble()) + 0.05
+                        if (bDepth <= ent.depth) continue
+                        val (bx, by) = entityIsoF(b.overworldX.toDouble(), b.overworldY.toDouble())
+                        if (abs(bx - ent.ix) > 96f || by < ent.iy - 14f || by > ent.iy + 125f) continue
+                        val oKey = 20_000_000 + bIdx
+                        if (occluderKeysScratch.add(oKey)) {
+                            renderQueue.add(RenderItem.BuildingFull(bDepth, bx, by, b))
+                        }
+                    }
+                }
+            }
+
+            for (nIdx in visibleNodes.indices) {
+                val node = visibleNodes[nIdx]
+                if (node.respawnTimer > 0.0 || node.kind == NodeKind.HERB_PATCH) continue
+                val nDepth = rotDepth(node.x, node.y)
+                var occludesAny = false
+                var computed = false
+                var nIx = 0f
+                var nIy = 0f
+                for (ent in dynamicEntitiesScratch) {
+                    if (nDepth <= ent.depth) continue
+                    if (abs(node.x - ent.wx) > 2.6 || abs(node.y - ent.wy) > 2.6) continue
+                    if (!computed) {
+                        val (ix, iy) = entityIsoF(node.x, node.y)
+                        nIx = ix
+                        nIy = iy
+                        computed = true
+                    }
+                    if (abs(nIx - ent.ix) <= 38f && nIy >= ent.iy - 6f && nIy <= ent.iy + 74f) {
+                        occludesAny = true
+                        break
+                    }
+                }
+                if (occludesAny) {
+                    occluderKeysScratch.add(30_000_000 + nIdx)
+                    renderQueue.add(RenderItem.NodeFull(nDepth, nIx, nIy, node))
+                }
+            }
+
+            if (activeBuilding == null) {
+                for (bIdx in buildings.indices) {
+                    val b = buildings[bIdx]
+                    if (b.overworldX < minX - 4 || b.overworldX > maxX + 4 || b.overworldY < minY - 4 || b.overworldY > maxY + 4) continue
+                    if (occluderKeysScratch.contains(20_000_000 + bIdx)) continue
+                    val hasSmoke = b.kind == com.example.game.model.BuildingKind.SMITHY ||
+                        b.kind == com.example.game.model.BuildingKind.APOTHECARY ||
+                        b.kind == com.example.game.model.BuildingKind.CALDERA_HUT
+                    if (!hasSmoke && questMarkers[b.id] != true) continue
+                    val (bx, by) = entityIsoF(b.overworldX.toDouble(), b.overworldY.toDouble())
+                    renderQueue.add(RenderItem.BuildingOverlay(rotDepth(b.overworldX.toDouble(), b.overworldY.toDouble()) + 0.06, bx, by, b))
+                }
+            }
+
+            for (nIdx in visibleNodes.indices) {
+                val node = visibleNodes[nIdx]
+                if (node.respawnTimer > 0.0) continue
+                if (occluderKeysScratch.contains(30_000_000 + nIdx)) continue
+                if (node.x < minX - 2 || node.x > maxX + 2 || node.y < minY - 2 || node.y > maxY + 2) continue
+                if (node.kind == NodeKind.TREE_OAK ||
+                    node.kind == NodeKind.TREE_YEW ||
+                    node.kind == NodeKind.HERB_PATCH ||
+                    (node.kind == NodeKind.LANTERN && darkness <= 0.08f)
+                ) continue
+                val (nx, ny) = entityIsoF(node.x, node.y)
+                val dx = nx - camIsoX
+                val dy = ny - camIsoY
+                if (dx < -cullW - 24f || dx > cullW + 24f || dy < -cullTop - 40f || dy > cullBot + 72f) continue
+                renderQueue.add(RenderItem.NodeOverlay(rotDepth(node.x, node.y) + 0.002, nx, ny, node))
+            }
+
+            // Target Lock Ring
+            if (!p.isDead && session.lockedEnemyId != null) {
+                val lockedTarget = enemies.firstOrNull { it.id == session.lockedEnemyId && !it.dead }
+                if (lockedTarget != null) {
+                    val (lx, ly) = entityIsoF(lockedTarget.x, lockedTarget.y)
+                    val pulse = 1f + sin(time * 7f) * 0.08f
+                    val rx = (if (lockedTarget.isBoss) 28f else 17f) * pulse
+                    val ry = (if (lockedTarget.isBoss) 14f else 8.5f) * pulse
+                    PixelPaints.rectF.set(lx - rx, ly + 2f - ry, lx + rx, ly + 2f + ry)
+                    canvas.drawOval(PixelPaints.rectF, dashTargetPaint)
+                }
+            }
+
+            renderQueue.sortBy { it.depth }
+            val playerFacingLeft = isFacingLeftRotated(p.facing, rot)
+            for (r in renderQueue) {
+                when (r) {
+                    is RenderItem.Wall -> drawWallBlock(canvas, r.sx, r.sy)
+                    is RenderItem.NodeFull -> drawWorldNode(canvas, r.node, r.sx, r.sy, time, darkness)
+                    is RenderItem.NodeOverlay -> drawWorldNodeDynamic(canvas, r.node, r.sx, r.sy, time, darkness)
+                    is RenderItem.Exit -> drawInteriorExitMat(canvas, r.sx, r.sy, time)
+                    is RenderItem.Portal -> drawZonePortal(canvas, r.portal, r.sx, r.sy, time)
+                    is RenderItem.BuildingFull -> drawOverworldBuilding(canvas, r.building, r.sx, r.sy, darkness, time, questMarkers[r.building.id] == true, rot, BuildingDrawMode.FULL)
+                    is RenderItem.BuildingOverlay -> drawOverworldBuilding(canvas, r.building, r.sx, r.sy, darkness, time, questMarkers[r.building.id] == true, rot, BuildingDrawMode.OVERLAY)
+                    is RenderItem.NpcItem -> drawNPC(canvas, r.npc, r.sx, r.sy, questMarkers[r.npc.id] == true, time, r.facingLeft)
+                    is RenderItem.EnemyItem -> drawEnemy(canvas, r.enemy, r.sx, r.sy, time, r.facingLeft)
+                    is RenderItem.CompanionItem -> drawCompanion(canvas, r.companion, r.sx, r.sy, time, r.facingLeft)
+                    is RenderItem.CorpseItem -> drawPlayerCorpse(canvas, r.corpse, r.sx, r.sy, time)
+                    is RenderItem.PlayerItem -> {
+                        if (p.isDead) {
+                            val floatY = sin(time * 3f) * 3f
+                            val ghostApp = CharacterAppearance(
+                                name = "Spirit",
+                                origin = CharacterOrigin.SQUIRE,
+                                gender = p.appearance.gender,
+                                skinColor = "#d4d4d8",
+                                hairStyle = p.appearance.hairStyle,
+                                hairColor = "#a1a1aa",
+                                facialHair = p.appearance.facialHair,
+                            )
+                            canvas.saveLayerAlpha(null, (0.62f * 255f).roundToInt())
+                            drawPixelCharacter(
+                                canvas,
+                                r.sx,
+                                r.sy + floatY,
+                                2.4f,
+                                ghostApp,
+                                GHOST_SHROUD_EQUIP,
+                                CharacterDrawOptions(
+                                    time = time,
+                                    walkPhase = p.walkCycle.toFloat(),
+                                    moveBlend = p.moveBlend.toFloat(),
+                                    facingLeft = playerFacingLeft,
+                                ),
+                            )
+                            canvas.restore()
+                        } else {
+                            val actDur = p.actionDuration ?: 0.25
+                            drawPixelCharacter(
+                                canvas,
+                                r.sx,
+                                r.sy,
+                                2.4f,
+                                p.appearance,
+                                p.equipment,
+                                CharacterDrawOptions(
+                                    time = time,
+                                    walkPhase = p.walkCycle.toFloat(),
+                                    moveBlend = p.moveBlend.toFloat(),
+                                    attackProgress = if (p.attackTimer > 0.0) (1.0 - p.attackTimer / actDur).toFloat() else 0f,
+                                    actionKind = p.actionKind ?: com.example.game.model.ActionKind.MELEE,
+                                    dodgeProgress = if (p.dodgeTimer > 0.0) (1.0 - p.dodgeTimer / 0.22).toFloat() else 0f,
+                                    blocking = p.blocking,
+                                    facingLeft = playerFacingLeft,
+                                    hitFlash = p.hitFlash > 0.0,
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+            renderQueue.clear()
+
+            // 4. Projectiles & Particles
+            for (proj in session.projectiles) {
+                val (pxP, pyP) = entityIsoF(proj.x, proj.y)
+                if (proj.isArrow) {
+                    val (tx, ty) = entityIsoF(proj.x + proj.vx * 0.06, proj.y + proj.vy * 0.06)
+                    val angDeg = (atan2((ty - pyP).toDouble(), (tx - pxP).toDouble()) * (180.0 / PI)).toFloat()
+                    canvas.save()
+                    canvas.translate(pxP, pyP - 14f)
+                    canvas.rotate(angDeg)
+                    PixelPaints.fill.color = parseHexColor("#d6d3d1")
+                    canvas.drawRect(-7f, -1f, 5f, 1f, PixelPaints.fill)
+                    PixelPaints.fill.color = parseHexColor(if (proj.isCrit) "#fbbf24" else "#f87171")
+                    canvas.drawRect(-9f, -2f, -6f, 2f, PixelPaints.fill)
+                    PixelPaints.fill.color = parseHexColor(proj.color.ifBlank { "#f8fafc" })
+                    canvas.drawRect(4f, -2f, 8f, 2f, PixelPaints.fill)
+                    canvas.restore()
+                } else {
+                    drawCircleFill(canvas, pxP, pyP - 12f, proj.radius.toFloat(), parseHexColor(proj.color))
+                }
+            }
+
+            for (ptPart in session.particles) {
+                val (pxP, pyP) = entityIsoF(ptPart.x, ptPart.y)
+                PixelPaints.fill.color = parseHexColor(ptPart.color)
+                val l = pxP.roundToInt().toFloat()
+                val t = (pyP - ptPart.z.toFloat()).roundToInt().toFloat()
+                val s = ptPart.size.toFloat()
+                canvas.drawRect(l, t, l + s, t + s, PixelPaints.fill)
+            }
+
+            // Fishing Bobber & Line
+            if (fishingBobber != null && activeBuilding == null && !p.isDead) {
+                val (casterX, casterY) = entityIsoF(p.x, p.y)
+                val (bobX, bobY) = entityIsoF(fishingBobber.x, fishingBobber.y)
+                val bobOsc = if (fishingBobber.biteReady) sin(time * 24f) * 3.2f + 1.5f else sin(time * 3.4f) * 1.1f
+
+                val rippleSpeed = if (fishingBobber.biteReady) 2.4f else 0.9f
+                for (r in 0..1) {
+                    val phase = (time * rippleSpeed + r * 0.5f) % 1f
+                    val rx = 5f + phase * (if (fishingBobber.biteReady) 16f else 11f)
+                    val ry = rx * 0.52f
+                    PixelPaints.stroke.color = if (fishingBobber.biteReady) {
+                        Color.argb(((1f - phase) * 0.9f * 255f).roundToInt(), 125, 211, 252)
+                    } else {
+                        Color.argb(((1f - phase) * 0.55f * 255f).roundToInt(), 186, 230, 253)
+                    }
+                    PixelPaints.stroke.strokeWidth = if (fishingBobber.biteReady) 1.8f else 1.1f
+                    PixelPaints.rectF.set(bobX - rx, bobY + 2f - ry, bobX + rx, bobY + 2f + ry)
+                    canvas.drawOval(PixelPaints.rectF, PixelPaints.stroke)
+                }
+
+                val rodTipX = casterX + (if (playerFacingLeft) -10f else 10f)
+                val rodTipY = casterY - 28f
+                val midX = (rodTipX + bobX) * 0.5f
+                val midY = max(rodTipY, bobY) * 0.35f + (rodTipY + bobY) * 0.32f + (if (fishingBobber.biteReady) 1f else 6f)
+                val pth = PixelPaints.path
+                pth.reset()
+                pth.moveTo(rodTipX, rodTipY)
+                pth.quadTo(midX, midY, bobX, bobY + bobOsc)
+                PixelPaints.stroke.color = Color.argb(184, 226, 232, 240)
+                PixelPaints.stroke.strokeWidth = 1f
+                canvas.drawPath(pth, PixelPaints.stroke)
+
+                drawRectI(canvas, bobX - 2f, bobY + bobOsc - 1f, 4f, 3f, "#f8fafc")
+                drawRectI(canvas, bobX - 2f, bobY + bobOsc - 4f, 4f, 3f, if (fishingBobber.biteReady) "#fbbf24" else "#ef4444")
+            }
+
+            canvas.restore()
+
+            // 5. Dynamic Day/Night & Point-Source Lightmap Compositing
+            val rawAmb = if (activeBuilding != null) {
+                val (ar, ag, ab) = activeBuilding.ambientRgb
+                if (p.isDead) Triple(max(ar, 130), max(ag, 135), max(ab, 150)) else activeBuilding.ambientRgb
+            } else {
+                getAmbientLightRgb(session.timeOfDay, p.isDead)
+            }
+            val ambR = if (hasNightSight) max(rawAmb.first, 198) else rawAmb.first
+            val ambG = if (hasNightSight) max(rawAmb.second, 212) else rawAmb.second
+            val ambB = if (hasNightSight) max(rawAmb.third, 224) else rawAmb.third
+            val needsLighting = ambR < 252 || ambG < 250 || ambB < 245 || darkness > 0.05f
+
+            if (needsLighting && settings.fastLighting) {
+                val lum = (ambR * 0.3f + ambG * 0.5f + ambB * 0.2f) / 255f
+                val veilAlpha = min(0.72f, max(0.05f, (1f - lum) * 0.92f))
+                PixelPaints.fill.color = Color.argb(
+                    (veilAlpha * 255f).roundToInt(),
+                    (ambR * 0.2f).roundToInt(),
+                    (ambG * 0.2f).roundToInt(),
+                    (ambB * 0.28f).roundToInt(),
+                )
+                canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), PixelPaints.fill)
+
+                fun toScreenX(wx: Double, wy: Double): Float = width * 0.5f + (entityIsoF(wx, wy).first - camIsoX) * zoom
+                fun toScreenY(wx: Double, wy: Double, zOff: Float = 0f): Float = height * 0.5f + (entityIsoF(wx, wy).second + zOff - camIsoY) * zoom
+                val haloScale = zoom * 0.85f
+                val pFlicker = 1f + sin(time * 7.3f) * 0.035f
+                val pxS = toScreenX(p.x, p.y)
+                val pyS = toScreenY(p.x, p.y, -16f)
+                if (p.isDead) {
+                    drawRadialLight(canvas, pxS, pyS, 140f * haloScale, 145, 200, 235, 0.26f)
+                } else {
+                    drawRadialLight(canvas, pxS, pyS, (140f + darkness * 45f) * haloScale * pFlicker, 255, 198, 128, 0.14f + darkness * 0.26f)
+                }
+                if (activeBuilding == null) {
+                    for (portal in zone.portals) {
+                        if (portal.x < minX - 4 || portal.x > maxX + 4 || portal.y < minY - 4 || portal.y > maxY + 4) continue
+                        drawRadialLight(canvas, toScreenX(portal.x.toDouble(), portal.y.toDouble()), toScreenY(portal.x.toDouble(), portal.y.toDouble(), -8f), (96f + darkness * 28f) * haloScale, 82, 220, 175, 0.16f + darkness * 0.22f)
+                    }
+                }
+                for (node in visibleNodes) {
+                    if (node.respawnTimer > 0.0) continue
+                    if (node.x < minX - 4 || node.x > maxX + 4 || node.y < minY - 4 || node.y > maxY + 4) continue
+                    when (node.kind) {
+                        NodeKind.LANTERN -> if (darkness > 0.05f) drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -26f), (120f + darkness * 40f) * haloScale, 255, 176, 88, 0.18f + darkness * 0.28f)
+                        NodeKind.ANVIL_FORGE -> drawRadialLight(canvas, toScreenX(node.x, node.y) - 8f * zoom, toScreenY(node.x, node.y, -20f), (125f + darkness * 30f) * haloScale, 255, 138, 62, 0.2f + darkness * 0.24f)
+                        NodeKind.WAYSTONE, NodeKind.SHRINE -> drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -20f), 100f * haloScale, if (node.kind == NodeKind.WAYSTONE) 52 else 96, if (node.kind == NodeKind.WAYSTONE) 211 else 165, if (node.kind == NodeKind.WAYSTONE) 153 else 250, 0.18f + darkness * 0.22f)
+                        NodeKind.CAMPFIRE -> drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -12f), (135f + darkness * 38f) * haloScale, 255, 164, 76, 0.22f + darkness * 0.3f)
+                        else -> {}
+                    }
+                }
+                for (proj in session.projectiles) {
+                    drawRadialLight(canvas, toScreenX(proj.x, proj.y), toScreenY(proj.x, proj.y, -12f), 68f * haloScale, if (proj.fromPlayer) 96 else 251, if (proj.fromPlayer) 175 else 146, if (proj.fromPlayer) 255 else 60, 0.32f)
+                }
+            } else if (needsLighting) {
+                val ls = 0.33f
+                val lw = max(120, ceil(width * ls).toInt())
+                val lh = max(90, ceil(height * ls).toInt())
+                val lBmp = getLightBitmap(lw, lh)
+                val lCanvas = Canvas(lBmp)
+                lBmp.eraseColor(Color.rgb(ambR, ambG, ambB))
+
+                fun toLightX(wx: Double, wy: Double): Float = (width * 0.5f + (entityIsoF(wx, wy).first - camIsoX) * zoom) * ls
+                fun toLightY(wx: Double, wy: Double, zOff: Float = 0f): Float = (height * 0.5f + (entityIsoF(wx, wy).second + zOff - camIsoY) * zoom) * ls
+                val lightScale = zoom * ls
+
+                val pFlicker = 1f + sin(time * 7.3f) * 0.035f + cos(time * 13.1f) * 0.02f
+                val pxL = toLightX(p.x, p.y)
+                val pyL = toLightY(p.x, p.y, -16f)
+                if (p.isDead) {
+                    drawRadialLight(lCanvas, pxL, pyL, 145f * lightScale, 145, 200, 235, 0.7f)
+                } else {
+                    drawRadialLight(lCanvas, pxL, pyL, (145f + darkness * 45f) * lightScale * pFlicker, 255, 198, 128, 0.25f + darkness * 0.72f)
+                    val hasRuned = p.equipment[EquipSlot.WEAPON]?.visuals?.style == VisualStyle.RUNED ||
+                        p.equipment[EquipSlot.CHEST]?.visuals?.style == VisualStyle.RUNED ||
+                        p.equipment[EquipSlot.OFFHAND]?.visuals?.style == VisualStyle.RUNED ||
+                        p.equipment[EquipSlot.NECKLACE]?.visuals?.style == VisualStyle.RUNED ||
+                        p.equipment[EquipSlot.RING]?.visuals?.style == VisualStyle.RUNED ||
+                        p.equipment[EquipSlot.WEAPON]?.visuals?.material == MaterialId.MITHRIL
+                    if (hasRuned && darkness > 0.1f) {
+                        drawRadialLight(lCanvas, pxL, pyL, 85f * lightScale, 125, 211, 252, 0.28f * darkness)
+                    }
+                }
+
+                if (activeBuilding == null) {
+                    for (portal in zone.portals) {
+                        if (portal.x < minX - 4 || portal.x > maxX + 4 || portal.y < minY - 4 || portal.y > maxY + 4) continue
+                        drawRadialLight(lCanvas, toLightX(portal.x.toDouble(), portal.y.toDouble()), toLightY(portal.x.toDouble(), portal.y.toDouble(), -8f), (105f + darkness * 35f) * lightScale, 82, 220, 175, 0.25f + darkness * 0.45f)
+                    }
+                    if (darkness > 0.1f) {
+                        for (b in buildings) {
+                            if (b.overworldX < minX - 4 || b.overworldX > maxX + 4 || b.overworldY < minY - 4 || b.overworldY > maxY + 4) continue
+                            val bx = toLightX(b.doorX.toDouble(), b.doorY - 0.35)
+                            val by = toLightY(b.doorX.toDouble(), b.doorY - 0.35, -14f)
+                            val sxSide = toLightX(b.overworldX + 1.8, b.overworldY.toDouble())
+                            val sySide = toLightY(b.overworldX + 1.8, b.overworldY.toDouble(), -14f)
+                            val (lr, lg, lb) = when (b.kind) {
+                                com.example.game.model.BuildingKind.APOTHECARY -> Triple(125, 211, 252)
+                                com.example.game.model.BuildingKind.SANCTUARY,
+                                com.example.game.model.BuildingKind.CAVE_GROTTO -> Triple(110, 231, 183)
+                                com.example.game.model.BuildingKind.DUNGEON_CRYPT -> Triple(192, 132, 252)
+                                com.example.game.model.BuildingKind.SECRET_SANCTUM -> Triple(103, 232, 249)
+                                else -> Triple(255, 192, 112)
+                            }
+                            drawRadialLight(lCanvas, bx, by, (115f + darkness * 42f) * lightScale, lr, lg, lb, 0.48f * darkness)
+                            drawRadialLight(lCanvas, sxSide, sySide, (82f + darkness * 28f) * lightScale, lr, lg, lb, 0.32f * darkness)
+                        }
+                    }
+                }
+
+                for (node in visibleNodes) {
+                    if (node.respawnTimer > 0.0) continue
+                    if (node.x < minX - 4 || node.x > maxX + 4 || node.y < minY - 4 || node.y > maxY + 4) continue
+                    val nx = toLightX(node.x, node.y)
+                    val ny = toLightY(node.x, node.y, -20f)
+                    when (node.kind) {
+                        NodeKind.LANTERN -> if (darkness > 0.05f) {
+                            val flk = 1f + sin(time * 9.5f + node.x.toFloat() * 1.9f + node.y.toFloat()) * 0.055f
+                            drawRadialLight(lCanvas, nx, ny - 6f * lightScale, (130f + darkness * 48f) * lightScale * flk, 255, 176, 88, 0.3f + darkness * 0.65f)
+                        }
+                        NodeKind.ANVIL_FORGE -> {
+                            val flk = 1f + sin(time * 11f + node.x.toFloat()) * 0.06f
+                            drawRadialLight(lCanvas, nx - 8f * lightScale, ny, (135f + darkness * 35f) * lightScale * flk, 255, 138, 62, 0.45f + darkness * 0.5f)
+                        }
+                        NodeKind.WAYSTONE -> {
+                            val pulse = 0.75f + 0.25f * sin(time * 2.8f + node.x.toFloat())
+                            drawRadialLight(lCanvas, nx, ny, (105f + darkness * 35f) * lightScale, 52, 211, 153, (0.28f + darkness * 0.55f) * pulse)
+                        }
+                        NodeKind.SHRINE -> {
+                            val pulse = 0.75f + 0.25f * sin(time * 3f)
+                            drawRadialLight(lCanvas, nx, ny, (115f + darkness * 40f) * lightScale, 96, 165, 250, (0.3f + darkness * 0.58f) * pulse)
+                        }
+                        NodeKind.TREASURE_CHEST -> if (darkness > 0.15f) drawRadialLight(lCanvas, nx, ny + 8f * lightScale, 55f * lightScale, 250, 204, 85, 0.35f * darkness)
+                        NodeKind.ORE_MITHRIL -> if (darkness > 0.12f) drawRadialLight(lCanvas, nx, ny + 6f * lightScale, 58f * lightScale, 94, 194, 230, 0.42f * darkness)
+                        NodeKind.ORE_OBSIDIAN -> if (darkness > 0.12f) drawRadialLight(lCanvas, nx, ny + 6f * lightScale, 58f * lightScale, 155, 108, 246, 0.45f * darkness)
+                        NodeKind.HERB_PATCH -> if (darkness > 0.2f) drawRadialLight(lCanvas, nx, ny + 10f * lightScale, 42f * lightScale, 158, 232, 255, 0.28f * darkness)
+                        NodeKind.CAMPFIRE -> {
+                            val flk = 1f + sin(time * 11.5f + node.x.toFloat()) * 0.06f
+                            drawRadialLight(lCanvas, nx, ny + 6f * lightScale, (138f + darkness * 42f) * lightScale * flk, 255, 162, 74, 0.42f + darkness * 0.55f)
+                        }
+                        else -> {}
+                    }
+                }
+
+                if (darkness > 0.15f) {
+                    for (npc in npcs) {
+                        if (npc.dead) continue
+                        if (npc.x < minX - 2 || npc.x > maxX + 2 || npc.y < minY - 2 || npc.y > maxY + 2) continue
+                        val nx = toLightX(npc.x, npc.y)
+                        val ny = toLightY(npc.x, npc.y, -16f)
+                        if (npc.role == NpcRole.HEALER) {
+                            drawRadialLight(lCanvas, nx, ny, 92f * lightScale, 74, 222, 168, 0.48f * darkness)
+                        } else {
+                            drawRadialLight(lCanvas, nx, ny, 60f * lightScale, 255, 205, 140, 0.25f * darkness)
+                        }
+                    }
+                }
+
+                for (en in enemies) {
+                    if (en.dead) continue
+                    if (en.x < minX - 3 || en.x > maxX + 3 || en.y < minY - 3 || en.y > maxY + 3) continue
+                    val lx = toLightX(en.x, en.y)
+                    val ly = toLightY(en.x, en.y, -14f)
+                    when (en.kind) {
+                        com.example.game.model.EnemyKind.LICH_LORD -> drawRadialLight(lCanvas, lx, toLightY(en.x, en.y, -18f), 115f * lightScale, 168, 85, 247, 0.55f + darkness * 0.35f)
+                        com.example.game.model.EnemyKind.LUMIMOTH -> if (darkness > 0.1f) drawRadialLight(lCanvas, lx, ly, 62f * lightScale, 125, 211, 252, 0.38f * max(0.25f, darkness))
+                        com.example.game.model.EnemyKind.STAR_FAWN -> if (darkness > 0.1f) drawRadialLight(lCanvas, lx, ly, 76f * lightScale, 253, 224, 71, 0.42f * max(0.25f, darkness))
+                        com.example.game.model.EnemyKind.JELLY_WISP -> if (darkness > 0.1f) drawRadialLight(lCanvas, lx, ly, 66f * lightScale, 34, 211, 238, 0.48f * max(0.3f, darkness))
+                        com.example.game.model.EnemyKind.LANTERN_WISP -> drawRadialLight(lCanvas, lx, ly, 78f * lightScale, 74, 222, 128, 0.42f + darkness * 0.34f)
+                        com.example.game.model.EnemyKind.CRYSTAL_FOX -> if (darkness > 0.1f) drawRadialLight(lCanvas, lx, ly, 64f * lightScale, 103, 232, 249, 0.35f * max(0.25f, darkness))
+                        com.example.game.model.EnemyKind.EMBER_SALAMANDER -> drawRadialLight(lCanvas, lx, ly, 62f * lightScale, 251, 146, 60, 0.36f + darkness * 0.34f)
+                        com.example.game.model.EnemyKind.ASH_WYVERN -> drawRadialLight(lCanvas, lx, ly, 86f * lightScale, 249, 115, 22, 0.42f + darkness * 0.38f)
+                        com.example.game.model.EnemyKind.GLOOM_STALKER -> if (darkness > 0.1f) drawRadialLight(lCanvas, lx, ly, 66f * lightScale, 168, 85, 247, 0.44f * max(0.25f, darkness))
+                        com.example.game.model.EnemyKind.THORN_SPRITE -> if (darkness > 0.1f) drawRadialLight(lCanvas, lx, ly, 50f * lightScale, 132, 204, 22, 0.3f * max(0.2f, darkness))
+                        else -> {}
+                    }
+                }
+                for (corpse in session.corpses) {
+                    if (corpse.zoneId != session.currentZone || corpse.interiorId != session.currentInterior) continue
+                    drawRadialLight(lCanvas, toLightX(corpse.x, corpse.y), toLightY(corpse.x, corpse.y, -4f), 85f * lightScale, 248, 113, 113, 0.35f + darkness * 0.45f)
+                }
+                for (proj in session.projectiles) {
+                    val pxL2 = toLightX(proj.x, proj.y)
+                    val pyL2 = toLightY(proj.x, proj.y, -12f)
+                    if (proj.fromPlayer) drawRadialLight(lCanvas, pxL2, pyL2, 76f * lightScale, 96, 175, 255, 0.72f)
+                    else drawRadialLight(lCanvas, pxL2, pyL2, 64f * lightScale, 251, 146, 60, 0.65f)
+                }
+                for (ptPart in session.particles) {
+                    drawRadialLight(lCanvas, toLightX(ptPart.x, ptPart.y), toLightY(ptPart.x, ptPart.y, -ptPart.z.toFloat()), 28f * lightScale, 255, 210, 140, 0.28f * min(1f, ptPart.ttl.toFloat() * 2f))
+                }
+
+                PixelPaints.tmpRectF.set(0f, 0f, width.toFloat(), height.toFloat())
+                canvas.drawBitmap(lBmp, null, PixelPaints.tmpRectF, PixelPaints.multiplyBitmap)
+            }
+
+            // 6. Subtle Additive Bloom & 7. Floating Combat / Skill Text
+            canvas.save()
+            canvas.translate((width * 0.5f).roundToInt().toFloat(), (height * 0.5f).roundToInt().toFloat())
+            canvas.scale(zoom, zoom)
+            canvas.translate(-camIsoX, -camIsoY)
+
+            if (settings.enableBloom && darkness > 0.25f && !p.isDead) {
+                val warmBloom = getRadialLightSprite(255, 170, 65)
+                val blueProjBloom = getRadialLightSprite(125, 211, 252)
+                val redProjBloom = getRadialLightSprite(248, 113, 113)
+                lightAdditivePaint.alpha = (0.28f * darkness * 255f).roundToInt().coerceIn(0, 255)
+                for (node in visibleNodes) {
+                    if (node.respawnTimer > 0.0) continue
+                    if (node.x < minX - 2 || node.x > maxX + 2 || node.y < minY - 2 || node.y > maxY + 2) continue
+                    if (node.kind == NodeKind.LANTERN || node.kind == NodeKind.ANVIL_FORGE) {
+                        val (nx, ny) = entityIsoF(node.x, node.y)
+                        val lx = if (node.kind == NodeKind.ANVIL_FORGE) nx - 10f else nx
+                        val ly = ny - (if (node.kind == NodeKind.ANVIL_FORGE) 18f else 33f)
+                        val r = if (node.kind == NodeKind.LANTERN) 38f else 42f
+                        PixelPaints.tmpRectF.set(lx - r, ly - r, lx + r, ly + r)
+                        canvas.drawBitmap(warmBloom, null, PixelPaints.tmpRectF, lightAdditivePaint)
+                    }
+                }
+                lightAdditivePaint.alpha = (0.42f * 255f).roundToInt()
+                for (proj in session.projectiles) {
+                    val (pxP, pyP) = entityIsoF(proj.x, proj.y)
+                    PixelPaints.tmpRectF.set(pxP - 22f, pyP - 34f, pxP + 22f, pyP + 10f)
+                    canvas.drawBitmap(if (proj.fromPlayer) blueProjBloom else redProjBloom, null, PixelPaints.tmpRectF, lightAdditivePaint)
+                }
+            }
+
+            for (ft in session.floatingTexts) {
+                val (fx, fy) = entityIsoF(ft.x, ft.y)
+                val lift = (1f - (ft.ttl / ft.maxTtl.coerceAtLeast(0.01)).toFloat()) * 26f
+                val alpha = (min(1f, ft.ttl.toFloat() * 2f) * 255f).roundToInt().coerceIn(0, 255)
+                floatTextPaint.color = Color.argb(alpha, 0, 0, 0)
+                canvas.drawText(ft.text, fx + 1f, fy - 42f - lift + 1f, floatTextPaint)
+                floatTextPaint.color = argbWithAlpha(parseHexColor(ft.color), alpha / 255f)
+                canvas.drawText(ft.text, fx, fy - 42f - lift, floatTextPaint)
+            }
+            canvas.restore()
+
+            // 8. Dynamic Weather Overlay (outdoors)
+            val weather = if (activeBuilding == null) session.weather else WeatherKind.CLEAR
+            if (weather != WeatherKind.CLEAR && !p.isDead) {
+                when (weather) {
+                    WeatherKind.RAIN, WeatherKind.STORM -> {
+                        val dropCount = if (weather == WeatherKind.STORM) 95 else 58
+                        PixelPaints.stroke.color = if (weather == WeatherKind.STORM) Color.argb(87, 148, 197, 255) else Color.argb(64, 165, 210, 255)
+                        PixelPaints.stroke.strokeWidth = 1.2f
+                        val pth = PixelPaints.path
+                        pth.reset()
+                        val wSpan = width + 80f
+                        val hSpan = height + 60f
+                        val dxDrop = if (weather == WeatherKind.STORM) -7f else -3f
+                        val dyDrop = if (weather == WeatherKind.STORM) 16f else 11f
+                        for (i in 0 until dropCount) {
+                            val rx = (((i * 197f + time * 210f + (i % 7) * 31f) % wSpan) + wSpan) % wSpan - 40f
+                            val ry = (((i * 313f + time * 680f + (i % 5) * 47f) % hSpan) + hSpan) % hSpan - 30f
+                            pth.moveTo(rx, ry)
+                            pth.lineTo(rx + dxDrop, ry + dyDrop)
+                        }
+                        canvas.drawPath(pth, PixelPaints.stroke)
+                        if (weather == WeatherKind.STORM && sin(time * 7.7f) > 0.985f && cos(time * 13.3f) > 0.7f) {
+                            PixelPaints.fill.color = Color.argb(36, 219, 234, 254)
+                            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), PixelPaints.fill)
+                        }
+                    }
+                    WeatherKind.BLIZZARD -> {
+                        PixelPaints.fill.color = Color.argb(148, 241, 245, 249)
+                        val fw = width.toFloat()
+                        val fh = height.toFloat()
+                        for (i in 0 until 65) {
+                            val sx = (((i * 223f + time * 135f + sin(time * 2f + i) * 18f) % fw) + fw) % fw
+                            val sy = (((i * 277f + time * 175f) % fh) + fh) % fh
+                            val sz = (i % 3) + 1.5f
+                            val rx = sx.roundToInt().toFloat()
+                            val ry = sy.roundToInt().toFloat()
+                            canvas.drawRect(rx, ry, rx + sz, ry + sz, PixelPaints.fill)
+                        }
+                    }
+                    WeatherKind.FOG -> {
+                        PixelPaints.fill.color = Color.argb(14, 203, 213, 225)
+                        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), PixelPaints.fill)
+                        val mist = getRadialLightSprite(206, 218, 232)
+                        val spanX = width + 360f
+                        val spanY = height + 260f
+                        for (b in 0 until 10) {
+                            val rx = (220f + (b % 3) * 90f) * max(0.85f, width / 1100f)
+                            val ry = rx * 0.62f
+                            val mx = (((b * 271f + time * (16f + (b % 3) * 5f)) % spanX) + spanX) % spanX - 180f
+                            val my = (((b * 179f + sin(time * 0.35f + b * 1.4f) * 28f) % spanY) + spanY) % spanY - 130f
+                            PixelPaints.smoothBitmap.alpha = ((0.075f + sin(time * 0.5f + b) * 0.02f) * 255f).roundToInt().coerceIn(0, 255)
+                            PixelPaints.tmpRectF.set(mx - rx, my - ry, mx + rx, my + ry)
+                            canvas.drawBitmap(mist, null, PixelPaints.tmpRectF, PixelPaints.smoothBitmap)
+                        }
+                        PixelPaints.smoothBitmap.alpha = 255
+                    }
+                    WeatherKind.HEATWAVE -> {
+                        val a = ((0.06f + sin(time * 2.2f) * 0.025f) * 255f).roundToInt().coerceIn(0, 255)
+                        PixelPaints.fill.color = Color.argb(a, 249, 115, 22)
+                        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), PixelPaints.fill)
+                    }
+                    WeatherKind.CLEAR -> {}
+                }
+            }
+
+            // 9. Survival Tracking Edge Pips
+            if (activeBuilding == null && !p.isDead && survLv >= 10.0) {
+                val trackRange = 12.0 + survLv * 0.25
+                val cxScreen = width * 0.5f
+                val cyScreen = height * 0.5f
+                val edgeRx = max(80f, width * 0.44f)
+                val edgeRy = max(70f, height * 0.41f)
+                for (en in enemies) {
+                    if (en.dead) continue
+                    val dist = hypot(en.x - p.x, en.y - p.y)
+                    if (dist > trackRange || dist < 3.5) continue
+                    val (eIx, eIy) = entityIsoF(en.x, en.y)
+                    val sx = cxScreen + (eIx - camIsoX) * zoom
+                    val sy = cyScreen + (eIy - camIsoY) * zoom
+                    if (sx in 24f..(width - 24f) && sy in 24f..(height - 24f)) continue
+                    val dx = sx - cxScreen
+                    val dy = sy - cyScreen
+                    val norm = hypot(dx / edgeRx, dy / edgeRy).coerceAtLeast(1f)
+                    val pipX = cxScreen + dx / norm
+                    val pipY = cyScreen + dy / norm
+                    val colHex = when {
+                        en.isBoss -> "#f43f5e"
+                        (en.disposition ?: CreatureDisposition.HOSTILE) == CreatureDisposition.HOSTILE -> "#fb923c"
+                        else -> "#34d399"
+                    }
+                    drawCircleFill(canvas, pipX, pipY, if (en.isBoss) 5f else 3.5f, parseHexColor(colHex))
+                }
+            }
+
+            if (p.isDead) {
+                PixelPaints.fill.color = Color.argb(36, 12, 16, 24)
+                canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), PixelPaints.fill)
+            }
+        }
+    }
+}

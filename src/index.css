@@ -1,0 +1,511 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --ui-h: 42;
+    --ui-s: 68%;
+    --ui-l: 53%;
+    --ui-accent: hsl(42, 68%, 53%);
+    --ui-accent-hover: hsl(42, 74%, 60%);
+    --ui-accent-active: hsl(42, 76%, 47%);
+    --ui-accent-border: hsla(42, 68%, 53%, 0.65);
+    --ui-accent-subtle: hsla(42, 68%, 53%, 0.18);
+    --ui-accent-glow: hsla(42, 68%, 53%, 0.34);
+    --ui-accent-text: hsl(42, 78%, 85%);
+    --ui-accent-contrast: #0e1014;
+    --theme-accent: hsl(42, 68%, 53%);
+    --theme-accent-border: hsla(42, 68%, 53%, 0.65);
+
+    --ui-bg-opacity: 0.92;
+    --ui-bg-canvas: hsl(28, 21%, 7.5%);
+    --ui-bg-canvas-alpha: hsla(28, 21%, 7.5%, 0.92);
+    --ui-bg-surface: hsl(28, 24%, 9.5%);
+    --ui-bg-frame: hsl(28, 24%, 12.5%);
+    --ui-modal-bg: hsla(28, 24%, 12.5%, 0.92);
+    --ui-bg-elevated: hsl(28, 22%, 16.5%);
+    --ui-bg-hover: hsl(28, 23%, 20.5%);
+    --ui-bg-hud: hsla(28, 24%, 10%, 0.88);
+    --ui-bg-hud-subtle: hsla(28, 24%, 10%, 0.55);
+
+    --ui-border-subtle: hsl(28, 28%, 16%);
+    --ui-border-default: hsl(28, 28%, 20%);
+    --ui-border-strong: hsl(28, 28%, 25%);
+    --ui-border-hover: hsla(42, 53%, 59%, 0.65);
+
+    --ui-text-primary: hsl(38, 22%, 90%);
+    --ui-text-secondary: hsl(38, 20%, 78%);
+    --ui-text-muted: hsl(38, 18%, 63%);
+    --ui-text-dim: hsl(38, 17%, 49%);
+    --ui-text-title: hsl(42, 78%, 85%);
+
+    --ui-radius-sm: 4px;
+    --ui-radius-md: 6px;
+    --ui-radius-lg: 8px;
+
+    --ui-font-display: 'Cinzel', Georgia, serif;
+    --ui-font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --ui-display-transform: none;
+    --ui-display-tracking: 0.01em;
+
+    --ui-scrollbar-track: hsl(28, 24%, 9%);
+    --ui-scrollbar-thumb: hsl(28, 28%, 23%);
+    --ui-modal-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.84), 0 0 28px -4px hsla(42, 68%, 53%, 0.34);
+  }
+
+  body {
+    font-family: var(--ui-font-body);
+    background-color: var(--ui-bg-canvas);
+    color: var(--ui-text-primary);
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--ui-font-display);
+    text-transform: var(--ui-display-transform);
+    letter-spacing: var(--ui-display-tracking);
+  }
+
+  .font-mono-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Range sliders dynamically match the chosen UI accent */
+  input[type="range"] {
+    accent-color: var(--ui-accent);
+  }
+
+  /* Text selection matches the chosen UI accent */
+  ::selection {
+    background-color: var(--ui-accent);
+    color: var(--ui-accent-contrast, #0e1014);
+  }
+}
+
+.pixelated {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* Custom subtle scrollbars for RPG drawers */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--ui-scrollbar-track);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--ui-scrollbar-thumb);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ui-accent);
+}
+
+/* =========================================================================
+   FULL-UI COHESIVE THEME ENGINE
+   Propagates surface depth, frames, cards, borders, text tiers, corner
+   geometry, typography, HUD glass overlays, and accents across all views.
+   ========================================================================= */
+
+/* 1. Primary Action Buttons & Accent Fills */
+.bg-\[\#c89b3c\],
+button.bg-\[\#c89b3c\],
+a.bg-\[\#c89b3c\],
+.btn-primary {
+  background-color: var(--ui-accent) !important;
+  color: var(--ui-accent-contrast, #0e1014) !important;
+}
+
+@media (min-width: 768px) {
+  .md\:bg-\[\#c89b3c\] {
+    background-color: var(--ui-accent) !important;
+    color: var(--ui-accent-contrast, #0e1014) !important;
+  }
+}
+
+.bg-\[var\(--ui-accent\,\#c89b3c\)\] {
+  background-color: var(--ui-accent) !important;
+  color: var(--ui-accent-contrast, #0e1014) !important;
+}
+
+.bg-\[\#c89b3c\]:hover,
+button.bg-\[\#c89b3c\]:hover,
+.hover\:bg-\[\#d9ac4b\]:hover,
+.btn-primary:hover {
+  background-color: var(--ui-accent-hover) !important;
+}
+
+.bg-\[\#c89b3c\]:active,
+button.bg-\[\#c89b3c\]:active,
+.btn-primary:active {
+  background-color: var(--ui-accent-active) !important;
+}
+
+/* 2. Accent & Title Text */
+.text-\[\#c89b3c\],
+.text-theme-accent {
+  color: var(--ui-accent) !important;
+}
+
+.text-\[\#f5e6c4\] {
+  color: var(--ui-text-title) !important;
+}
+
+.hover\:text-\[\#c89b3c\]:hover,
+.active\:text-\[\#c89b3c\]:active {
+  color: var(--ui-accent) !important;
+}
+
+.hover\:text-\[\#f5e6c4\]:hover {
+  color: var(--ui-text-title) !important;
+}
+
+.border-\[\#c89b3c\],
+.border-\[\#c89b3c\]\/50,
+.border-\[\#c89b3c\]\/60,
+.border-theme-accent,
+.hover\:border-\[\#c89b3c\]:hover,
+.hover\:border-theme-accent:hover,
+.active\:border-\[\#c89b3c\]:active,
+.active\:border-theme-accent:active,
+.focus\:border-\[\#c89b3c\]:focus {
+  border-color: var(--ui-accent) !important;
+}
+
+.border-\[\#f5e6c4\] {
+  border-color: var(--ui-text-title) !important;
+}
+
+/* 3. Viewport / Canvas Backdrops (Level 0) */
+.bg-\[\#07080c\],
+.bg-\[\#090b0f\],
+.bg-\[\#0a0c10\],
+.bg-\[\#0b0d12\],
+.bg-\[\#0c0e13\],
+.bg-\[\#0d0f13\],
+.bg-\[\#0d0f14\],
+.bg-\[\#0e1015\],
+.bg-\[\#0f1115\],
+.bg-\[\#0f1218\],
+.bg-\[\#0f131b\] {
+  background-color: var(--ui-bg-canvas) !important;
+}
+
+.bg-\[\#0f1115\]\/80,
+.bg-\[\#0e1117\]\/90 {
+  background-color: var(--ui-bg-canvas-alpha) !important;
+}
+
+/* 4. Nested Cards, Inputs, List Wells & Sub-panels (Level 1) */
+.bg-\[\#101319\],
+.bg-\[\#111317\],
+.bg-\[\#11141b\],
+.bg-\[\#11141c\],
+.bg-\[\#12141a\],
+.bg-\[\#12151b\],
+.bg-\[\#13161c\],
+.bg-\[\#13161e\],
+.bg-\[\#14171f\],
+.bg-\[\#141720\],
+.bg-\[\#141822\],
+.bg-\[\#151820\],
+.ui-surface {
+  background-color: var(--ui-bg-surface) !important;
+}
+
+/* 5. Modal Frames, Toolbars, Headers & Footers (Level 2) */
+.bg-\[\#14171d\],
+.bg-\[\#161920\],
+.bg-\[\#161922\],
+.bg-\[\#161a23\],
+.bg-\[\#161a24\],
+.bg-\[\#171b22\],
+.bg-\[\#171b24\],
+.bg-\[\#171c26\],
+.modal-frame {
+  background-color: var(--ui-modal-bg) !important;
+}
+
+header.bg-\[\#14171d\],
+footer.bg-\[\#14171d\],
+header.bg-\[\#12141a\],
+footer.bg-\[\#12141a\],
+.ui-frame {
+  background-color: var(--ui-bg-frame) !important;
+}
+
+/* 6. Translucent HUD Cards & Floating Overlays */
+.bg-\[\#111317\]\/80,
+.bg-\[\#111317\]\/85,
+.bg-\[\#111317\]\/88,
+.bg-\[\#111317\]\/90,
+.bg-\[\#111317\]\/95,
+.bg-\[\#13161c\]\/98,
+.bg-\[\#141821\]\/90,
+.bg-\[\#141821\]\/95,
+.bg-\[\#161a22\]\/90,
+.bg-\[\#161a22\]\/95,
+.bg-\[\#1c222d\]\/95,
+.bg-\[\#1f1c18\]\/95,
+.bg-\[\#242a36\]\/95 {
+  background-color: var(--ui-bg-hud) !important;
+}
+
+.bg-\[\#111317\]\/50,
+.bg-\[\#111317\]\/55 {
+  background-color: var(--ui-bg-hud-subtle) !important;
+}
+
+/* 7. Elevated Buttons, Hover States, Active Wells & Progress Tracks (Level 3) */
+.bg-\[\#181c25\],
+.bg-\[\#1a1e28\],
+.bg-\[\#1a1f29\],
+.bg-\[\#1a1f2a\],
+.bg-\[\#1a1f2b\],
+.bg-\[\#1b1f28\],
+.bg-\[\#1b1f29\],
+.bg-\[\#1b202a\],
+.bg-\[\#1b202b\],
+.bg-\[\#1c212c\],
+.bg-\[\#1c2331\],
+.bg-\[\#1d212b\],
+.bg-\[\#1d222c\],
+.bg-\[\#1d222e\],
+.bg-\[\#1e222c\],
+.bg-\[\#1e232e\],
+.bg-\[\#1e2430\],
+.bg-\[\#1e2536\],
+.bg-\[\#1f242d\],
+.bg-\[\#20242e\],
+.bg-\[\#202530\],
+.bg-\[\#202532\],
+.bg-\[\#202634\],
+.bg-\[\#212530\],
+.bg-\[\#222630\],
+.bg-\[\#222733\],
+.bg-\[\#222834\],
+.bg-\[\#222836\],
+.bg-\[\#232834\],
+.bg-\[\#232938\],
+.bg-\[\#252a36\],
+.bg-\[\#252b38\],
+.bg-\[\#262b38\],
+.bg-\[\#262c39\],
+.ui-elevated {
+  background-color: var(--ui-bg-elevated) !important;
+}
+
+.hover\:bg-\[\#1a1f29\]:hover,
+.hover\:bg-\[\#1c2029\]:hover,
+.hover\:bg-\[\#1c212c\]:hover,
+.hover\:bg-\[\#1d222d\]:hover,
+.hover\:bg-\[\#1f242e\]:hover,
+.hover\:bg-\[\#1f2430\]:hover,
+.hover\:bg-\[\#202532\]:hover,
+.hover\:bg-\[\#222734\]:hover,
+.hover\:bg-\[\#252a34\]:hover,
+.hover\:bg-\[\#252a36\]:hover,
+.hover\:bg-\[\#252b36\]:hover,
+.hover\:bg-\[\#252d3b\]:hover,
+.hover\:bg-\[\#262b38\]:hover,
+.hover\:bg-\[\#262c39\]:hover,
+.active\:bg-\[\#262c39\]:active,
+.active\:bg-\[\#32291c\]:active {
+  background-color: var(--ui-bg-hover) !important;
+}
+
+/* 8. Structural Borders (Subtle / Default / Strong / Hover) */
+.border-\[\#171c26\],
+.border-\[\#191e28\],
+.border-\[\#1d222c\],
+.border-\[\#1e232e\],
+.border-\[\#1e2330\],
+.border-\[\#1e2430\],
+.border-\[\#1f2430\],
+.border-\[\#20242e\],
+.border-\[\#202531\],
+.border-\[\#21252e\],
+.border-\[\#222632\],
+.border-\[\#222732\],
+.border-\[\#222733\],
+.border-\[\#222834\],
+.border-\[\#222836\] {
+  border-color: var(--ui-border-subtle) !important;
+}
+
+.border-\[\#232834\],
+.border-\[\#232936\],
+.border-\[\#242a36\],
+.border-\[\#252a34\],
+.border-\[\#252b38\],
+.border-\[\#252d3d\],
+.border-\[\#262b36\],
+.border-\[\#262c38\],
+.border-\[\#272c38\],
+.border-\[\#272d3b\],
+.border-\[\#282d3b\],
+.border-\[\#282f3e\],
+.border-\[\#29303d\],
+.border-\[\#2a2417\],
+.border-\[\#2a2f3b\],
+.border-\[\#2a2f3b\]\/70,
+.border-\[\#2a303d\],
+.border-\[\#2a303e\],
+.border-\[\#2a3040\],
+.border-\[\#2a3140\],
+.border-\[\#2a3142\],
+.border-\[\#2b3140\],
+.border-\[\#2b3242\],
+.border-\[\#2b3342\],
+.border-\[\#2b3344\],
+.border-\[\#2c3342\],
+.border-\[\#2c3444\],
+.border-\[\#2d3340\],
+.border-\[\#2d3342\],
+.border-\[\#2e3444\],
+.border-\[\#2e3544\] {
+  border-color: var(--ui-border-default) !important;
+}
+
+.border-\[\#2f3543\],
+.border-\[\#2f3545\],
+.border-\[\#2f3646\],
+.border-\[\#303746\],
+.border-\[\#32394a\],
+.border-\[\#323b4d\],
+.border-\[\#333a4a\],
+.border-\[\#343a48\],
+.border-\[\#343b4d\],
+.border-\[\#354054\],
+.border-\[\#384052\],
+.border-\[\#3a4152\],
+.border-\[\#3a4152\]\/80,
+.border-\[\#3a4254\],
+.border-\[\#3a465e\],
+.border-\[\#3b4866\],
+.border-\[\#3d4454\],
+.border-\[\#3f4656\],
+.border-\[\#7c5c28\] {
+  border-color: var(--ui-border-strong) !important;
+}
+
+.hover\:border-\[\#384052\]:hover,
+.hover\:border-\[\#394052\]:hover,
+.hover\:border-\[\#3b4252\]:hover,
+.hover\:border-\[\#3c4457\]:hover,
+.hover\:border-\[\#3d4557\]:hover,
+.hover\:border-\[\#3d4558\]:hover,
+.hover\:border-\[\#3e4656\]:hover,
+.hover\:border-\[\#3e4658\]:hover,
+.hover\:border-\[\#3e4659\]:hover,
+.hover\:border-\[\#434c60\]:hover,
+.hover\:border-\[\#43506b\]:hover {
+  border-color: var(--ui-border-hover) !important;
+}
+
+/* 9. Typography Color Tiers (Neutral Primary / Secondary / Muted / Dim) */
+.text-\[\#e7e5e0\],
+.text-\[\#e2dfd8\],
+.hover\:text-\[\#e7e5e0\]:hover {
+  color: var(--ui-text-primary) !important;
+}
+
+.text-\[\#cbd0da\],
+.text-\[\#b4bac4\],
+.text-\[\#b4bac6\],
+.hover\:text-\[\#c4cad4\]:hover,
+.hover\:text-\[\#cbd0da\]:hover {
+  color: var(--ui-text-secondary) !important;
+}
+
+.text-\[\#a6acb8\],
+.text-\[\#a89f8d\],
+.text-\[\#9aa0ac\],
+.text-\[\#9aa1ae\],
+.text-\[\#9aa2b1\],
+.text-\[\#9ca3af\],
+.text-\[\#8f96a3\],
+.text-\[\#8890a0\],
+.text-\[\#808898\],
+.text-\[\#7f8796\],
+.text-\[\#7d8492\],
+.text-\[\#7c8494\],
+.text-\[\#7c8391\],
+.text-\[\#7b8394\],
+.text-\[\#7b8291\],
+.text-\[\#788292\] {
+  color: var(--ui-text-muted) !important;
+}
+
+.text-\[\#737b8c\],
+.text-\[\#717b8c\],
+.text-\[\#6f7787\],
+.text-\[\#6e7685\],
+.text-\[\#6d7585\],
+.text-\[\#6d7482\],
+.text-\[\#6c7484\],
+.text-\[\#6c7382\],
+.text-\[\#687082\],
+.text-\[\#64748b\],
+.text-\[\#5e6573\],
+.text-\[\#5c6475\],
+.text-\[\#5c6370\],
+.text-\[\#525a6b\],
+.text-\[\#525966\],
+.text-\[\#4b5568\],
+.text-\[\#41495b\] {
+  color: var(--ui-text-dim) !important;
+}
+
+/* 10. Corner Geometry */
+.rounded {
+  border-radius: var(--ui-radius-sm) !important;
+}
+
+.rounded-md {
+  border-radius: var(--ui-radius-md) !important;
+}
+
+.rounded-lg {
+  border-radius: var(--ui-radius-lg) !important;
+}
+
+@media (min-width: 640px) {
+  .sm\:rounded-lg {
+    border-radius: var(--ui-radius-lg) !important;
+  }
+}
+
+/* 11. Modal Glow & Elevation */
+.max-w-5xl.bg-\[\#161920\],
+.max-w-4xl.bg-\[\#161920\],
+.max-w-3xl.bg-\[\#161920\],
+.max-w-2xl.bg-\[\#161920\],
+.max-w-xl.bg-\[\#161920\],
+.max-w-md.bg-\[\#161920\],
+.max-w-sm.bg-\[\#161920\],
+.modal-themed {
+  border-color: var(--ui-accent-border) !important;
+  box-shadow: var(--ui-modal-shadow) !important;
+}
+
+/* Buttons in menus gain a subtle themed hover outline for consistent reactivity */
+button:not(:disabled):hover {
+  border-color: var(--ui-accent-border);
+}
+
+/* Focus rings for keyboard navigation */
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--ui-accent) !important;
+  outline-offset: 1px;
+}
