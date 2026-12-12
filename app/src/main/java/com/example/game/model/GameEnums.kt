@@ -310,7 +310,11 @@ enum class BuffKind(val wire: String) {
     ELIXIR_ARCHMAGE("elixir_archmage"),
     ELIXIR_IRONBARK("elixir_ironbark"),
     TONIC_PROSPECTOR("tonic_prospector"),
-    TONIC_WEATHER_BALM("tonic_weather_balm");
+    TONIC_WEATHER_BALM("tonic_weather_balm"),
+    SHRINE_SYLVAN("shrine_sylvan"),
+    SHRINE_TIDEWARD("shrine_tideward"),
+    SHRINE_CRUCIBLE("shrine_crucible"),
+    SHRINE_SANCTIFIED("shrine_sanctified");
 
     companion object {
         fun fromWire(v: String?): BuffKind? =
@@ -713,7 +717,10 @@ enum class BuildingKind(val wire: String) {
     SECRET_SANCTUM("secret_sanctum"),
     TAVERN("tavern"),
     COTTAGE("cottage"),
-    ANGLER_SHACK("angler_shack");
+    ANGLER_SHACK("angler_shack"),
+    STONE_RUIN("stone_ruin"),
+    HERMIT_SHACK("hermit_shack"),
+    WOODLAND_HUT("woodland_hut");
 
     companion object {
         fun fromWire(v: String?): BuildingKind =
@@ -918,3 +925,22 @@ enum class TelegraphShape {
     LINE,
 }
 
+enum class TreasureClueKind(val wire: String, val label: String) {
+    STANDARD("standard", "Charted Map"),
+    RIDDLE("riddle", "Riddle Scroll"),
+    CHAIN("chain", "Expedition Chain"),
+    DUNGEON("dungeon", "Dungeon Chart");
+
+    companion object {
+        fun fromWire(v: String?): TreasureClueKind =
+            entries.firstOrNull { it.wire == v } ?: STANDARD
+    }
+}
+
+enum class MapPinFilter(val wire: String, val label: String) {
+    WAYSTONES("waystones", "Portals & Waystones"),
+    LANDMARKS("landmarks", "Landmarks & Secrets"),
+    RESOURCES("resources", "Veins & Nodes"),
+    NPCS("npcs", "NPCs & Shrines"),
+    TREASURES("treasures", "Treasures & Drops");
+}

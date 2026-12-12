@@ -92,7 +92,8 @@ fun handleCraftSupply(
     val p = session.player
     val rec = FIELD_CRAFT_RECIPES.firstOrNull { it.id == recipeId } ?: return false
     val sk = p.skills[rec.skillUsed] ?: 0.0
-    if (sk < rec.minSkill) {
+    val blueprintUnlocked = rec.id in p.unlockedCartographerRecipes
+    if (!blueprintUnlocked && sk < rec.minSkill) {
         setStatus(session, "Requires ${getSkillDisplayName(rec.skillUsed)} ${rec.minSkill.toInt()} for ${rec.name}.")
         return false
     }
@@ -341,6 +342,36 @@ fun handleUseItemFromPack(session: GameWorldSession, item: GameItem, callbacks: 
             if (item.templateId == "bottled_treasure_map") p.gold += 14
             sfx.landmark()
             setStatus(session, "Uncorked & Charted Treasure Clue: ${clue.title} in ${biomeName(clue.zoneId)} (${clue.x}, ${clue.y})!")
+            return
+        }
+        "riddle_treasure_scroll" -> {
+            consumeInventoryQty(p, item.templateId, 1)
+            val clue = startRiddleHunt(session)
+            gainSkill(session, SkillId.CARTOGRAPHY, 0.65, null, callbacks)
+            sfx.landmark()
+            setStatus(session, "Decoded Riddle Scroll: \"${clue.title}\" (${biomeName(clue.zoneId)})! Approach its landmark or use Survey Spyglass.")
+            return
+        }
+        "expedition_chain_ledger" -> {
+            consumeInventoryQty(p, item.templateId, 1)
+            val clue = startExpeditionChain(session)
+            gainSkill(session, SkillId.CARTOGRAPHY, 0.85, null, callbacks)
+            sfx.landmark()
+            setStatus(session, "Started 3-Stage Chain Hunt: ${clue.title} in ${biomeName(clue.zoneId)} (${clue.x}, ${clue.y})!")
+            return
+        }
+        "dungeon_vault_chart" -> {
+            consumeInventoryQty(p, item.templateId, 1)
+            val clue = startDungeonVaultHunt(session)
+            gainSkill(session, SkillId.CARTOGRAPHY, 0.75, null, callbacks)
+            sfx.landmark()
+            setStatus(session, "Charted Dungeon Cache: ${clue.title} inside ${biomeName(clue.zoneId)} dungeon!")
+            return
+        }
+        "guild_survey_chart" -> {
+            if (performSurveySpyglass(session, isChartItem = true, callbacks = callbacks)) {
+                consumeInventoryQty(p, item.templateId, 1)
+            }
             return
         }
         "sunken_crate", "sunken_lockbox", "sunken_sea_chest", "sunken_abyssal_coffer" -> {

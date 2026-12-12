@@ -369,14 +369,16 @@ fun isGatherableResourceKind(kind: NodeKind): Boolean = when (kind) {
 
 fun rollPristineNodesForZone(zone: ZoneData) {
     val biomeBonus = when (zone.id) {
-        BiomeId.CALDERA, BiomeId.RUINS -> 0.06
-        BiomeId.IRONCRAG, BiomeId.COAST -> 0.04
+        BiomeId.CALDERA, BiomeId.RUINS -> 0.02
+        BiomeId.IRONCRAG, BiomeId.COAST -> 0.01
         else -> 0.0
     }
-    val chance = 0.16 + biomeBonus
+    val chance = 0.05 + biomeBonus
     for (n in zone.nodes) {
         if (isGatherableResourceKind(n.kind) && n.respawnTimer <= 0.0) {
             n.isPristine = Random.nextDouble() < chance
+        } else {
+            n.isPristine = false
         }
     }
 }
@@ -387,7 +389,7 @@ fun rollPristineOnRespawn(node: WorldNode, player: PlayerState) {
         return
     }
     val surv = player.skills[SkillId.SURVIVAL] ?: 0.0
-    val chance = (0.15 + surv * 0.0012).coerceAtMost(0.28)
+    val chance = (0.04 + surv * 0.0004).coerceAtMost(0.08)
     node.isPristine = Random.nextDouble() < chance
 }
 

@@ -286,9 +286,9 @@ fun WorldSceneCanvas(
             )
         } else null
 
-        val activeClues = if (activeBuilding == null) {
-            session.player.treasureClues.filter { it.zoneId == session.currentZone }
-        } else emptyList()
+        val activeClues = session.player.treasureClues.filter {
+            it.zoneId == session.currentZone && it.interiorId == session.currentInterior && it.coordsRevealed
+        }
 
         val hasNightSight = session.player.activeBuffs.any { it.kind == BuffKind.NIGHT_SIGHT && it.remainingSec > 0.0 }
         val survLv = session.player.skills[SkillId.SURVIVAL] ?: 0.0
@@ -403,8 +403,8 @@ fun WorldSceneCanvas(
                 }
             }
 
-            // 2. Treasure X-marks & Ground Loot
-            if (activeBuilding == null && activeClues.isNotEmpty()) {
+            // 2. Treasure X-marks, Spyglass Pulses & Ground Loot
+            if (activeClues.isNotEmpty()) {
                 val pulse = 0.65f + 0.35f * sin(time * 3.6f)
                 for (clue in activeClues) {
                     if (clue.x < minX - 2 || clue.x > maxX + 2 || clue.y < minY - 2 || clue.y > maxY + 2) continue
@@ -419,6 +419,22 @@ fun WorldSceneCanvas(
                     canvas.drawOval(PixelPaints.rectF, PixelPaints.stroke)
                     drawCachedLabel(canvas, clue.title, cx, cy - 12f, "#fde68a", 10f, true, "#0f1115")
                 }
+            }
+            for (sp in session.spyglassPulses) {
+                if (sp.zoneId != session.currentZone || sp.interiorId != session.currentInterior) continue
+                val frac = (sp.elapsed / sp.duration).toFloat().coerceIn(0f, 1f)
+                val (sx, sy) = entityIsoF(sp.x, sp.y)
+                val rx = (sp.radius.toFloat() * frac * halfW * 0.65f).coerceAtLeast(12f)
+                val ry = rx * 0.5f
+                val alpha = ((1f - frac) * 210f).roundToInt().coerceIn(0, 255)
+                PixelPaints.stroke.color = Color.argb(alpha, 56, 189, 248)
+                PixelPaints.stroke.strokeWidth = 2.4f
+                PixelPaints.rectF.set(sx - rx, sy - ry, sx + rx, sy + ry)
+                canvas.drawOval(PixelPaints.rectF, PixelPaints.stroke)
+                PixelPaints.stroke.color = Color.argb((alpha * 0.65f).roundToInt(), 251, 191, 36)
+                PixelPaints.stroke.strokeWidth = 1.4f
+                PixelPaints.rectF.set(sx - rx * 0.72f, sy - ry * 0.72f, sx + rx * 0.72f, sy + ry * 0.72f)
+                canvas.drawOval(PixelPaints.rectF, PixelPaints.stroke)
             }
 
             for (bag in session.groundLoot) {
@@ -587,7 +603,9 @@ fun WorldSceneCanvas(
                         b.kind == com.example.game.model.BuildingKind.APOTHECARY ||
                         b.kind == com.example.game.model.BuildingKind.CALDERA_HUT ||
                         b.kind == com.example.game.model.BuildingKind.TAVERN ||
-                        b.kind == com.example.game.model.BuildingKind.COTTAGE
+                        b.kind == com.example.game.model.BuildingKind.COTTAGE ||
+                        b.kind == com.example.game.model.BuildingKind.HERMIT_SHACK ||
+                        b.kind == com.example.game.model.BuildingKind.WOODLAND_HUT
                     if (!hasSmoke && questMarkers[b.id] != true) continue
                     val (bx, by) = entityIsoF(b.overworldX.toDouble(), b.overworldY.toDouble())
                     renderQueue.add(RenderItem.BuildingOverlay(rotDepth(b.overworldX.toDouble(), b.overworldY.toDouble()) + 0.06, bx, by, b))
@@ -1107,6 +1125,7 @@ fun WorldSceneCanvas(
                                 com.example.game.model.BuildingKind.CAVE_GROTTO -> Triple(110, 231, 183)
                                 com.example.game.model.BuildingKind.DUNGEON_CRYPT -> Triple(192, 132, 252)
                                 com.example.game.model.BuildingKind.SECRET_SANCTUM -> Triple(103, 232, 249)
+                                com.example.game.model.BuildingKind.STONE_RUIN -> Triple(163, 230, 53)
                                 else -> Triple(255, 192, 112)
                             }
                             drawRadialLight(lCanvas, bx, by, (115f + darkness * 42f) * lightScale, lr, lg, lb, 0.48f * darkness)

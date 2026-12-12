@@ -675,6 +675,8 @@ fun LoreAndCompendiumTab(
                             val weatherSummary = getBiomeWeatherBreakdown(realm.id).joinToString(" · ") { (w, pct) ->
                                 "${getBiomeWeatherMeta(realm.id, w).label} ($pct%)"
                             }
+                            val minorSites = viewModel.session.world[realm.id]?.buildings?.filter { it.isMinorSite }.orEmpty()
+                            val discoveredSites = minorSites.filter { it.discovered || it.id in player.discoveredStructures }
                             RpgPanelCard(modifier = Modifier.fillMaxWidth(), accentBorder = true) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text(realm.name, style = MaterialTheme.typography.titleSmall, color = parseComposeColor(BIOME_META[realm.id]?.colorHex))
@@ -686,6 +688,15 @@ fun LoreAndCompendiumTab(
                                 Text("Climate (${climate.climateLabel}): $weatherSummary", style = MaterialTheme.typography.labelSmall, color = RpgColors.Cyan)
                                 Text("Resources: ${realm.resources.joinToString(" · ")}", style = MaterialTheme.typography.labelSmall, color = RpgColors.EmeraldLight)
                                 Text("Routes: ${realm.routes.joinToString(" | ")}", style = MaterialTheme.typography.labelSmall, color = t.textMuted)
+                                if (minorSites.isNotEmpty()) {
+                                    Text(
+                                        text = "Minor Ruins & Huts (${discoveredSites.size}/${minorSites.size}): " +
+                                            if (discoveredSites.isEmpty()) "Follow rumors or sweep Spyglass to chart."
+                                            else discoveredSites.joinToString(", ") { it.name },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = RpgColors.Gold,
+                                    )
+                                }
                             }
                         }
                     }

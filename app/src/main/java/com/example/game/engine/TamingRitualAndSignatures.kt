@@ -445,16 +445,17 @@ fun triggerCompanionSignature(
     if (!isSupportStyle && targetEnemy == null) return false
     if (isSupportStyle && targetEnemy == null) {
         val playerNeedsHelp = p.hp < p.maxHp * 0.85 || p.mp < p.maxMp * 0.80 || p.stamina < p.maxStamina * 0.75
-        if (!playerNeedsHelp && sig.effect != PetSignatureEffect.SWIFT_BURROW) return false
+        if (!playerNeedsHelp) return false
     }
 
     when (sig.effect) {
         PetSignatureEffect.SWIFT_BURROW -> {
-            val coins = (3 + comp.level + comp.awakeningStage * 3)
-            p.gold += coins
-            p.stamina = min(p.maxStamina, p.stamina + 22.0 * powerMult)
-            sfx.coin()
-            announce("Fleet Burrow +${coins}g")
+            val stamGain = 24.0 * powerMult
+            val hpGain = (4.0 + comp.level * 0.4) * powerMult
+            p.stamina = min(p.maxStamina, p.stamina + stamGain)
+            p.hp = min(p.maxHp, p.hp + hpGain)
+            sfx.heal()
+            announce("Fleet Burrow +${stamGain.roundToInt()} Stamina")
         }
         PetSignatureEffect.SCOUT_EYE -> {
             p.stamina = min(p.maxStamina, p.stamina + 16.0 * powerMult)
@@ -658,7 +659,7 @@ fun triggerCompanionSignature(
     }
 
     // Cooldown slightly faster at higher Bond Rank & Awakening Stage
-    val cdScale = (1.0 - (comp.bondRank - 1) * 0.04 - comp.awakeningStage * 0.07).coerceAtLeast(0.62)
+    val cdScale = (1.0 - (comp.bondRank - 1) * 0.03 - comp.awakeningStage * 0.04).coerceAtLeast(0.75)
     comp.signatureCooldown = sig.cooldownSec * cdScale
     return true
 }

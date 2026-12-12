@@ -113,6 +113,15 @@ fun stepSimulation(
     if (p.dodgeCooldown > 0.0) p.dodgeCooldown = max(0.0, p.dodgeCooldown - dt)
     if (p.invulnTimer > 0.0) p.invulnTimer = max(0.0, p.invulnTimer - dt)
     if (p.hitFlash > 0.0) p.hitFlash = max(0.0, p.hitFlash - dt)
+    if (p.spyglassCooldownSec > 0.0) p.spyglassCooldownSec = max(0.0, p.spyglassCooldownSec - dt)
+    if (session.spyglassPulses.isNotEmpty()) {
+        val spIter = session.spyglassPulses.iterator()
+        while (spIter.hasNext()) {
+            val sp = spIter.next()
+            sp.elapsed += dt
+            if (sp.elapsed >= sp.duration) spIter.remove()
+        }
+    }
     tickMartialCombatTimersAndStatuses(session, dt, buffs, callbacks)
     tickGroundTelegraphs(session, dt, buffs, callbacks)
     tickDungeonMechanismsAndTraps(session, dt, buffs, callbacks)
@@ -253,13 +262,15 @@ fun stepSimulation(
             session.lastRevealZone = session.currentZone
 
             val exploredGrid = session.exploredByZone.getOrPut(session.currentZone) { SaveRepository.createEmptyExplored() }
-            val revealRad = getCartographyRevealRadius(p.skills[SkillId.CARTOGRAPHY] ?: 0.0)
+            val cartSkill = p.skills[SkillId.CARTOGRAPHY] ?: 0.0
+            val cartoGear = getCartographyGearBonuses(p, session.currentZone)
+            val revealRad = getCartographyRevealRadius(cartSkill) + cartoGear.revealRadiusBonus
             val changed = revealAround(zone, exploredGrid, tx, ty, revealRad)
             if (changed) {
                 session.minimapNeedsRebuild = true
                 session.exploredRleCache.remove(session.currentZone)
                 if (prevX != -999 && hypot((tx - prevX).toDouble(), (ty - prevY).toDouble()) >= 6.0) {
-                    gainSkill(session, SkillId.CARTOGRAPHY, 0.14, null, callbacks)
+                    gainSkill(session, SkillId.CARTOGRAPHY, 0.14 * cartoGear.cartoXpMult, null, callbacks)
                 }
                 if (nowMs - session.lastSurveyFindAt > 300_000L &&
                     session.lastCartographyEventDay < session.dayCount &&
@@ -267,7 +278,7 @@ fun stepSimulation(
                     session.currentZone != BiomeId.VALENFORD &&
                     !p.isDead
                 ) {
-                    val drop = rollExplorationEventDrop(session.currentZone, p.skills[SkillId.CARTOGRAPHY] ?: 0.0, dayInfo.phase)
+                    val drop = rollExplorationEventDrop(session.currentZone, cartSkill, dayInfo.phase)
                     if (drop != null) {
                         session.lastSurveyFindAt = nowMs
                         session.lastCartographyEventDay = session.dayCount
@@ -282,16 +293,15 @@ fun stepSimulation(
                 }
             }
 
-            // Landmarks & Secrets
-            val cartSkill = p.skills[SkillId.CARTOGRAPHY] ?: 0.0
-            val senseRad = getCartographySecretSenseRange(cartSkill)
+            // Landmarks, Buildings & Secrets
+            val senseRad = getCartographySecretSenseRange(cartSkill) + cartoGear.spyglassRadiusBonus / 2
             for (lm in zone.landmarks) {
                 if (!lm.discovered) {
                     val d = hypot(lm.x - p.x, lm.y - p.y)
                     val triggerRad = if (lm.isSecret) senseRad.toDouble() else lm.radius.toDouble()
                     if (d <= triggerRad) {
                         lm.discovered = true
-                        gainSkill(session, SkillId.CARTOGRAPHY, if (lm.isSecret) 1.4 else 0.7, null, callbacks)
+                        gainSkill(session, SkillId.CARTOGRAPHY, (if (lm.isSecret) 1.4 else 0.7) * cartoGear.cartoXpMult, null, callbacks)
                         awardFame(session, if (lm.isSecret) 18 else 8, "discovering ${lm.name}")
                         sfx.landmark()
                         spawnFloatingText(session, p.x, p.y - 1.4, "Discovered: ${lm.name}!", "#fbbf24", 2.0)
@@ -299,6 +309,19 @@ fun stepSimulation(
                     }
                 }
             }
+            for (b in zone.buildings) {
+                if (!b.discovered) {
+                    val bRad = when {
+                        b.isSecret -> senseRad.toDouble()
+                        b.isMinorSite -> 12.0
+                        else -> 9.0
+                    }
+                    if (hypot(b.doorX - p.x, b.doorY - p.y) <= bRad) {
+                        discoverStructureAndChronicle(session, b, entered = false, callbacks)
+                    }
+                }
+            }
+            checkRiddleLandmarkProximity(session, callbacks)
         }
     }
 
@@ -535,7 +558,7 @@ fun stepSimulation(
         // Keen Scent resource hint
         session.keenScentTimer -= dt
         if (session.keenScentTimer <= 0.0) {
-            session.keenScentTimer = 6.5
+            session.keenScentTimer = 15.0
             val scentNode = session.getActiveNodes().firstOrNull {
                 it.respawnTimer <= 0.0 && (it.kind == NodeKind.TREASURE_CHEST || it.kind == NodeKind.ORE_MITHRIL || it.kind == NodeKind.ORE_OBSIDIAN) &&
                     hypot(it.x - p.x, it.y - p.y) in 3.5..12.0
@@ -1080,7 +1103,9 @@ fun stepSimulation(
     val atExit = currentBuilding != null && hypot(currentBuilding.exitDoorX - p.x, currentBuilding.exitDoorY - p.y) <= 2.2
     val nearPortal = if (session.currentInterior == null) zone.portals.firstOrNull { hypot(it.x - p.x, it.y - p.y) <= 2.6 } else null
     val nearCorpse = session.corpses.firstOrNull { it.zoneId == session.currentZone && it.interiorId == session.currentInterior && hypot(it.x - p.x, it.y - p.y) <= 2.5 }
-    val nearClue = p.treasureClues.firstOrNull { it.zoneId == session.currentZone && session.currentInterior == null && hypot(it.x - p.x, it.y - p.y) <= 3.2 }
+    val nearClue = p.treasureClues.firstOrNull {
+        it.zoneId == session.currentZone && it.interiorId == session.currentInterior && hypot(it.x - p.x, it.y - p.y) <= 3.2
+    }
     val nearFriendly = session.getActiveEnemies().firstOrNull { !it.dead && it.disposition == CreatureDisposition.FRIENDLY && hypot(it.x - p.x, it.y - p.y) <= 2.6 }
     val nearWater = isNearFreshWater(session, p.x, p.y, 3.2)
     val canFish = !p.isDead && (session.fishingPhase != "idle" || findFishableWaterSpot(p.x, p.y, currentMap.tiles, session.currentInterior != null) != null)

@@ -66,6 +66,22 @@ internal fun generateCoastZone(rng: SeededRng): ZoneData {
         interiorMap = createDungeonInteriorMap(BiomeId.COAST, DungeonVariant.SANCTUM),
         spawnX = 7.0, spawnY = 12.2, exitDoorX = 7.0, exitDoorY = 14.0, ambientRgb = Triple(118, 168, 182), isSecret = true, discovered = false,
     ))
+    z.addBuilding(BuildingPortal(
+        id = "bldg_coast_fisher_hut", name = "Driftwood Fisher's Hut", subtitle = "Silverwind Mouth",
+        kind = BuildingKind.HERMIT_SHACK, interiorId = "interior_coast_fisher_hut", zoneId = BiomeId.COAST,
+        overworldX = 78, overworldY = 118, doorX = 78, doorY = 120,
+        interiorMap = createMinorSiteInteriorMap(BiomeId.COAST, isRuin = false, hasHiddenAlcove = false),
+        spawnX = 6.0, spawnY = 10.2, exitDoorX = 6.0, exitDoorY = 12.0, ambientRgb = Triple(154, 166, 174),
+        isMinorSite = true, discoveryChronicleId = "chronicle_minor_coast_fisher", rumorLeadId = "rumor_minor_coast_fisher",
+    ))
+    z.addBuilding(BuildingPortal(
+        id = "bldg_coast_chapel_ruin", name = "Sunken Sea-Chapel Ruin", subtitle = "Tideward Shrine",
+        kind = BuildingKind.STONE_RUIN, interiorId = "interior_coast_chapel_ruin", zoneId = BiomeId.COAST,
+        overworldX = 304, overworldY = 86, doorX = 304, doorY = 88,
+        interiorMap = createMinorSiteInteriorMap(BiomeId.COAST, isRuin = true, hasHiddenAlcove = true),
+        spawnX = 7.0, spawnY = 10.2, exitDoorX = 7.0, exitDoorY = 12.0, ambientRgb = Triple(128, 160, 176),
+        isMinorSite = true, discoveryChronicleId = "chronicle_minor_coast_chapel",
+    ))
 
     z.nodes += listOf(
         // Sunlit Harbor Chandlery furnished hub
@@ -89,6 +105,19 @@ internal fun generateCoastZone(rng: SeededRng): ZoneData {
         WorldNode("herb_coast_cavern", NodeKind.HERB_PATCH, "Sea-Mist Moonleaf", 19.0, 16.0, 15.0, 15.0, 0.0, BiomeId.COAST, false, "interior_coast_cavern"),
         // Tidecaller Secret Sanctum
         WorldNode("chest_coast_secret", NodeKind.TREASURE_CHEST, "Tidecaller Pearl Coffer", 7.0, 3.0, 1.0, 1.0, 0.0, BiomeId.COAST, true, "interior_coast_secret", lockDifficulty = 2),
+
+        // Driftwood Fisher's Hut (interior_coast_fisher_hut)
+        WorldNode("hearth_minor_coast_fisher", NodeKind.COOKING_HEARTH, "Driftwood Chowder Stove", 3.5, 3.5, 999.0, 999.0, 0.0, BiomeId.COAST, true, "interior_coast_fisher_hut", stationDiscipline = "cooking"),
+        WorldNode("basin_minor_coast_fisher", NodeKind.WATER_BASIN, "Fresh Brook-Draw Cask", 9.5, 4.0, 999.0, 999.0, 0.0, BiomeId.COAST, true, "interior_coast_fisher_hut"),
+        WorldNode("book_minor_coast_fisher", NodeKind.BOOKSHELF, "Maris's Tide-Net Almanac", 3.0, 7.5, 999.0, 999.0, 0.0, BiomeId.COAST, true, "interior_coast_fisher_hut", loreBookId = "book_minor_coast_fisher"),
+        WorldNode("bed_minor_coast_fisher", NodeKind.REST_BED, "Dry Sailcloth Cot", 9.5, 7.5, 999.0, 999.0, 0.0, BiomeId.COAST, true, "interior_coast_fisher_hut"),
+        WorldNode("supply_minor_coast_fisher", NodeKind.SUPPLY_CHEST, "Tangled Net Crate", 6.0, 2.5, 1.0, 1.0, 0.0, BiomeId.COAST, true, "interior_coast_fisher_hut"),
+
+        // Sunken Sea-Chapel Ruin (interior_coast_chapel_ruin)
+        WorldNode("shrine_minor_coast_tideward", NodeKind.SHRINE, "Tideward Mariner Shrine", 6.0, 3.5, 999.0, 999.0, 0.0, BiomeId.COAST, true, "interior_coast_chapel_ruin"),
+        WorldNode("lectern_minor_coast_chapel", NodeKind.LORE_LECTERN, "Hymnal of the Tideward Arch", 3.5, 7.5, 999.0, 999.0, 0.0, BiomeId.COAST, true, "interior_coast_chapel_ruin", loreBookId = "book_minor_coast_chapel"),
+        WorldNode("cracked_minor_coast_chapel", NodeKind.CRACKED_WALL, "Loose Smuggler Arch-Slab", 11.0, 6.0, 24.0, 24.0, 0.0, BiomeId.COAST, true, "interior_coast_chapel_ruin"),
+        WorldNode("chest_minor_coast_chapel", NodeKind.TREASURE_CHEST, "Contraband Tide Coffer", 13.0, 6.0, 1.0, 1.0, 0.0, BiomeId.COAST, true, "interior_coast_chapel_ruin", lockDifficulty = 2),
     )
     z.addDungeonInteractiveSuite(
         DungeonSuiteConfig(
@@ -113,6 +142,12 @@ internal fun generateCoastZone(rng: SeededRng): ZoneData {
     for (sy in 216..232) for (sx in 328..344) z.markOcc(sx, sy)
     for (sy in 210..218) for (sx in 60..68) z.markOcc(sx, sy)
     for (sy in 164..172) for (sx in 288..296) z.markOcc(sx, sy)
+    for ((mx, my) in listOf(78 to 118, 304 to 86)) {
+        for (sy in (my - 3)..(my + 4)) for (sx in (mx - 3)..(mx + 3)) z.markOcc(sx, sy)
+        for (sy in (my + 1)..(my + 3)) for (sx in (mx - 1)..(mx + 1)) {
+            if (tiles[sy][sx] == TileType.GRASS) tiles[sy][sx] = TileType.DIRT
+        }
+    }
 
     z.nodes += listOf(
         WorldNode("waystone_coast", NodeKind.WAYSTONE, "Harbor Waystone", 185.0, 250.0, 999.0, 999.0, 0.0, BiomeId.COAST, true),
@@ -137,6 +172,7 @@ internal fun generateCoastZone(rng: SeededRng): ZoneData {
         NPC("npc_halia_harbor", "Quartermaster Halia", role = NpcRole.ALCHEMIST, x = 8.5, y = 6.0, homeX = 8.5, homeY = 6.0, patrolRadius = 1.1, facing = Direction.W, shirtColor = "#0369a1", hairColor = "#4a2e1f", skinColor = "#e2b594", opensMarket = MarketKind.ALCHEMIST, interiorId = "interior_harbor", zoneId = BiomeId.COAST),
         NPC("npc_mirella_coast", "Tide-Watch Mirella", role = NpcRole.SCOUT, x = 7.5, y = 6.5, homeX = 7.5, homeY = 6.5, patrolRadius = 1.3, facing = Direction.S, shirtColor = "#244b73", hairColor = "#3b2416", skinColor = "#e2b594", interiorId = "interior_coast_tower", zoneId = BiomeId.COAST),
         NPC("npc_healer_wandering_4", "Wandering Healer Bram", role = NpcRole.HEALER, x = 172.0, y = 168.0, homeX = 172.0, homeY = 168.0, patrolRadius = 5.0, facing = Direction.S, shirtColor = "#cbd5e1", hairColor = "#5c5552", skinColor = "#dfb08c", zoneId = BiomeId.COAST),
+        NPC("npc_maris_fisher", "Fisherwoman Maris", role = NpcRole.ANGLER, x = 6.5, y = 4.5, homeX = 6.5, homeY = 4.5, patrolRadius = 1.1, facing = Direction.S, shirtColor = "#0284c7", hairColor = "#7c4722", skinColor = "#d9a47e", questId = "driftwood_tide_nets", interiorId = "interior_coast_fisher_hut", zoneId = BiomeId.COAST),
     )
 
     z.landmarks += listOf(
@@ -196,7 +232,7 @@ internal fun generateCoastZone(rng: SeededRng): ZoneData {
         )
     }
 
-    listOf(74 to 256, 122 to 262, 164 to 262, 218 to 260, 254 to 262, 298 to 258, 336 to 260, 98 to 264).forEach { (cx, cy) ->
+    listOf(74 to 256, 122 to 262, 164 to 262, 218 to 260, 254 to 262, 298 to 258, 336 to 260, 98 to 264, 60 to 128, 98 to 124).forEach { (cx, cy) ->
         z.spawnEnemy(EnemyKind.CRAB, "Coral Sandcrab", cx.toDouble(), cy.toDouble(), 44.0, 8.0, 1.85, listOf("spring_waterskin", "cured_hide", "copper_ore"), 5 to 13, disposition = CreatureDisposition.NEUTRAL, wanderRadius = 4.5)
     }
     listOf(136 to 248, 244 to 248, 86 to 244, 304 to 242, 114 to 144).forEach { (dx, dy) ->
@@ -269,6 +305,22 @@ internal fun generateCalderaZone(rng: SeededRng): ZoneData {
         interiorMap = createDungeonInteriorMap(BiomeId.CALDERA, DungeonVariant.SANCTUM),
         spawnX = 7.0, spawnY = 12.2, exitDoorX = 7.0, exitDoorY = 14.0, ambientRgb = Triple(168, 124, 96), isSecret = true, discovered = false,
     ))
+    z.addBuilding(BuildingPortal(
+        id = "bldg_caldera_scout_hut", name = "Cinder-Scout's Refuge Hut", subtitle = "Veylan's Rim Camp",
+        kind = BuildingKind.WOODLAND_HUT, interiorId = "interior_caldera_scout_hut", zoneId = BiomeId.CALDERA,
+        overworldX = 86, overworldY = 234, doorX = 86, doorY = 236,
+        interiorMap = createMinorSiteInteriorMap(BiomeId.CALDERA, isRuin = false, hasHiddenAlcove = false),
+        spawnX = 6.0, spawnY = 10.2, exitDoorX = 6.0, exitDoorY = 12.0, ambientRgb = Triple(156, 128, 114),
+        isMinorSite = true, discoveryChronicleId = "chronicle_minor_caldera_scout", rumorLeadId = "rumor_minor_caldera_scout",
+    ))
+    z.addBuilding(BuildingPortal(
+        id = "bldg_caldera_crucible_ruin", name = "Sunken Dwarven Crucible Ruin", subtitle = "Volcanic Smith-Shrine",
+        kind = BuildingKind.STONE_RUIN, interiorId = "interior_caldera_crucible_ruin", zoneId = BiomeId.CALDERA,
+        overworldX = 296, overworldY = 266, doorX = 296, doorY = 268,
+        interiorMap = createMinorSiteInteriorMap(BiomeId.CALDERA, isRuin = true, hasHiddenAlcove = true),
+        spawnX = 7.0, spawnY = 10.2, exitDoorX = 7.0, exitDoorY = 12.0, ambientRgb = Triple(168, 118, 96),
+        isMinorSite = true, discoveryChronicleId = "chronicle_minor_caldera_crucible",
+    ))
 
     z.nodes += listOf(
         WorldNode("chest_cal_tower", NodeKind.TREASURE_CHEST, "Ashen Bastion Strongbox", 7.0, 3.0, 1.0, 1.0, 0.0, BiomeId.CALDERA, true, "interior_caldera_tower", lockDifficulty = 2),
@@ -280,6 +332,21 @@ internal fun generateCalderaZone(rng: SeededRng): ZoneData {
         WorldNode("shrine_cal_secret", NodeKind.SHRINE, "Ember Sanctum Font", 11.0, 6.0, 999.0, 999.0, 0.0, BiomeId.CALDERA, true, "interior_caldera_secret"),
         WorldNode("ore_cal_secret", NodeKind.ORE_OBSIDIAN, "Pure Cinder Obsidian", 3.0, 6.0, 85.0, 85.0, 0.0, BiomeId.CALDERA, true, "interior_caldera_secret"),
         WorldNode("chest_cal_secret", NodeKind.TREASURE_CHEST, "Forgotten Ember Vault", 7.0, 3.0, 1.0, 1.0, 0.0, BiomeId.CALDERA, true, "interior_caldera_secret", lockDifficulty = 3),
+
+        // Cinder-Scout's Refuge Hut (interior_caldera_scout_hut)
+        WorldNode("alchemy_minor_cal_scout", NodeKind.ALCHEMY_TABLE, "Fire-Ward Alchemy Burner", 3.5, 4.0, 999.0, 999.0, 0.0, BiomeId.CALDERA, true, "interior_caldera_scout_hut"),
+        WorldNode("basin_minor_cal_scout", NodeKind.WATER_BASIN, "Cool Basalt Spring Cask", 9.5, 4.0, 999.0, 999.0, 0.0, BiomeId.CALDERA, true, "interior_caldera_scout_hut"),
+        WorldNode("book_minor_cal_scout", NodeKind.BOOKSHELF, "Veylan's Caldera Watch-Log", 3.0, 7.5, 999.0, 999.0, 0.0, BiomeId.CALDERA, true, "interior_caldera_scout_hut", loreBookId = "book_minor_caldera_scout"),
+        WorldNode("bed_minor_cal_scout", NodeKind.REST_BED, "Scout's Basalt Bunk", 9.5, 7.5, 999.0, 999.0, 0.0, BiomeId.CALDERA, true, "interior_caldera_scout_hut"),
+        WorldNode("supply_minor_cal_scout", NodeKind.SUPPLY_CHEST, "Scout Supply Satchel", 6.0, 2.5, 1.0, 1.0, 0.0, BiomeId.CALDERA, true, "interior_caldera_scout_hut"),
+
+        // Sunken Dwarven Crucible Ruin (interior_caldera_crucible_ruin)
+        WorldNode("shrine_minor_caldera_crucible", NodeKind.SHRINE, "Dwarven Crucible Shrine", 6.0, 3.5, 999.0, 999.0, 0.0, BiomeId.CALDERA, true, "interior_caldera_crucible_ruin"),
+        WorldNode("anvil_minor_caldera_crucible", NodeKind.ANVIL_FORGE, "Ancestral Crucible Anvil", 3.5, 4.0, 999.0, 999.0, 0.0, BiomeId.CALDERA, true, "interior_caldera_crucible_ruin"),
+        WorldNode("lectern_minor_caldera_crucible", NodeKind.LORE_LECTERN, "Tablet of the Crucible Vow", 3.5, 7.5, 999.0, 999.0, 0.0, BiomeId.CALDERA, true, "interior_caldera_crucible_ruin", loreBookId = "book_minor_caldera_crucible"),
+        WorldNode("cracked_minor_caldera_crucible", NodeKind.CRACKED_WALL, "Cracked Cinder-Brick Wall", 11.0, 6.0, 24.0, 24.0, 0.0, BiomeId.CALDERA, true, "interior_caldera_crucible_ruin"),
+        WorldNode("chest_minor_caldera_crucible", NodeKind.TREASURE_CHEST, "Crucible Guild Reserve", 13.0, 6.0, 1.0, 1.0, 0.0, BiomeId.CALDERA, true, "interior_caldera_crucible_ruin", lockDifficulty = 2),
+        WorldNode("ore_minor_caldera_crucible", NodeKind.ORE_OBSIDIAN, "Cinder-Sealed Obsidian", 13.0, 8.0, 85.0, 85.0, 0.0, BiomeId.CALDERA, true, "interior_caldera_crucible_ruin"),
     )
     z.addDungeonInteractiveSuite(
         DungeonSuiteConfig(
@@ -304,6 +371,9 @@ internal fun generateCalderaZone(rng: SeededRng): ZoneData {
     for (sy in 288..304) for (sx in 64..80) z.markOcc(sx, sy)
     for (sy in 74..82) for (sx in 302..310) z.markOcc(sx, sy)
     for (sy in 112..120) for (sx in 108..116) z.markOcc(sx, sy)
+    for ((mx, my) in listOf(86 to 234, 296 to 266)) {
+        for (sy in (my - 3)..(my + 4)) for (sx in (mx - 3)..(mx + 3)) z.markOcc(sx, sy)
+    }
 
     z.nodes += listOf(
         // Caldera Forge Outpost furnished hub
@@ -334,6 +404,7 @@ internal fun generateCalderaZone(rng: SeededRng): ZoneData {
         NPC("npc_borin", "Hermit Smith Borin", role = NpcRole.HERMIT, x = 7.5, y = 4.5, homeX = 7.5, homeY = 4.5, patrolRadius = 1.1, facing = Direction.S, shirtColor = "#4f3829", hairColor = "#c9cdd4", skinColor = "#dfb08c", opensMarket = MarketKind.SMITH_SUPPLY, opensForge = true, interiorId = "interior_caldera", zoneId = BiomeId.CALDERA),
         NPC("npc_talia_caldera", "Ember-Alchemist Talia", role = NpcRole.ALCHEMIST, x = 4.0, y = 7.0, homeX = 4.0, homeY = 7.0, patrolRadius = 1.1, facing = Direction.E, shirtColor = "#9a3412", hairColor = "#1f1916", skinColor = "#d9a27e", opensMarket = MarketKind.ALCHEMIST, interiorId = "interior_caldera", zoneId = BiomeId.CALDERA),
         NPC("npc_healer_wandering_3", "Wandering Healer Lyssa", role = NpcRole.HEALER, x = 168.0, y = 212.0, homeX = 168.0, homeY = 212.0, patrolRadius = 6.0, facing = Direction.E, shirtColor = "#cbd5e1", hairColor = "#8c2d19", skinColor = "#f2cbb0", zoneId = BiomeId.CALDERA),
+        NPC("npc_veylan_scout", "Ash-Scout Veylan", role = NpcRole.SCOUT, x = 6.5, y = 4.5, homeX = 6.5, homeY = 4.5, patrolRadius = 1.1, facing = Direction.S, shirtColor = "#9a3412", hairColor = "#3b271c", skinColor = "#d9a27e", questId = "caldera_salamander_watch", interiorId = "interior_caldera_scout_hut", zoneId = BiomeId.CALDERA),
     )
 
     z.landmarks += listOf(
@@ -453,6 +524,30 @@ internal fun generateRuinsZone(rng: SeededRng): ZoneData {
         interiorMap = createDungeonInteriorMap(BiomeId.RUINS, DungeonVariant.SANCTUM),
         spawnX = 7.0, spawnY = 12.2, exitDoorX = 7.0, exitDoorY = 14.0, ambientRgb = Triple(148, 128, 178), isSecret = true, discovered = false,
     ))
+    z.addBuilding(BuildingPortal(
+        id = "bldg_ruins_watch_shack", name = "Warden's Overrun Watch-Shack", subtitle = "Pell's Northern Post",
+        kind = BuildingKind.HERMIT_SHACK, interiorId = "interior_ruins_watch_shack", zoneId = BiomeId.RUINS,
+        overworldX = 78, overworldY = 84, doorX = 78, doorY = 86,
+        interiorMap = createMinorSiteInteriorMap(BiomeId.RUINS, isRuin = false, hasHiddenAlcove = false),
+        spawnX = 6.0, spawnY = 10.2, exitDoorX = 6.0, exitDoorY = 12.0, ambientRgb = Triple(138, 136, 162),
+        isMinorSite = true, discoveryChronicleId = "chronicle_minor_ruins_watch", rumorLeadId = "rumor_minor_ruins_watch",
+    ))
+    z.addBuilding(BuildingPortal(
+        id = "bldg_ruins_bell_chapel", name = "Bell-Keeper's Shattered Chapel", subtitle = "Sanctified Belfry",
+        kind = BuildingKind.STONE_RUIN, interiorId = "interior_ruins_bell_chapel", zoneId = BiomeId.RUINS,
+        overworldX = 296, overworldY = 260, doorX = 296, doorY = 262,
+        interiorMap = createMinorSiteInteriorMap(BiomeId.RUINS, isRuin = true, hasHiddenAlcove = true),
+        spawnX = 7.0, spawnY = 10.2, exitDoorX = 7.0, exitDoorY = 12.0, ambientRgb = Triple(142, 134, 174),
+        isMinorSite = true, discoveryChronicleId = "chronicle_minor_ruins_chapel",
+    ))
+    z.addBuilding(BuildingPortal(
+        id = "bldg_ruins_arcanist_study", name = "Shattered Arcanist's Study", subtitle = "Abandoned Annex",
+        kind = BuildingKind.STONE_RUIN, interiorId = "interior_ruins_arcanist_study", zoneId = BiomeId.RUINS,
+        overworldX = 306, overworldY = 156, doorX = 306, doorY = 158,
+        interiorMap = createMinorSiteInteriorMap(BiomeId.RUINS, isRuin = true, hasHiddenAlcove = true),
+        spawnX = 7.0, spawnY = 10.2, exitDoorX = 7.0, exitDoorY = 12.0, ambientRgb = Triple(136, 128, 168),
+        isMinorSite = true, discoveryChronicleId = "chronicle_minor_ruins_study",
+    ))
 
     z.nodes += listOf(
         // Scholar's Sealed Scriptorium furnished sanctuary hub
@@ -472,6 +567,26 @@ internal fun generateRuinsZone(rng: SeededRng): ZoneData {
         // Secret Reliquary
         WorldNode("ore_ruins_secret", NodeKind.ORE_OBSIDIAN, "Reliquary Obsidian Vein", 11.0, 6.0, 85.0, 85.0, 0.0, BiomeId.RUINS, true, "interior_ruins_secret"),
         WorldNode("chest_ruins_secret", NodeKind.TREASURE_CHEST, "Sunken Ossuary Cache", 7.0, 3.0, 1.0, 1.0, 0.0, BiomeId.RUINS, true, "interior_ruins_secret", lockDifficulty = 3),
+
+        // Warden's Overrun Watch-Shack (interior_ruins_watch_shack)
+        WorldNode("bench_minor_ruins_watch", NodeKind.CRAFTING_BENCH, "Arrowhead & Silvering Bench", 3.5, 4.0, 999.0, 999.0, 0.0, BiomeId.RUINS, true, "interior_ruins_watch_shack"),
+        WorldNode("basin_minor_ruins_watch", NodeKind.WATER_BASIN, "Silver-Blessed Cask", 9.5, 4.0, 999.0, 999.0, 0.0, BiomeId.RUINS, true, "interior_ruins_watch_shack"),
+        WorldNode("book_minor_ruins_watch", NodeKind.BOOKSHELF, "Outer Watch-Shack Field Orders", 3.0, 7.5, 999.0, 999.0, 0.0, BiomeId.RUINS, true, "interior_ruins_watch_shack", loreBookId = "book_minor_ruins_watch"),
+        WorldNode("bed_minor_ruins_watch", NodeKind.REST_BED, "Reinforced Watch Cot", 9.5, 7.5, 999.0, 999.0, 0.0, BiomeId.RUINS, true, "interior_ruins_watch_shack"),
+        WorldNode("supply_minor_ruins_watch", NodeKind.SUPPLY_CHEST, "Courier Ration Box", 6.0, 2.5, 1.0, 1.0, 0.0, BiomeId.RUINS, true, "interior_ruins_watch_shack"),
+
+        // Bell-Keeper's Shattered Chapel (interior_ruins_bell_chapel)
+        WorldNode("shrine_minor_ruins_sanctified", NodeKind.SHRINE, "Sanctified Belfry Shrine", 6.0, 3.5, 999.0, 999.0, 0.0, BiomeId.RUINS, true, "interior_ruins_bell_chapel"),
+        WorldNode("lectern_minor_ruins_chapel", NodeKind.LORE_LECTERN, "Bell-Keeper's Last Litany", 3.5, 7.5, 999.0, 999.0, 0.0, BiomeId.RUINS, true, "interior_ruins_bell_chapel", loreBookId = "book_minor_ruins_chapel"),
+        WorldNode("cracked_minor_ruins_chapel", NodeKind.CRACKED_WALL, "Cracked Reliquary Stone", 11.0, 6.0, 24.0, 24.0, 0.0, BiomeId.RUINS, true, "interior_ruins_bell_chapel"),
+        WorldNode("chest_minor_ruins_chapel", NodeKind.TREASURE_CHEST, "Bell-Keeper's Reliquary", 13.0, 6.0, 1.0, 1.0, 0.0, BiomeId.RUINS, true, "interior_ruins_bell_chapel", lockDifficulty = 3),
+
+        // Shattered Arcanist's Study (interior_ruins_arcanist_study)
+        WorldNode("alchemy_minor_ruins_study", NodeKind.ALCHEMY_TABLE, "Scorched Arcanist Alembic", 3.5, 4.0, 999.0, 999.0, 0.0, BiomeId.RUINS, true, "interior_ruins_arcanist_study"),
+        WorldNode("book_minor_ruins_study", NodeKind.BOOKSHELF, "Apprentice's Warning on the Crown", 3.5, 7.5, 999.0, 999.0, 0.0, BiomeId.RUINS, true, "interior_ruins_arcanist_study", loreBookId = "book_minor_ruins_study"),
+        WorldNode("cracked_minor_ruins_study", NodeKind.CRACKED_WALL, "Fractured Archive Masonry", 11.0, 6.0, 24.0, 24.0, 0.0, BiomeId.RUINS, true, "interior_ruins_arcanist_study"),
+        WorldNode("chest_minor_ruins_study", NodeKind.TREASURE_CHEST, "Sealed Crystal Focus Chest", 13.0, 6.0, 1.0, 1.0, 0.0, BiomeId.RUINS, true, "interior_ruins_arcanist_study", lockDifficulty = 2),
+        WorldNode("ore_minor_ruins_study", NodeKind.ORE_MITHRIL, "Arcane Crystal Cluster", 13.0, 4.5, 70.0, 70.0, 0.0, BiomeId.RUINS, true, "interior_ruins_arcanist_study"),
     )
     z.addDungeonInteractiveSuite(
         DungeonSuiteConfig(
@@ -496,6 +611,9 @@ internal fun generateRuinsZone(rng: SeededRng): ZoneData {
     for (sy in 56..72) for (sx in 310..326) z.markOcc(sx, sy)
     for (sy in 110..118) for (sx in 260..268) z.markOcc(sx, sy)
     for (sy in 278..286) for (sx in 88..96) z.markOcc(sx, sy)
+    for ((mx, my) in listOf(78 to 84, 296 to 260, 306 to 156)) {
+        for (sy in (my - 3)..(my + 4)) for (sx in (mx - 3)..(mx + 3)) z.markOcc(sx, sy)
+    }
 
     z.nodes += listOf(
         WorldNode("waystone_ruins", NodeKind.WAYSTONE, "Citadel Gate Waystone", 164.0, 184.0, 999.0, 999.0, 0.0, BiomeId.RUINS, true),
@@ -519,6 +637,7 @@ internal fun generateRuinsZone(rng: SeededRng): ZoneData {
         NPC("npc_vesper_ruins", "Relic Peddler Vesper", role = NpcRole.MERCHANT, x = 194.0, y = 41.0, homeX = 194.0, homeY = 41.0, patrolRadius = 1.4, facing = Direction.W, shirtColor = "#3e2d5c", hairColor = "#cbd5e1", skinColor = "#dfb08c", opensMarket = MarketKind.ALCHEMIST, zoneId = BiomeId.RUINS),
         NPC("npc_veyra_ruins", "Scholar Veyra", role = NpcRole.SCHOLAR, x = 6.5, y = 6.5, homeX = 6.5, homeY = 6.5, patrolRadius = 1.2, facing = Direction.S, shirtColor = "#2e264d", hairColor = "#d1d5db", skinColor = "#e9c8b3", opensMarket = MarketKind.ALCHEMIST, interiorId = "interior_ruins_scriptorium", zoneId = BiomeId.RUINS),
         NPC("npc_cassian_ruins", "Warden-Paladin Cassian", role = NpcRole.GUARD, x = 8.5, y = 8.0, homeX = 8.5, homeY = 8.0, patrolRadius = 1.1, facing = Direction.W, shirtColor = "#312e81", hairColor = "#3b271c", skinColor = "#dfb08c", opensMarket = MarketKind.ARMORY, interiorId = "interior_ruins_scriptorium", zoneId = BiomeId.RUINS),
+        NPC("npc_pell_scout", "Scout-Initiate Pell", role = NpcRole.SCOUT, x = 6.5, y = 4.5, homeX = 6.5, homeY = 4.5, patrolRadius = 1.1, facing = Direction.S, shirtColor = "#312e81", hairColor = "#1f1916", skinColor = "#e2b594", questId = "ruins_signal_lanterns", interiorId = "interior_ruins_watch_shack", zoneId = BiomeId.RUINS),
     )
     z.markOcc(194, 41)
 
@@ -588,6 +707,12 @@ internal fun generateRuinsZone(rng: SeededRng): ZoneData {
         EnemyKind.SKELETON, "Lord Marshal Vaelor", 188.0, 258.0, 265.0, 24.0, 2.3,
         listOf("ruins_astral_nectar", "mithril_ingot", "ectoplasm", "soul_seal"), 72 to 120,
         wanderRadius = 4.5, isElite = true, eliteId = "elite_vaelor_knight", eliteTitle = "Undying Champion of the Pale Crown",
+    )
+    z.spawnEnemy(
+        EnemyKind.GLOOM_STALKER, "Bell-Tower Wraith", 7.0, 5.5, 225.0, 22.0, 2.6,
+        listOf("ectoplasm", "soul_seal", "obsidian_shard", "treasure_map"), 55 to 95,
+        interiorId = "interior_ruins_bell_chapel", wanderRadius = 2.0, isElite = true,
+        eliteId = "elite_ruins_bell_wraith", eliteTitle = "Haunting Spirit of the Shattered Belfry",
     )
 
     return z.build()

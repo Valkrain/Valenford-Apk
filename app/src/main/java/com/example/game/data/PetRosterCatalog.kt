@@ -35,7 +35,7 @@ val EXPANDED_CREATURE_DEFINITIONS: Map<EnemyKind, CreatureTamingSpec> = mapOf(
         signature = PetSignatureSpec(
             "Fleet Burrow", PetSignatureEffect.SWIFT_BURROW,
             "Restores player Stamina and grants a brisk burst of field vigor.",
-            cooldownSec = 10.0, accentHex = "#fde68a",
+            cooldownSec = 26.0, accentHex = "#fde68a",
         ),
         loreHint = "Gentle real-world starter companion. Easily calmed with patience or Wild Berries.",
     ),
@@ -48,7 +48,7 @@ val EXPANDED_CREATURE_DEFINITIONS: Map<EnemyKind, CreatureTamingSpec> = mapOf(
         signature = PetSignatureSpec(
             "Sea-Eye Scout", PetSignatureEffect.SCOUT_EYE,
             "Swoops ahead to restore focus and sharpen the player's critical eye.",
-            cooldownSec = 10.0, accentHex = "#7dd3fc",
+            cooldownSec = 26.0, accentHex = "#7dd3fc",
         ),
         loreHint = "Quick coastal seabird drawn to fresh fish and calm shoreline breezes.",
     ),
@@ -61,7 +61,7 @@ val EXPANDED_CREATURE_DEFINITIONS: Map<EnemyKind, CreatureTamingSpec> = mapOf(
         signature = PetSignatureSpec(
             "Verdant Shell", PetSignatureEffect.SHELL_GUARD,
             "Hardens its mossy carapace, mending itself and bolstering player defense.",
-            cooldownSec = 11.0, accentHex = "#4ade80",
+            cooldownSec = 30.0, accentHex = "#4ade80",
         ),
         loreHint = "Sturdy river tortoise whose moss-covered shell shrugs off early skirmishes.",
     ),
@@ -74,7 +74,7 @@ val EXPANDED_CREATURE_DEFINITIONS: Map<EnemyKind, CreatureTamingSpec> = mapOf(
         signature = PetSignatureSpec(
             "Sly Pounce", PetSignatureEffect.SLY_POUNCE,
             "Lunges for a guaranteed high-crit strike and sniffs out stray coins.",
-            cooldownSec = 8.5, accentHex = "#fb923c",
+            cooldownSec = 23.0, accentHex = "#fb923c",
         ),
         loreHint = "Nimble woodland hunter loyal once earned with patience or savory meat.",
     ),
@@ -88,7 +88,7 @@ val EXPANDED_CREATURE_DEFINITIONS: Map<EnemyKind, CreatureTamingSpec> = mapOf(
         signature = PetSignatureSpec(
             "Sky-Dive Talons", PetSignatureEffect.TALON_DIVE,
             "Launches a razor-sharp diving strike from afar for bonus piercing damage.",
-            cooldownSec = 8.0, accentHex = "#cbd5e1",
+            cooldownSec = 22.0, accentHex = "#cbd5e1",
         ),
         loreHint = "Keen-eyed highland raptor that strikes from above with relentless precision.",
     ),
@@ -101,7 +101,7 @@ val EXPANDED_CREATURE_DEFINITIONS: Map<EnemyKind, CreatureTamingSpec> = mapOf(
         signature = PetSignatureSpec(
             "Iron Carapace", PetSignatureEffect.CARAPACE_THORNS,
             "Snaps with armored pincers, dealing heavy counter-pinch damage.",
-            cooldownSec = 9.0, accentHex = "#f87171",
+            cooldownSec = 24.0, accentHex = "#f87171",
         ),
         loreHint = "Snapping tidepool crustacean prized by coastal rangers for its tough claws.",
     ),
@@ -119,7 +119,7 @@ val EXPANDED_CREATURE_DEFINITIONS: Map<EnemyKind, CreatureTamingSpec> = mapOf(
         signature = PetSignatureSpec(
             "Lumen Pollen", PetSignatureEffect.LUMEN_MEND,
             "Scatters glowing dusk-pollen that mends player HP and restores Mana.",
-            cooldownSec = 10.0, accentHex = "#38bdf8",
+            cooldownSec = 26.0, accentHex = "#38bdf8",
         ),
         loreHint = "Luminous twilight moth attuned to gentle arcane resonance and Moonleaf.",
     ),
@@ -133,7 +133,7 @@ val EXPANDED_CREATURE_DEFINITIONS: Map<EnemyKind, CreatureTamingSpec> = mapOf(
         signature = PetSignatureSpec(
             "Antler Charge", PetSignatureEffect.ANTLER_CHARGE,
             "Charges forward with crowned antlers, knocking foes back cleanly.",
-            cooldownSec = 9.0, accentHex = "#d97706",
+            cooldownSec = 24.0, accentHex = "#d97706",
         ),
         loreHint = "Proud antlered woodland guardian coaxed with fresh Wild Berries.",
     ),
@@ -148,7 +148,7 @@ val EXPANDED_CREATURE_DEFINITIONS: Map<EnemyKind, CreatureTamingSpec> = mapOf(
         signature = PetSignatureSpec(
             "Crag Bash", PetSignatureEffect.CRAG_BASH,
             "Slams its spiral horns into foes, staggering them with heavy impact.",
-            cooldownSec = 9.5, accentHex = "#a8a29e",
+            cooldownSec = 25.0, accentHex = "#a8a29e",
         ),
         loreHint = "Headstrong mountain charger that respects firm Tactics and Savory Beast Treats.",
     ),
@@ -164,7 +164,7 @@ val EXPANDED_CREATURE_DEFINITIONS: Map<EnemyKind, CreatureTamingSpec> = mapOf(
         signature = PetSignatureSpec(
             "Aether Shock", PetSignatureEffect.AETHER_SHOCK,
             "Releases a crackling bio-arcane arc that damages foes and restores Mana.",
-            cooldownSec = 9.5, accentHex = "#22d3ee",
+            cooldownSec = 25.0, accentHex = "#22d3ee",
         ),
         loreHint = "Floating coastal spirit soothed by Moonleaf Herb and steady Magery.",
     ),
@@ -179,7 +179,7 @@ val EXPANDED_CREATURE_DEFINITIONS: Map<EnemyKind, CreatureTamingSpec> = mapOf(
         signature = PetSignatureSpec(
             "Tusk Gore", PetSignatureEffect.TUSK_GORE,
             "Delivers a ferocious tusk uppercut that deals bonus armor-piercing damage.",
-            cooldownSec = 8.5, accentHex = "#b45309",
+            cooldownSec = 23.0, accentHex = "#b45309",
         ),
         loreHint = "Fierce charging brawler drawn by Savory Beast Treats.",
     ),
@@ -194,7 +194,7 @@ val EXPANDED_CREATURE_DEFINITIONS: Map<EnemyKind, CreatureTamingSpec> = mapOf(
         signature = PetSignatureSpec(
             "Pack Howl", PetSignatureEffect.PACK_HOWL,
             "Howls to rally allies, restoring Stamina and boosting strike ferocity.",
-            cooldownSec = 10.5, accentHex = "#94a3b8",
+            cooldownSec = 28.0, accentHex = "#94a3b8",
         ),
         loreHint = "Pack predator that respects tactical command and a Savory Beast Treat.",
     ),
@@ -210,7 +210,7 @@ val EXPANDED_CREATURE_DEFINITIONS: Map<EnemyKind, CreatureTamingSpec> = mapOf(
         signature = PetSignatureSpec(
             "Territorial Roar", PetSignatureEffect.BEAR_ROAR,
             "Unleashes a thunderous maul & roar that slams nearby foes and bolsters HP.",
-            cooldownSec = 11.0, accentHex = "#92400e",
+            cooldownSec = 30.0, accentHex = "#92400e",
         ),
         loreHint = "Towering real-world grizzly guardian. Test its mettle below 75% HP before calming.",
     ),
@@ -229,7 +229,7 @@ val EXPANDED_CREATURE_DEFINITIONS: Map<EnemyKind, CreatureTamingSpec> = mapOf(
         signature = PetSignatureSpec(
             "Sanctuary Lamp", PetSignatureEffect.LANTERN_WARD,
             "Bathes the player in emerald lantern light, healing HP and restoring Mana.",
-            cooldownSec = 10.5, accentHex = "#4ade80",
+            cooldownSec = 28.0, accentHex = "#4ade80",
         ),
         loreHint = "Wandering forest sprite lured by Moonleaf Herb and gentle arcane focus.",
     ),
@@ -244,7 +244,7 @@ val EXPANDED_CREATURE_DEFINITIONS: Map<EnemyKind, CreatureTamingSpec> = mapOf(
         signature = PetSignatureSpec(
             "Starlight Benediction", PetSignatureEffect.STARLIGHT_HEAL,
             "Calls down gentle starlight, healing both the player and active companions.",
-            cooldownSec = 11.0, accentHex = "#fde047",
+            cooldownSec = 30.0, accentHex = "#fde047",
         ),
         loreHint = "Celestial stag-kin requiring pure arcane affinity and Moonleaf Herbs.",
     ),
@@ -261,7 +261,7 @@ val EXPANDED_CREATURE_DEFINITIONS: Map<EnemyKind, CreatureTamingSpec> = mapOf(
         signature = PetSignatureSpec(
             "Brine Surge", PetSignatureEffect.BRINE_SURGE,
             "Blasts pressurized tidal water that chills and slows enemies at range.",
-            cooldownSec = 9.0, accentHex = "#38bdf8",
+            cooldownSec = 24.0, accentHex = "#38bdf8",
         ),
         loreHint = "Spits pressurized brine bolts. Weaken and secure with a Silken Beast Snare.",
     ),
@@ -277,7 +277,7 @@ val EXPANDED_CREATURE_DEFINITIONS: Map<EnemyKind, CreatureTamingSpec> = mapOf(
         signature = PetSignatureSpec(
             "Prismatic Barrage", PetSignatureEffect.PRISM_SHARD,
             "Fires twin refracted crystal bolts that strike with heightened crit precision.",
-            cooldownSec = 8.5, accentHex = "#67e8f9",
+            cooldownSec = 23.0, accentHex = "#67e8f9",
         ),
         loreHint = "Fires prismatic shards; craves raw Mithril Ore and keen arcane focus.",
     ),
@@ -292,7 +292,7 @@ val EXPANDED_CREATURE_DEFINITIONS: Map<EnemyKind, CreatureTamingSpec> = mapOf(
         signature = PetSignatureSpec(
             "Briar Snare", PetSignatureEffect.BRIAR_SNARE,
             "Whips living brambles to lash nearby foes and slow their pursuit.",
-            cooldownSec = 9.5, accentHex = "#84cc16",
+            cooldownSec = 25.0, accentHex = "#84cc16",
         ),
         loreHint = "Living briar guardian tamed via woodland lore, Magery, and a Runed Binding Sigil.",
     ),
@@ -309,7 +309,7 @@ val EXPANDED_CREATURE_DEFINITIONS: Map<EnemyKind, CreatureTamingSpec> = mapOf(
         signature = PetSignatureSpec(
             "Cinder Volley", PetSignatureEffect.CINDER_SPIT,
             "Hurls searing volcanic embers that scorch enemies in a tight splash.",
-            cooldownSec = 8.5, accentHex = "#fb923c",
+            cooldownSec = 23.0, accentHex = "#fb923c",
         ),
         loreHint = "Volcanic fire-spitter calmed with an Ember-Spice Lure after weakening.",
     ),
@@ -325,7 +325,7 @@ val EXPANDED_CREATURE_DEFINITIONS: Map<EnemyKind, CreatureTamingSpec> = mapOf(
         signature = PetSignatureSpec(
             "Grave Cleave", PetSignatureEffect.BONE_CLEAVE,
             "Sweeps its ancient blade across adjacent foes for heavy melee cleave.",
-            cooldownSec = 9.0, accentHex = "#e2e8f0",
+            cooldownSec = 24.0, accentHex = "#e2e8f0",
         ),
         loreHint = "Animate bone warrior bound back to service using Magery and a Runed Binding Sigil.",
     ),
@@ -345,7 +345,7 @@ val EXPANDED_CREATURE_DEFINITIONS: Map<EnemyKind, CreatureTamingSpec> = mapOf(
         signature = PetSignatureSpec(
             "Gale Swoop", PetSignatureEffect.GALE_SWOOP,
             "Dives with thunderous wings, slamming foes with wind-shear force.",
-            cooldownSec = 8.5, accentHex = "#fcd34d",
+            cooldownSec = 23.0, accentHex = "#fcd34d",
         ),
         loreHint = "Regal highland eagle-lion hybrid. Earn its respect in combat, then calm with patience.",
     ),
@@ -361,7 +361,7 @@ val EXPANDED_CREATURE_DEFINITIONS: Map<EnemyKind, CreatureTamingSpec> = mapOf(
         signature = PetSignatureSpec(
             "Shadow Ambush", PetSignatureEffect.SHADOW_AMBUSH,
             "Phases through gloom to strike for devastating critical shadow damage.",
-            cooldownSec = 8.5, accentHex = "#a855f7",
+            cooldownSec = 23.0, accentHex = "#a855f7",
         ),
         loreHint = "Shadow-realm prowler demanding strong Magery, Tactics, and a Runed Binding Sigil.",
     ),
@@ -378,7 +378,7 @@ val EXPANDED_CREATURE_DEFINITIONS: Map<EnemyKind, CreatureTamingSpec> = mapOf(
         signature = PetSignatureSpec(
             "Frost-Quill Salvo", PetSignatureEffect.FROST_QUILLS,
             "Launches a fan of barbed ice quills that chill and pierce distant enemies.",
-            cooldownSec = 8.5, accentHex = "#93c5fd",
+            cooldownSec = 23.0, accentHex = "#93c5fd",
         ),
         loreHint = "Fierce winged ridge-stalker whose barbed tail fires glacial spines.",
     ),
@@ -395,7 +395,7 @@ val EXPANDED_CREATURE_DEFINITIONS: Map<EnemyKind, CreatureTamingSpec> = mapOf(
         signature = PetSignatureSpec(
             "Scorchwing Breath", PetSignatureEffect.WYVERN_BREATH,
             "Exhales a torrent of caldera fire across multiple foes.",
-            cooldownSec = 9.0, accentHex = "#f97316",
+            cooldownSec = 24.0, accentHex = "#f97316",
         ),
         loreHint = "Apex cinder-drake. Prove martial prowess, weaken below 50% HP, and offer an Ember-Spice Lure.",
     ),
@@ -411,7 +411,7 @@ val EXPANDED_CREATURE_DEFINITIONS: Map<EnemyKind, CreatureTamingSpec> = mapOf(
         signature = PetSignatureSpec(
             "Runic Quake", PetSignatureEffect.RUNE_QUAKE,
             "Smashes the ground to shock nearby enemies and fortify player Armor.",
-            cooldownSec = 10.5, accentHex = "#60a5fa",
+            cooldownSec = 28.0, accentHex = "#60a5fa",
         ),
         loreHint = "Ancient forge colossus. Re-key its rune core with a Mithril Ingot once battered.",
     ),
@@ -426,7 +426,7 @@ val EXPANDED_CREATURE_DEFINITIONS: Map<EnemyKind, CreatureTamingSpec> = mapOf(
         signature = PetSignatureSpec(
             "Purifying Pulse", PetSignatureEffect.PURIFY_PULSE,
             "Radiates silver moonlight that heals the party and restores Mana & Stamina.",
-            cooldownSec = 10.0, accentHex = "#e9d5ff",
+            cooldownSec = 26.0, accentHex = "#e9d5ff",
         ),
         loreHint = "Mystical silver-horned forest sovereign drawn only to pure Magery and Luminous Fey-Pollen.",
     ),
@@ -447,7 +447,7 @@ val EXPANDED_CREATURE_DEFINITIONS: Map<EnemyKind, CreatureTamingSpec> = mapOf(
         signature = PetSignatureSpec(
             "Solar Rebirth", PetSignatureEffect.PHOENIX_REBIRTH,
             "Ignites a golden flame wave that scorches foes and surges player HP & MP.",
-            cooldownSec = 10.5, accentHex = "#fbbf24",
+            cooldownSec = 28.0, accentHex = "#fbbf24",
         ),
         loreHint = "Immortal firebird of the volcanic rim. Temper its blaze below 45% HP and offer Ember-Spice.",
     ),
@@ -464,7 +464,7 @@ val EXPANDED_CREATURE_DEFINITIONS: Map<EnemyKind, CreatureTamingSpec> = mapOf(
         signature = PetSignatureSpec(
             "Sovereign Soul-Drain", PetSignatureEffect.SOUL_DRAIN,
             "Siphons necrotic energy from foes to replenish the player's Health and Mana.",
-            cooldownSec = 9.5, accentHex = "#c084fc",
+            cooldownSec = 25.0, accentHex = "#c084fc",
         ),
         loreHint = "Sovereign necromancer. Shatter below 40% HP and bind with a Sovereign Soul-Seal.",
     ),
@@ -481,7 +481,7 @@ val EXPANDED_CREATURE_DEFINITIONS: Map<EnemyKind, CreatureTamingSpec> = mapOf(
         signature = PetSignatureSpec(
             "Abyssal Maelstrom", PetSignatureEffect.TIDAL_CRUSH,
             "Summons a crushing oceanic torrent that blasts and slows surrounding foes.",
-            cooldownSec = 9.5, accentHex = "#06b6d4",
+            cooldownSec = 25.0, accentHex = "#06b6d4",
         ),
         loreHint = "Primordial sea serpent of the Sunlit Coast. Commands respect only from master anglers and tamers.",
     ),
@@ -497,7 +497,7 @@ val EXPANDED_CREATURE_DEFINITIONS: Map<EnemyKind, CreatureTamingSpec> = mapOf(
         signature = PetSignatureSpec(
             "Magma Cataclysm", PetSignatureEffect.MAGMA_SLAM,
             "Fissures the earth with molten shockwaves for massive AoE melee damage.",
-            cooldownSec = 10.0, accentHex = "#ef4444",
+            cooldownSec = 26.0, accentHex = "#ef4444",
         ),
         loreHint = "Volcanic forge-titan veined with living magma. Re-forged with Mithril Ingots.",
     ),
@@ -514,7 +514,7 @@ val EXPANDED_CREATURE_DEFINITIONS: Map<EnemyKind, CreatureTamingSpec> = mapOf(
         signature = PetSignatureSpec(
             "Astral Aegis", PetSignatureEffect.ASTRAL_AEGIS,
             "Channels starlight beams that strike foes while flooding allies with HP & MP.",
-            cooldownSec = 9.5, accentHex = "#818cf8",
+            cooldownSec = 25.0, accentHex = "#818cf8",
         ),
         loreHint = "Ancient runic star-warden hovering above forgotten vaults. Bound via a Sovereign Soul-Seal.",
     ),
@@ -531,7 +531,7 @@ val EXPANDED_CREATURE_DEFINITIONS: Map<EnemyKind, CreatureTamingSpec> = mapOf(
         signature = PetSignatureSpec(
             "Void-Rift Cataclysm", PetSignatureEffect.VOID_RIFT,
             "Tears open an astral rift that rains arcane lightning across nearby enemies.",
-            cooldownSec = 9.0, accentHex = "#d946ef",
+            cooldownSec = 24.0, accentHex = "#d946ef",
         ),
         loreHint = "Sovereign apex drake of Valenford's outer realms. The ultimate triumph of Grandmaster Taming.",
     ),

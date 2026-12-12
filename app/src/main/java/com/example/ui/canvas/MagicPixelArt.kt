@@ -52,9 +52,62 @@ private fun mpx(
     canvas.drawRect(l, t, r, b, mPaint)
 }
 
+private val CARTOGRAPHY_CHART_TEMPLATES = setOf(
+    "riddle_treasure_scroll",
+    "expedition_chain_ledger",
+    "dungeon_vault_chart",
+    "guild_survey_chart",
+)
+
 fun hasCustomMagicSprite(templateId: String?): Boolean {
     if (templateId == null) return false
-    return isSpellScrollTemplate(templateId)
+    return isSpellScrollTemplate(templateId) || templateId in CARTOGRAPHY_CHART_TEMPLATES
+}
+
+fun drawCartographyChartSprite(
+    canvas: Canvas,
+    templateId: String,
+    ox: Float,
+    oy: Float,
+    p: Float,
+) {
+    when (templateId) {
+        "riddle_treasure_scroll" -> {
+            mpx(canvas, ox, oy, p, 2.2f, 2.4f, 11.6f, 1.8f, "#8b5a2b")
+            mpx(canvas, ox, oy, p, 2.2f, 11.8f, 11.6f, 1.8f, "#8b5a2b")
+            mpx(canvas, ox, oy, p, 3.2f, 4.0f, 9.6f, 8.0f, "#f5deb3")
+            mpx(canvas, ox, oy, p, 3.2f, 4.0f, 1.2f, 8.0f, "#d2b48c")
+            mpx(canvas, ox, oy, p, 6.2f, 5.2f, 3.6f, 1.0f, "#78350f")
+            mpx(canvas, ox, oy, p, 8.6f, 6.2f, 1.2f, 1.6f, "#78350f")
+            mpx(canvas, ox, oy, p, 7.2f, 7.6f, 1.6f, 1.4f, "#78350f")
+            mpx(canvas, ox, oy, p, 7.4f, 9.6f, 1.2f, 1.2f, "#dc2626")
+        }
+        "expedition_chain_ledger" -> {
+            mpx(canvas, ox, oy, p, 2.6f, 2.2f, 10.8f, 11.6f, "#5c3317")
+            mpx(canvas, ox, oy, p, 3.6f, 3.0f, 8.8f, 10.0f, "#8d5b34")
+            mpx(canvas, ox, oy, p, 2.6f, 2.2f, 1.6f, 11.6f, "#fbbf24")
+            mpx(canvas, ox, oy, p, 5.2f, 4.4f, 5.8f, 1.4f, "#fef3c7")
+            mpx(canvas, ox, oy, p, 5.8f, 7.2f, 4.4f, 4.2f, "#fbbf24")
+            mpx(canvas, ox, oy, p, 6.8f, 8.2f, 2.4f, 2.2f, "#dc2626")
+        }
+        "dungeon_vault_chart" -> {
+            mpx(canvas, ox, oy, p, 2.0f, 2.6f, 12.0f, 10.8f, "#475569")
+            mpx(canvas, ox, oy, p, 3.0f, 3.6f, 10.0f, 8.8f, "#cbd5e1")
+            mpx(canvas, ox, oy, p, 4.2f, 4.8f, 3.0f, 2.6f, "#334155")
+            mpx(canvas, ox, oy, p, 8.8f, 4.8f, 3.0f, 2.6f, "#334155")
+            mpx(canvas, ox, oy, p, 6.8f, 6.2f, 2.4f, 4.2f, "#334155")
+            mpx(canvas, ox, oy, p, 9.4f, 9.2f, 2.2f, 2.2f, "#fbbf24")
+        }
+        else -> {
+            // guild_survey_chart
+            mpx(canvas, ox, oy, p, 2.0f, 2.8f, 12.0f, 10.4f, "#0284c7")
+            mpx(canvas, ox, oy, p, 2.8f, 3.6f, 10.4f, 8.8f, "#e0f2fe")
+            mpx(canvas, ox, oy, p, 4.6f, 5.2f, 6.8f, 5.6f, "#38bdf8", alpha = 0.45f)
+            mpx(canvas, ox, oy, p, 7.4f, 4.4f, 1.2f, 7.2f, "#0369a1")
+            mpx(canvas, ox, oy, p, 4.4f, 7.4f, 7.2f, 1.2f, "#0369a1")
+            mpx(canvas, ox, oy, p, 6.8f, 6.8f, 2.4f, 2.4f, "#fbbf24")
+        }
+    }
 }
 
 /**
@@ -271,7 +324,11 @@ fun MagicItemSpriteCanvas(
             val ox = (size.width - p * 16f) * 0.5f
             val oy = (size.height - p * 16f) * 0.5f
             drawIntoCanvas { c ->
-                drawSpellScrollSprite(c.nativeCanvas, templateId, ox, oy, p)
+                if (templateId in CARTOGRAPHY_CHART_TEMPLATES) {
+                    drawCartographyChartSprite(c.nativeCanvas, templateId, ox, oy, p)
+                } else {
+                    drawSpellScrollSprite(c.nativeCanvas, templateId, ox, oy, p)
+                }
             }
         }
         return

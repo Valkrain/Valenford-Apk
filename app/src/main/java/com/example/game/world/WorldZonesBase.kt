@@ -100,6 +100,50 @@ internal fun createDungeonInteriorMap(
     return createMultiChamberDungeonMap(biome, variant, secretOnEast)
 }
 
+internal fun createMinorSiteInteriorMap(
+    biome: BiomeId,
+    isRuin: Boolean,
+    hasHiddenAlcove: Boolean,
+): WorldMap {
+    val floorTile = if (isRuin) TileType.RUINS_FLOOR else TileType.WOOD_FLOOR
+    val runnerTile = if (isRuin) TileType.COBBLE else TileType.CARPET
+    if (!hasHiddenAlcove) {
+        val map = createInteriorMap(13, 13, floorTile, runnerTile, biome)
+        if (isRuin) {
+            map.tiles[5][2] = TileType.WALL
+            map.tiles[5][10] = TileType.WALL
+        }
+        return map
+    }
+
+    val width = 15
+    val height = 13
+    val tiles = Array(height) { Array(width) { TileType.WALL } }
+    val biomes = Array(height) { Array(width) { biome } }
+
+    for (y in 1 until height - 1) {
+        for (x in 1..10) {
+            tiles[y][x] = if (abs(x - 7) <= 1 && y in 2..(height - 2)) runnerTile else floorTile
+        }
+    }
+    // Exit doorway at (7, 12)
+    tiles[12][7] = TileType.WOOD_FLOOR
+
+    // Hidden alcove chamber behind x = 11 wall, breached through CRACKED_WALL at (11, 6)
+    for (y in 4..8) {
+        for (x in 12..13) {
+            tiles[y][x] = runnerTile
+        }
+    }
+    tiles[6][11] = floorTile // Occupied by CRACKED_WALL node
+
+    if (isRuin) {
+        tiles[5][2] = TileType.WALL
+        tiles[5][9] = TileType.WALL
+    }
+    return WorldMap(width, height, tiles, biomes)
+}
+
 internal fun carveSecretEnclosure(
     tiles: Array<Array<TileType>>,
     cx: Int,

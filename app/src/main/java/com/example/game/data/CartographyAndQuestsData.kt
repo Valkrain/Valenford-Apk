@@ -103,9 +103,16 @@ fun rollExplorationEventDrop(
 
     val mapChance = getCartographyTreasureChance(cartographyLevel)
     if (Random.nextDouble() < mapChance) {
-        val mapItem = createItemFromTemplate("treasure_map", 1)
+        val chartRoll = Random.nextDouble()
+        val (tplId, label) = when {
+            chartRoll < 0.18 && cartographyLevel >= 12.0 -> "dungeon_vault_chart" to "Dungeon Vault Chart"
+            chartRoll < 0.44 -> "riddle_treasure_scroll" to "Encrypted Riddle Scroll"
+            chartRoll < 0.62 -> "guild_survey_chart" to "Surveyor's Chart"
+            else -> "treasure_map" to (if (dayPhase == DayPhase.NIGHT) "Starlit Treasure Map" else "Chartered Treasure Map")
+        }
+        val mapItem = createItemFromTemplate(tplId, 1)
         return ExplorationEventFind(
-            label = if (dayPhase == DayPhase.NIGHT) "Starlit Treasure Map" else "Chartered Treasure Map",
+            label = label,
             gold = 8 + Random.nextInt(14),
             items = listOf(mapItem),
             colorHex = "#fbbf24",
@@ -842,6 +849,27 @@ fun getEffectiveBuffModifiers(buffs: List<TimedBuff>?, isDarkHours: Boolean = fa
                 speedMult += 0.10
                 fireImmune = true
                 frostImmune = true
+                elementalResist += 0.15
+            }
+            BuffKind.SHRINE_SYLVAN -> {
+                speedMult += 0.10
+                stamRegenMult += 0.25
+                gatherLuckBonus += 0.20
+            }
+            BuffKind.SHRINE_TIDEWARD -> {
+                elementalResist += 0.20
+                frostImmune = true
+                treasureLuckBonus += 0.18
+            }
+            BuffKind.SHRINE_CRUCIBLE -> {
+                dmgMult += 0.12
+                fireImmune = true
+                armorBonus += 6
+            }
+            BuffKind.SHRINE_SANCTIFIED -> {
+                spellMult += 0.14
+                mpRegenMult += 0.25
+                critBonus += 0.08
                 elementalResist += 0.15
             }
         }

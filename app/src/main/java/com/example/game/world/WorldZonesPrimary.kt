@@ -25,23 +25,29 @@ internal fun generateValenfordZone(rng: SeededRng): ZoneData {
 
     carveWindingRoad(tiles, 190, 174, 190, 9, 0.5)
     carveWindingRoad(tiles, 206, 190, 371, 190, 1.3)
-    carveWindingRoad(tiles, 190, 206, 190, 371, 2.1)
-    carveWindingRoad(tiles, 174, 190, 46, 190, 2.9)
+    carveWindingRoad(tiles, 190, 220, 190, 371, 2.1)
+    carveWindingRoad(tiles, 159, 190, 46, 190, 2.9)
 
     for (y in 176..204) {
         for (x in 176..204) {
             tiles[y][x] = if (x in 178..187 && y in 177..187) TileType.FORGE_FLOOR else TileType.COBBLE
         }
     }
-    for (x in 174..206) {
+    // Expanded Western & Southern Town Wards (enclosing Tannery & Tavern inside Valenford)
+    for (y in 188..192) for (x in 160..176) tiles[y][x] = TileType.COBBLE
+    for (y in 180..187) for (x in 163..176) tiles[y][x] = TileType.COBBLE
+    for (y in 205..219) for (x in 188..192) tiles[y][x] = TileType.COBBLE
+    for (y in 205..217) for (x in 178..187) tiles[y][x] = TileType.COBBLE
+
+    for (x in 160..206) {
         if (abs(x - 190) > 2) {
             tiles[174][x] = TileType.WALL
-            tiles[206][x] = TileType.WALL
+            tiles[219][x] = TileType.WALL
         }
     }
-    for (y in 174..206) {
+    for (y in 174..219) {
         if (abs(y - 190) > 2) {
-            tiles[y][174] = TileType.WALL
+            tiles[y][160] = TileType.WALL
             tiles[y][206] = TileType.WALL
         }
     }
@@ -96,14 +102,45 @@ internal fun generateValenfordZone(rng: SeededRng): ZoneData {
         spawnX = 6.0, spawnY = 10.2, exitDoorX = 6.0, exitDoorY = 12.0, ambientRgb = Triple(144, 158, 166),
     ))
 
-    // Cobble yards & path connections for the 3 new Valenford town buildings
+    z.addBuilding(BuildingPortal(
+        id = "bldg_val_mill_ruin", name = "Silverwind Old Millhouse Ruins", subtitle = "Weathered Flour Mill",
+        kind = BuildingKind.STONE_RUIN, interiorId = "interior_val_mill_ruin", zoneId = BiomeId.VALENFORD,
+        overworldX = 116, overworldY = 246, doorX = 116, doorY = 248,
+        interiorMap = createMinorSiteInteriorMap(BiomeId.VALENFORD, isRuin = true, hasHiddenAlcove = true),
+        spawnX = 7.0, spawnY = 10.2, exitDoorX = 7.0, exitDoorY = 12.0, ambientRgb = Triple(138, 138, 128),
+        isMinorSite = true, discoveryChronicleId = "chronicle_minor_val_mill",
+    ))
+    z.addBuilding(BuildingPortal(
+        id = "bldg_val_shepherd_shack", name = "Westfield Shepherd's Shack", subtitle = "Old Tomas's Fold",
+        kind = BuildingKind.HERMIT_SHACK, interiorId = "interior_val_shepherd_shack", zoneId = BiomeId.VALENFORD,
+        overworldX = 64, overworldY = 216, doorX = 64, doorY = 218,
+        interiorMap = createMinorSiteInteriorMap(BiomeId.VALENFORD, isRuin = false, hasHiddenAlcove = false),
+        spawnX = 6.0, spawnY = 10.2, exitDoorX = 6.0, exitDoorY = 12.0, ambientRgb = Triple(164, 144, 118),
+        isMinorSite = true, discoveryChronicleId = "chronicle_minor_val_shepherd", rumorLeadId = "rumor_minor_val_shepherd",
+    ))
+    z.addBuilding(BuildingPortal(
+        id = "bldg_val_watch_leanto", name = "Mossbank Watchman's Lean-to", subtitle = "Border Patrol Shelter",
+        kind = BuildingKind.WOODLAND_HUT, interiorId = "interior_val_watch_leanto", zoneId = BiomeId.VALENFORD,
+        overworldX = 284, overworldY = 274, doorX = 284, doorY = 276,
+        interiorMap = createMinorSiteInteriorMap(BiomeId.VALENFORD, isRuin = false, hasHiddenAlcove = false),
+        spawnX = 6.0, spawnY = 10.2, exitDoorX = 6.0, exitDoorY = 12.0, ambientRgb = Triple(156, 148, 126),
+        isMinorSite = true, discoveryChronicleId = "chronicle_minor_val_leanto",
+    ))
+
+    // Yards & path connections for Tavern, Tannery, Silverwind Brook Angler Shack, and Minor Sites
     for (y in 209..216) for (x in 179..188) if (tiles[y][x] != TileType.WALL) tiles[y][x] = TileType.COBBLE
-    for (y in 180..189) for (x in 163..172) if (tiles[y][x] != TileType.WALL) tiles[y][x] = TileType.DIRT
+    for (y in 180..189) for (x in 163..172) if (tiles[y][x] != TileType.WALL) tiles[y][x] = TileType.COBBLE
     for (y in 255..264) for (x in 158..166) if (tiles[y][x] != TileType.WATER) tiles[y][x] = TileType.DIRT
-    carveWindingRoad(tiles, 189, 214, 162, 260, 1.7)
+    carveWindingRoad(tiles, 189, 220, 162, 260, 1.7)
     for (y in 209..216) for (x in 178..187) z.markOcc(x, y)
     for (y in 180..188) for (x in 162..170) z.markOcc(x, y)
     for (y in 255..263) for (x in 158..166) z.markOcc(x, y)
+    for ((mx, my) in listOf(116 to 246, 64 to 216, 284 to 274)) {
+        for (sy in (my - 3)..(my + 4)) for (sx in (mx - 3)..(mx + 3)) z.markOcc(sx, sy)
+        for (sy in (my + 1)..(my + 3)) for (sx in (mx - 1)..(mx + 1)) {
+            if (tiles[sy][sx] == TileType.GRASS) tiles[sy][sx] = TileType.DIRT
+        }
+    }
 
     z.nodes += listOf(
         // Valenford Guild Smithy (interior_smithy)
@@ -156,6 +193,26 @@ internal fun generateValenfordZone(rng: SeededRng): ZoneData {
         WorldNode("node_angler_basin", NodeKind.WATER_BASIN, "Brook-Water Livewell Basin", 9.5, 7.5, 999.0, 999.0, 0.0, BiomeId.VALENFORD, true, interiorId = "interior_angler_shack"),
         WorldNode("node_angler_supply", NodeKind.SUPPLY_CHEST, "Barnaby's Bait & Tackle Chest", 6.0, 2.5, 1.0, 1.0, 0.0, BiomeId.VALENFORD, true, interiorId = "interior_angler_shack"),
 
+        // Silverwind Old Millhouse Ruins (interior_val_mill_ruin)
+        WorldNode("lectern_minor_val_mill", NodeKind.LORE_LECTERN, "Silverwind Miller's Ledger", 4.0, 3.0, 999.0, 999.0, 0.0, BiomeId.VALENFORD, true, interiorId = "interior_val_mill_ruin", loreBookId = "book_minor_val_mill"),
+        WorldNode("supply_minor_val_mill", NodeKind.SUPPLY_CHEST, "Crumbled Grain Sack Crate", 8.5, 3.5, 1.0, 1.0, 0.0, BiomeId.VALENFORD, true, interiorId = "interior_val_mill_ruin"),
+        WorldNode("cracked_minor_val_mill", NodeKind.CRACKED_WALL, "Fractured Sluice Mortar", 11.0, 6.0, 24.0, 24.0, 0.0, BiomeId.VALENFORD, true, interiorId = "interior_val_mill_ruin"),
+        WorldNode("chest_minor_val_mill", NodeKind.TREASURE_CHEST, "Miller's Cellar Coffer", 13.0, 6.0, 1.0, 1.0, 0.0, BiomeId.VALENFORD, true, interiorId = "interior_val_mill_ruin", lockDifficulty = 1),
+        WorldNode("ore_minor_val_mill", NodeKind.ORE_COPPER, "Exposed Brookside Copper", 13.0, 8.0, 30.0, 30.0, 0.0, BiomeId.VALENFORD, true, interiorId = "interior_val_mill_ruin"),
+
+        // Westfield Shepherd's Shack (interior_val_shepherd_shack)
+        WorldNode("hearth_minor_val_shepherd", NodeKind.COOKING_HEARTH, "Shepherd's Peat Hearth", 3.5, 3.5, 999.0, 999.0, 0.0, BiomeId.VALENFORD, true, interiorId = "interior_val_shepherd_shack", stationDiscipline = "cooking"),
+        WorldNode("basin_minor_val_shepherd", NodeKind.WATER_BASIN, "Pasture Spring Cask", 9.5, 4.0, 999.0, 999.0, 0.0, BiomeId.VALENFORD, true, interiorId = "interior_val_shepherd_shack"),
+        WorldNode("book_minor_val_shepherd", NodeKind.BOOKSHELF, "Westfield Pasture & Flock Log", 3.0, 7.5, 999.0, 999.0, 0.0, BiomeId.VALENFORD, true, interiorId = "interior_val_shepherd_shack", loreBookId = "book_minor_val_shepherd"),
+        WorldNode("bed_minor_val_shepherd", NodeKind.REST_BED, "Shepherd's Spare Cot", 9.5, 7.5, 999.0, 999.0, 0.0, BiomeId.VALENFORD, true, interiorId = "interior_val_shepherd_shack"),
+        WorldNode("supply_minor_val_shepherd", NodeKind.SUPPLY_CHEST, "Fold Provision Barrel", 6.0, 2.5, 1.0, 1.0, 0.0, BiomeId.VALENFORD, true, interiorId = "interior_val_shepherd_shack"),
+
+        // Mossbank Watchman's Lean-to (interior_val_watch_leanto)
+        WorldNode("bench_minor_val_leanto", NodeKind.CRAFTING_BENCH, "Warden Repair Bench", 3.5, 4.0, 999.0, 999.0, 0.0, BiomeId.VALENFORD, true, interiorId = "interior_val_watch_leanto"),
+        WorldNode("bed_minor_val_leanto", NodeKind.REST_BED, "Patrolman's Dry Cot", 9.5, 4.0, 999.0, 999.0, 0.0, BiomeId.VALENFORD, true, interiorId = "interior_val_watch_leanto"),
+        WorldNode("book_minor_val_leanto", NodeKind.BOOKSHELF, "Mossbank Road-Warden's Roster", 3.0, 7.5, 999.0, 999.0, 0.0, BiomeId.VALENFORD, true, interiorId = "interior_val_watch_leanto", loreBookId = "book_minor_val_leanto"),
+        WorldNode("supply_minor_val_leanto", NodeKind.SUPPLY_CHEST, "Spare Lantern Crate", 9.5, 7.5, 1.0, 1.0, 0.0, BiomeId.VALENFORD, true, interiorId = "interior_val_watch_leanto"),
+
         // Overworld Valenford Plaza & Waystone
         WorldNode("node_bounty_board_val", NodeKind.BOUNTY_BOARD, "Valenford Bounty Board", 187.0, 189.0, 999.0, 999.0, 0.0, BiomeId.VALENFORD, true),
         WorldNode("waystone_valenford_west", NodeKind.WAYSTONE, "Westfield Crossroads Waystone", 52.0, 186.0, 999.0, 999.0, 0.0, BiomeId.VALENFORD, true),
@@ -166,8 +223,8 @@ internal fun generateValenfordZone(rng: SeededRng): ZoneData {
         Triple("lantern_sq_nw", 186, 187), Triple("lantern_sq_ne", 194, 187),
         Triple("lantern_sq_sw", 186, 193), Triple("lantern_sq_se", 194, 193),
         Triple("lantern_gate_n1", 187, 173), Triple("lantern_gate_n2", 193, 173),
-        Triple("lantern_gate_s1", 187, 207), Triple("lantern_gate_s2", 193, 207),
-        Triple("lantern_gate_w1", 173, 187), Triple("lantern_gate_w2", 173, 193),
+        Triple("lantern_gate_s1", 187, 220), Triple("lantern_gate_s2", 193, 220),
+        Triple("lantern_gate_w1", 159, 187), Triple("lantern_gate_w2", 159, 193),
         Triple("lantern_gate_e1", 207, 187), Triple("lantern_gate_e2", 207, 193),
         Triple("lantern_tavern_door", 185, 214),
         Triple("lantern_tannery_door", 169, 185),
@@ -191,6 +248,7 @@ internal fun generateValenfordZone(rng: SeededRng): ZoneData {
         NPC("npc_merrick", "Watchman Merrick", role = NpcRole.GUARD, x = 191.0, y = 204.0, homeX = 191.0, homeY = 204.0, patrolRadius = 3.2, facing = Direction.S, shirtColor = "#334155", hairColor = "#3b2416", skinColor = "#dfb08c", zoneId = BiomeId.VALENFORD),
         NPC("npc_healer_val_field", "Wandering Healer Talia", role = NpcRole.HEALER, x = 102.0, y = 186.0, homeX = 102.0, homeY = 186.0, patrolRadius = 5.0, facing = Direction.E, shirtColor = "#cbd5e1", hairColor = "#6b4226", skinColor = "#dfb08c", zoneId = BiomeId.VALENFORD),
         NPC("npc_crier", "Herald Rowan", role = NpcRole.HERALD, x = 192.0, y = 188.0, homeX = 192.0, homeY = 188.0, patrolRadius = 1.8, facing = Direction.SW, shirtColor = "#8f6b24", hairColor = "#4a3525", skinColor = "#f2cbb0", zoneId = BiomeId.VALENFORD),
+        NPC("npc_tomas_shepherd", "Old Shepherd Tomas", role = NpcRole.HERMIT, x = 6.5, y = 4.5, homeX = 6.5, homeY = 4.5, patrolRadius = 1.1, facing = Direction.S, shirtColor = "#78716c", hairColor = "#cbd5e1", skinColor = "#dfb08c", questId = "westfield_wolf_scare", interiorId = "interior_val_shepherd_shack", zoneId = BiomeId.VALENFORD),
     )
     z.markOcc(189, 176)
     z.markOcc(192, 188)
@@ -201,6 +259,7 @@ internal fun generateValenfordZone(rng: SeededRng): ZoneData {
     z.landmarks += listOf(
         Landmark("lm_valenford", "Valenford Capital Plaza", 190, 190, 18, BiomeId.VALENFORD, discovered = true),
         Landmark("lm_hearthstone_tavern", "The Hearthstone Tavern", 182, 214, 10, BiomeId.VALENFORD, discovered = true),
+        Landmark("lm_fenna_tannery", "Fenna's Leather & Loom", 166, 185, 10, BiomeId.VALENFORD, discovered = false),
         Landmark("lm_barnaby_brook", "Barnaby's Silverwind Dock", 162, 260, 12, BiomeId.VALENFORD, discovered = false),
         Landmark("lm_westfield", "Westfield Meadow", 52, 188, 14, BiomeId.VALENFORD, discovered = false),
     )
@@ -209,7 +268,7 @@ internal fun generateValenfordZone(rng: SeededRng): ZoneData {
     for (i in 0 until 2400) {
         val x = floor(rng.next() * (MAP_SIZE - 10)).toInt() + 5
         val y = floor(rng.next() * (MAP_SIZE - 10)).toInt() + 5
-        if (x in 160..210 && y in 170..218) continue
+        if (x in 157..210 && y in 170..223) continue
         if (x in 156..168 && y in 252..266) continue
         if (!z.isClear(x, y)) continue
         val r = rng.next()
@@ -266,6 +325,10 @@ internal fun generateValenfordZone(rng: SeededRng): ZoneData {
     listOf(108 to 156, 258 to 164, 152 to 274, 242 to 278, 304 to 108).forEach { (fx, fy) ->
         z.spawnEnemy(EnemyKind.PEREGRINE_FALCON, "Peregrine Falcon", fx.toDouble(), fy.toDouble(), 38.0, 7.0, 2.6, listOf("cured_hide", "roasted_venison"), 3 to 7, disposition = CreatureDisposition.NEUTRAL, wanderRadius = 7.0)
     }
+    listOf(46 to 232, 58 to 152).forEach { (wx, wy) ->
+        z.spawnEnemy(EnemyKind.WOLF, "Stray Pasture Wolf", wx.toDouble(), wy.toDouble(), 44.0, 7.0, 2.6, listOf("cured_hide", "roasted_venison"), 5 to 11, disposition = CreatureDisposition.HOSTILE, wanderRadius = 5.0)
+    }
+    z.spawnEnemy(EnemyKind.BOAR, "Wild Pasture Boar", 74.0, 248.0, 56.0, 9.0, 2.35, listOf("roasted_venison", "cured_hide"), 5 to 12, disposition = CreatureDisposition.NEUTRAL, wanderRadius = 5.0)
 
     z.spawnEnemy(
         EnemyKind.STAG, "Aurelius the Gilded Monarch", 78.0, 96.0, 135.0, 14.0, 2.65,
@@ -324,6 +387,30 @@ internal fun generateWoodsZone(rng: SeededRng): ZoneData {
         interiorMap = createDungeonInteriorMap(BiomeId.WOODS, DungeonVariant.SANCTUM),
         spawnX = 7.0, spawnY = 12.2, exitDoorX = 7.0, exitDoorY = 14.0, ambientRgb = Triple(128, 168, 178), isSecret = true, discovered = false,
     ))
+    z.addBuilding(BuildingPortal(
+        id = "bldg_woods_hermit_hut", name = "Fernhollow Woodsman's Hut", subtitle = "Garret's Yew Cabin",
+        kind = BuildingKind.WOODLAND_HUT, interiorId = "interior_woods_hermit_hut", zoneId = BiomeId.WOODS,
+        overworldX = 76, overworldY = 272, doorX = 76, doorY = 274,
+        interiorMap = createMinorSiteInteriorMap(BiomeId.WOODS, isRuin = false, hasHiddenAlcove = false),
+        spawnX = 6.0, spawnY = 10.2, exitDoorX = 6.0, exitDoorY = 12.0, ambientRgb = Triple(144, 162, 134),
+        isMinorSite = true, discoveryChronicleId = "chronicle_minor_woods_hermit", rumorLeadId = "rumor_minor_woods_hermit",
+    ))
+    z.addBuilding(BuildingPortal(
+        id = "bldg_woods_shrine_ruin", name = "Sylvan Waystone Ruin", subtitle = "Overgrown Grove Altar",
+        kind = BuildingKind.STONE_RUIN, interiorId = "interior_woods_shrine_ruin", zoneId = BiomeId.WOODS,
+        overworldX = 292, overworldY = 292, doorX = 292, doorY = 294,
+        interiorMap = createMinorSiteInteriorMap(BiomeId.WOODS, isRuin = true, hasHiddenAlcove = false),
+        spawnX = 6.0, spawnY = 10.2, exitDoorX = 6.0, exitDoorY = 12.0, ambientRgb = Triple(118, 162, 138),
+        isMinorSite = true, discoveryChronicleId = "chronicle_minor_woods_shrine",
+    ))
+    z.addBuilding(BuildingPortal(
+        id = "bldg_woods_trapper_shack", name = "Briarbrook Trapper's Shack", subtitle = "Abandoned Peltry Camp",
+        kind = BuildingKind.HERMIT_SHACK, interiorId = "interior_woods_trapper_shack", zoneId = BiomeId.WOODS,
+        overworldX = 118, overworldY = 52, doorX = 118, doorY = 54,
+        interiorMap = createMinorSiteInteriorMap(BiomeId.WOODS, isRuin = false, hasHiddenAlcove = true),
+        spawnX = 7.0, spawnY = 10.2, exitDoorX = 7.0, exitDoorY = 12.0, ambientRgb = Triple(138, 146, 128),
+        isMinorSite = true, discoveryChronicleId = "chronicle_minor_woods_trapper",
+    ))
 
     z.nodes += listOf(
         // Timberwatch Ranger Tower furnished hub
@@ -342,6 +429,27 @@ internal fun generateWoodsZone(rng: SeededRng): ZoneData {
         // Starlight Sanctum secret cave
         WorldNode("chest_woods_secret", NodeKind.TREASURE_CHEST, "Fey Starlight Coffer", 7.0, 3.0, 1.0, 1.0, 0.0, BiomeId.WOODS, true, "interior_woods_secret", lockDifficulty = 2),
         WorldNode("herb_woods_secret", NodeKind.HERB_PATCH, "Luminous Starleaf", 3.0, 7.0, 15.0, 15.0, 0.0, BiomeId.WOODS, false, "interior_woods_secret"),
+
+        // Fernhollow Woodsman's Hut (interior_woods_hermit_hut)
+        WorldNode("bench_minor_woods_hermit", NodeKind.CRAFTING_BENCH, "Yew Stave Carving Bench", 3.5, 4.0, 999.0, 999.0, 0.0, BiomeId.WOODS, true, "interior_woods_hermit_hut"),
+        WorldNode("hearth_minor_woods_hermit", NodeKind.COOKING_HEARTH, "Pine-Smoke Cabin Hearth", 9.5, 3.5, 999.0, 999.0, 0.0, BiomeId.WOODS, true, "interior_woods_hermit_hut", stationDiscipline = "cooking"),
+        WorldNode("book_minor_woods_hermit", NodeKind.BOOKSHELF, "Garret's Yew-Seasoning Notes", 3.0, 7.5, 999.0, 999.0, 0.0, BiomeId.WOODS, true, "interior_woods_hermit_hut", loreBookId = "book_minor_woods_hermit"),
+        WorldNode("bed_minor_woods_hermit", NodeKind.REST_BED, "Garret's Moss-Quilt Bunk", 9.5, 7.5, 999.0, 999.0, 0.0, BiomeId.WOODS, true, "interior_woods_hermit_hut"),
+        WorldNode("basin_minor_woods_hermit", NodeKind.WATER_BASIN, "Cabin Rainwater Barrel", 6.0, 2.5, 999.0, 999.0, 0.0, BiomeId.WOODS, true, "interior_woods_hermit_hut"),
+
+        // Sylvan Waystone Ruin (interior_woods_shrine_ruin)
+        WorldNode("shrine_minor_woods_sylvan", NodeKind.SHRINE, "Sylvan Waystone Shrine", 6.0, 3.5, 999.0, 999.0, 0.0, BiomeId.WOODS, true, "interior_woods_shrine_ruin"),
+        WorldNode("lectern_minor_woods_shrine", NodeKind.LORE_LECTERN, "Stele of the Green Waystone", 3.0, 7.5, 999.0, 999.0, 0.0, BiomeId.WOODS, true, "interior_woods_shrine_ruin", loreBookId = "book_minor_woods_shrine"),
+        WorldNode("herb_minor_woods_shrine", NodeKind.HERB_PATCH, "Wild Grove Moonleaf", 9.5, 7.5, 15.0, 15.0, 0.0, BiomeId.WOODS, false, "interior_woods_shrine_ruin"),
+        WorldNode("chest_minor_woods_shrine", NodeKind.TREASURE_CHEST, "Moss-Draped Offering Chest", 9.5, 3.5, 1.0, 1.0, 0.0, BiomeId.WOODS, true, "interior_woods_shrine_ruin", lockDifficulty = 1),
+
+        // Briarbrook Trapper's Shack (interior_woods_trapper_shack)
+        WorldNode("bench_minor_woods_trapper", NodeKind.CRAFTING_BENCH, "Trapper's Snare Bench", 3.5, 4.0, 999.0, 999.0, 0.0, BiomeId.WOODS, true, "interior_woods_trapper_shack"),
+        WorldNode("book_minor_woods_trapper", NodeKind.BOOKSHELF, "Briarbrook Trapper's Tally", 3.5, 7.5, 999.0, 999.0, 0.0, BiomeId.WOODS, true, "interior_woods_trapper_shack", loreBookId = "book_minor_woods_trapper"),
+        WorldNode("supply_minor_woods_trapper", NodeKind.SUPPLY_CHEST, "Abandoned Pelt Sack", 8.5, 3.5, 1.0, 1.0, 0.0, BiomeId.WOODS, true, "interior_woods_trapper_shack"),
+        WorldNode("cracked_minor_woods_trapper", NodeKind.CRACKED_WALL, "Cracked Root-Cellar Stone", 11.0, 6.0, 24.0, 24.0, 0.0, BiomeId.WOODS, true, "interior_woods_trapper_shack"),
+        WorldNode("chest_minor_woods_trapper", NodeKind.TREASURE_CHEST, "Fennick's Hidden Lockbox", 13.0, 6.0, 1.0, 1.0, 0.0, BiomeId.WOODS, true, "interior_woods_trapper_shack", lockDifficulty = 2),
+        WorldNode("herb_minor_woods_trapper", NodeKind.HERB_PATCH, "Cellar Shadeleaf", 13.0, 8.0, 15.0, 15.0, 0.0, BiomeId.WOODS, false, "interior_woods_trapper_shack"),
     )
     z.addDungeonInteractiveSuite(
         DungeonSuiteConfig(
@@ -366,6 +474,12 @@ internal fun generateWoodsZone(rng: SeededRng): ZoneData {
     for (sy in 38..56) for (sx in 54..70) z.markOcc(sx, sy)
     for (sy in 106..114) for (sx in 292..300) z.markOcc(sx, sy)
     for (sy in 126..134) for (sx in 92..100) z.markOcc(sx, sy)
+    for ((mx, my) in listOf(76 to 272, 292 to 292, 118 to 52)) {
+        for (sy in (my - 3)..(my + 4)) for (sx in (mx - 3)..(mx + 3)) z.markOcc(sx, sy)
+        for (sy in (my + 1)..(my + 3)) for (sx in (mx - 1)..(mx + 1)) {
+            if (tiles[sy][sx] == TileType.FOREST_FLOOR || tiles[sy][sx] == TileType.GRASS) tiles[sy][sx] = TileType.DIRT
+        }
+    }
 
     z.nodes += listOf(
         WorldNode("node_shrine_woods", NodeKind.SHRINE, "Ancient Grove Shrine", 190.0, 52.0, 999.0, 999.0, 0.0, BiomeId.WOODS, true),
@@ -391,6 +505,7 @@ internal fun generateWoodsZone(rng: SeededRng): ZoneData {
         NPC("npc_yara_woods", "Trapper Yara", role = NpcRole.MERCHANT, x = 186.0, y = 174.0, homeX = 186.0, homeY = 174.0, patrolRadius = 1.4, facing = Direction.S, shirtColor = "#2d5c3b", hairColor = "#5c2c16", skinColor = "#d9a47e", opensMarket = MarketKind.ARMORY, zoneId = BiomeId.WOODS),
         NPC("npc_kaelen_woods", "Watch-Scout Kaelen", role = NpcRole.SCOUT, x = 6.5, y = 6.5, homeX = 6.5, homeY = 6.5, patrolRadius = 1.3, facing = Direction.S, shirtColor = "#2b4d34", hairColor = "#4a3222", skinColor = "#d69d76", interiorId = "interior_woods_tower", zoneId = BiomeId.WOODS),
         NPC("npc_rowan_timberwatch", "Fletcher Rowan", role = NpcRole.MERCHANT, x = 9.0, y = 7.5, homeX = 9.0, homeY = 7.5, patrolRadius = 1.2, facing = Direction.W, shirtColor = "#1f4f32", hairColor = "#7c4722", skinColor = "#dfb08c", opensMarket = MarketKind.ARMORY, interiorId = "interior_woods_tower", zoneId = BiomeId.WOODS),
+        NPC("npc_garret_woodsman", "Old Woodsman Garret", role = NpcRole.HERMIT, x = 6.5, y = 4.5, homeX = 6.5, homeY = 4.5, patrolRadius = 1.1, facing = Direction.S, shirtColor = "#14532d", hairColor = "#9ca3af", skinColor = "#d9a47e", questId = "fernhollow_yew_wards", interiorId = "interior_woods_hermit_hut", zoneId = BiomeId.WOODS),
     )
     z.markOcc(186, 174)
 
@@ -485,6 +600,12 @@ internal fun generateWoodsZone(rng: SeededRng): ZoneData {
         listOf("elderwood_venison_stew", "fey_dust", "treasure_map", "silken_snare"), 42 to 72,
         wanderRadius = 4.5, isElite = true, eliteId = "elite_fenris_alpha", eliteTitle = "Apex Terror of Whispering Woods",
     )
+    z.spawnEnemy(
+        EnemyKind.THORN_SPRITE, "Moss-Bound Treant Stalker", 6.0, 5.5, 145.0, 16.0, 2.3,
+        listOf("yew_timber", "fey_dust", "arcane_herb", "treasure_map"), 30 to 55,
+        interiorId = "interior_woods_shrine_ruin", wanderRadius = 1.8, isElite = true,
+        eliteId = "elite_woods_treant_stalker", eliteTitle = "Guardian of the Sylvan Waystone",
+    )
 
     return z.build()
 }
@@ -542,6 +663,22 @@ internal fun generateIroncragZone(rng: SeededRng): ZoneData {
         interiorMap = createDungeonInteriorMap(BiomeId.IRONCRAG, DungeonVariant.SANCTUM),
         spawnX = 7.0, spawnY = 12.2, exitDoorX = 7.0, exitDoorY = 14.0, ambientRgb = Triple(134, 152, 168), isSecret = true, discovered = false,
     ))
+    z.addBuilding(BuildingPortal(
+        id = "bldg_ironcrag_assay_shack", name = "Old Assay Office Shack", subtitle = "Halvard's Claim House",
+        kind = BuildingKind.HERMIT_SHACK, interiorId = "interior_ironcrag_assay_shack", zoneId = BiomeId.IRONCRAG,
+        overworldX = 78, overworldY = 240, doorX = 78, doorY = 242,
+        interiorMap = createMinorSiteInteriorMap(BiomeId.IRONCRAG, isRuin = false, hasHiddenAlcove = false),
+        spawnX = 6.0, spawnY = 10.2, exitDoorX = 6.0, exitDoorY = 12.0, ambientRgb = Triple(160, 140, 122),
+        isMinorSite = true, discoveryChronicleId = "chronicle_minor_ironcrag_assay", rumorLeadId = "rumor_minor_ironcrag_assay",
+    ))
+    z.addBuilding(BuildingPortal(
+        id = "bldg_ironcrag_quarry_ruin", name = "Golem-Shattered Quarry Ruin", subtitle = "Overrun Clan Outpost",
+        kind = BuildingKind.STONE_RUIN, interiorId = "interior_ironcrag_quarry_ruin", zoneId = BiomeId.IRONCRAG,
+        overworldX = 310, overworldY = 94, doorX = 310, doorY = 96,
+        interiorMap = createMinorSiteInteriorMap(BiomeId.IRONCRAG, isRuin = true, hasHiddenAlcove = true),
+        spawnX = 7.0, spawnY = 10.2, exitDoorX = 7.0, exitDoorY = 12.0, ambientRgb = Triple(132, 140, 152),
+        isMinorSite = true, discoveryChronicleId = "chronicle_minor_ironcrag_quarry",
+    ))
 
     z.nodes += listOf(
         // Eastern Watchtower Highland Garrison furnished hub
@@ -561,6 +698,20 @@ internal fun generateIroncragZone(rng: SeededRng): ZoneData {
         // Smuggler's Secret Vault
         WorldNode("ore_iron_secret", NodeKind.ORE_MITHRIL, "Smuggled Mithril Cluster", 11.0, 6.0, 70.0, 70.0, 0.0, BiomeId.IRONCRAG, true, "interior_ironcrag_secret"),
         WorldNode("chest_iron_secret", NodeKind.TREASURE_CHEST, "Sealed Smuggler Strongbox", 7.0, 3.0, 1.0, 1.0, 0.0, BiomeId.IRONCRAG, true, "interior_ironcrag_secret", lockDifficulty = 3),
+
+        // Old Assay Office Shack (interior_ironcrag_assay_shack)
+        WorldNode("anvil_minor_iron_assay", NodeKind.ANVIL_FORGE, "Halvard's Assay Anvil", 3.5, 4.0, 999.0, 999.0, 0.0, BiomeId.IRONCRAG, true, "interior_ironcrag_assay_shack"),
+        WorldNode("bench_minor_iron_assay", NodeKind.CRAFTING_BENCH, "Ore Scale & Rivet Bench", 9.5, 4.0, 999.0, 999.0, 0.0, BiomeId.IRONCRAG, true, "interior_ironcrag_assay_shack"),
+        WorldNode("book_minor_iron_assay", NodeKind.BOOKSHELF, "Halvard's Crag Assay Ledger", 3.0, 7.5, 999.0, 999.0, 0.0, BiomeId.IRONCRAG, true, "interior_ironcrag_assay_shack", loreBookId = "book_minor_ironcrag_assay"),
+        WorldNode("bed_minor_iron_assay", NodeKind.REST_BED, "Assayer's Field Bunk", 9.5, 7.5, 999.0, 999.0, 0.0, BiomeId.IRONCRAG, true, "interior_ironcrag_assay_shack"),
+        WorldNode("supply_minor_iron_assay", NodeKind.SUPPLY_CHEST, "Crag Sample Crate", 6.0, 2.5, 1.0, 1.0, 0.0, BiomeId.IRONCRAG, true, "interior_ironcrag_assay_shack"),
+
+        // Golem-Shattered Quarry Ruin (interior_ironcrag_quarry_ruin)
+        WorldNode("lectern_minor_iron_quarry", NodeKind.LORE_LECTERN, "Quarrymaster's Lockdown Order", 3.5, 3.5, 999.0, 999.0, 0.0, BiomeId.IRONCRAG, true, "interior_ironcrag_quarry_ruin", loreBookId = "book_minor_ironcrag_quarry"),
+        WorldNode("ore_minor_iron_quarry_m", NodeKind.ORE_MITHRIL, "Exposed Quarry Mithril", 3.5, 7.5, 70.0, 70.0, 0.0, BiomeId.IRONCRAG, true, "interior_ironcrag_quarry_ruin"),
+        WorldNode("cracked_minor_iron_quarry", NodeKind.CRACKED_WALL, "Fractured Quarry Shale", 11.0, 6.0, 24.0, 24.0, 0.0, BiomeId.IRONCRAG, true, "interior_ironcrag_quarry_ruin"),
+        WorldNode("chest_minor_iron_quarry", NodeKind.TREASURE_CHEST, "Quarrymaster's Strongbox", 13.0, 6.0, 1.0, 1.0, 0.0, BiomeId.IRONCRAG, true, "interior_ironcrag_quarry_ruin", lockDifficulty = 2),
+        WorldNode("ore_minor_iron_quarry_i", NodeKind.ORE_IRON, "Sealed Assay Vein", 13.0, 8.0, 45.0, 45.0, 0.0, BiomeId.IRONCRAG, true, "interior_ironcrag_quarry_ruin"),
     )
     z.addDungeonInteractiveSuite(
         DungeonSuiteConfig(
@@ -585,6 +736,12 @@ internal fun generateIroncragZone(rng: SeededRng): ZoneData {
     for (sy in 302..318) for (sx in 52..68) z.markOcc(sx, sy)
     for (sy in 64..72) for (sx in 104..112) z.markOcc(sx, sy)
     for (sy in 192..200) for (sx in 332..340) z.markOcc(sx, sy)
+    for ((mx, my) in listOf(78 to 240, 310 to 94)) {
+        for (sy in (my - 3)..(my + 4)) for (sx in (mx - 3)..(mx + 3)) z.markOcc(sx, sy)
+        for (sy in (my + 1)..(my + 3)) for (sx in (mx - 1)..(mx + 1)) {
+            if (tiles[sy][sx] == TileType.STONE) tiles[sy][sx] = TileType.DIRT
+        }
+    }
 
     z.addPortal(ZonePortal("portal_iron_val", BiomeId.IRONCRAG, BiomeId.VALENFORD, "Town of Valenford", 9, 190, 365.0, 190.0, PortalDirection.W))
     z.addPortal(ZonePortal("portal_iron_woods", BiomeId.IRONCRAG, BiomeId.WOODS, "Whispering Woods", 9, 96, 365.0, 190.0, PortalDirection.W))
@@ -613,6 +770,7 @@ internal fun generateIroncragZone(rng: SeededRng): ZoneData {
         NPC("npc_healer_ironcrag", "Wandering Healer Dain", role = NpcRole.HEALER, x = 168.0, y = 214.0, homeX = 168.0, homeY = 214.0, patrolRadius = 6.0, facing = Direction.N, shirtColor = "#cbd5e1", hairColor = "#5c5552", skinColor = "#dfb08c", zoneId = BiomeId.IRONCRAG),
         NPC("npc_durn_ironcrag", "Prospector Durn", role = NpcRole.MERCHANT, x = 194.0, y = 183.0, homeX = 194.0, homeY = 183.0, patrolRadius = 1.4, facing = Direction.S, shirtColor = "#7c4d2b", hairColor = "#9ca3af", skinColor = "#c98e68", opensMarket = MarketKind.SMITH_SUPPLY, zoneId = BiomeId.IRONCRAG),
         NPC("npc_orla_ironcrag", "Quartermaster Orla", role = NpcRole.BLACKSMITH, x = 8.5, y = 6.5, homeX = 8.5, homeY = 6.5, patrolRadius = 1.2, facing = Direction.S, shirtColor = "#7f1d1d", hairColor = "#3b271c", skinColor = "#d9a27e", opensMarket = MarketKind.SMITH_SUPPLY, opensForge = true, interiorId = "interior_ironcrag_tower", zoneId = BiomeId.IRONCRAG),
+        NPC("npc_halvard_assayer", "Retired Assayer Halvard", role = NpcRole.BLACKSMITH, x = 6.5, y = 4.5, homeX = 6.5, homeY = 4.5, patrolRadius = 1.1, facing = Direction.S, shirtColor = "#44403c", hairColor = "#9ca3af", skinColor = "#dfb08c", questId = "assay_ore_samples", opensForge = true, interiorId = "interior_ironcrag_assay_shack", zoneId = BiomeId.IRONCRAG),
     )
     z.markOcc(285, 136); z.markOcc(194, 183)
 
@@ -703,6 +861,12 @@ internal fun generateIroncragZone(rng: SeededRng): ZoneData {
         EnemyKind.GOLEM, "Grimjaw the Mithril-Breaker", 168.0, 46.0, 240.0, 23.0, 1.6,
         listOf("mithril_ingot", "ironcrag_miner_stout", "blank_runestone", "treasure_map"), 58 to 96,
         wanderRadius = 4.0, isElite = true, eliteId = "elite_grimjaw_golem", eliteTitle = "Runed Colossus of Ironcrag",
+    )
+    z.spawnEnemy(
+        EnemyKind.GOLEM, "Runed Quarry Warden", 7.0, 5.5, 195.0, 21.0, 1.55,
+        listOf("mithril_ore", "iron_ingot", "dwarven_coal", "treasure_map"), 40 to 72,
+        interiorId = "interior_ironcrag_quarry_ruin", wanderRadius = 1.8, isElite = true,
+        eliteId = "elite_ironcrag_quarry_warden", eliteTitle = "Awakened Quarry Automaton",
     )
 
     return z.build()

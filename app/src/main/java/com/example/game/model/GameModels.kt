@@ -230,6 +230,56 @@ data class TreasureMapClue(
     val x: Int,
     val y: Int,
     val tier: Int, // 1, 2, or 3
+    val kind: TreasureClueKind = TreasureClueKind.STANDARD,
+    val riddleText: String? = null,
+    val hintLandmarkId: String? = null,
+    val coordsRevealed: Boolean = true,
+    val chainId: String? = null,
+    val chainStep: Int = 1,
+    val chainTotal: Int = 1,
+    val interiorId: String? = null,
+    val guardianAmbush: Boolean = false,
+    val revealedBySpyglass: Boolean = false,
+)
+
+data class RealmExplorationSummary(
+    val zoneId: BiomeId,
+    val realmName: String,
+    val accentHex: String,
+    val exploredTiles: Int,
+    val totalTiles: Int,
+    val tilePct: Int,
+    val landmarksDiscovered: Int,
+    val landmarksTotal: Int,
+    val structuresDiscovered: Int,
+    val structuresTotal: Int,
+    val waystonesAttuned: Int,
+    val waystonesTotal: Int,
+    val completionPct: Int,
+    val claimedTiers: List<Int>,
+    val nextClaimableTier: Int?,
+)
+
+data class PendingTreasureAmbush(
+    val id: String,
+    val clueTitle: String,
+    val tier: Int,
+    val zoneId: BiomeId,
+    val interiorId: String? = null,
+    val chestX: Double,
+    val chestY: Double,
+    val guardianIds: MutableList<String> = mutableListOf(),
+)
+
+data class SpyglassPulseEffect(
+    val id: String,
+    val x: Double,
+    val y: Double,
+    val radius: Double,
+    val zoneId: BiomeId,
+    val interiorId: String? = null,
+    var elapsed: Double = 0.0,
+    val duration: Double = 1.4,
 )
 
 data class PlayerState(
@@ -315,6 +365,11 @@ data class PlayerState(
     var bowDrawSec: Double = 0.0,
     var crossbowReloadSec: Double = 0.0,
     val statusEffects: MutableList<CombatStatusEffect> = mutableListOf(),
+    // Cartography & Treasure Hunting state
+    val claimedRealmMilestones: MutableList<String> = mutableListOf(),
+    val unlockedCartographerRecipes: MutableList<String> = mutableListOf(),
+    var treasureHuntsCompleted: Int = 0,
+    var spyglassCooldownSec: Double = 0.0,
 )
 
 data class GearInsulationProfile(
@@ -482,6 +537,7 @@ data class Enemy(
     var specialCooldown: Double = 3.2,
     var flankDir: Double = 1.0,
     val statusEffects: MutableList<CombatStatusEffect> = mutableListOf(),
+    val treasureAmbushId: String? = null,
 )
 
 data class SkillRequirement(
@@ -499,7 +555,7 @@ data class PetSignatureSpec(
     val name: String,
     val effect: PetSignatureEffect,
     val description: String,
-    val cooldownSec: Double = 9.0,
+    val cooldownSec: Double = 24.0,
     val accentHex: String = "#fbbf24",
 )
 
@@ -800,6 +856,9 @@ data class BuildingPortal(
     val isDungeon: Boolean = false,
     val isSecret: Boolean = false,
     var discovered: Boolean = false,
+    val isMinorSite: Boolean = false,
+    val discoveryChronicleId: String? = null,
+    val rumorLeadId: String? = null,
 )
 
 data class ZonePortal(

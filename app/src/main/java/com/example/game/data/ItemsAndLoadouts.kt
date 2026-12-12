@@ -738,7 +738,7 @@ val RESOURCE_ITEMS: Map<String, GameItem> = mapOf(
         buffSummary = "+20% Spell DMG · +50% MP Regen (8m)", buffColor = "#a855f7",
         description = "Luminous draught distilled from Fey-Pollen and sacred spring water. Grants +20% Spell Power & +50% Mana Regen for 8m.",
     ),
-) + FISHING_EXPANSION_ITEM_TEMPLATES + MAGIC_EXPANSION_ITEM_TEMPLATES + DUNGEON_RELIC_TEMPLATES + SURVIVAL_GATHERING_ITEM_TEMPLATES + CRAFTING_SYNERGY_ITEM_TEMPLATES
+) + FISHING_EXPANSION_ITEM_TEMPLATES + MAGIC_EXPANSION_ITEM_TEMPLATES + DUNGEON_RELIC_TEMPLATES + SURVIVAL_GATHERING_ITEM_TEMPLATES + CRAFTING_SYNERGY_ITEM_TEMPLATES + CARTOGRAPHY_ITEM_TEMPLATES
 
 val ITEM_WEIGHTS: Map<String, Double> = mapOf(
     "copper_ore" to 1.5, "iron_ore" to 1.8, "mithril_ore" to 1.4, "obsidian_shard" to 1.6,
@@ -766,7 +766,7 @@ val ITEM_WEIGHTS: Map<String, Double> = mapOf(
     "valenford_hearth_pie" to 0.7, "elderwood_venison_stew" to 0.8, "ironcrag_miner_stout" to 0.8,
     "sunlit_saffron_bisque" to 0.8, "caldera_cinder_chili" to 0.8, "ruins_astral_nectar" to 0.6,
     "dwarven_coal" to 0.5, "blighted_heartwood" to 0.8, "tax_ledger" to 0.4,
-) + FISHING_EXPANSION_ITEM_WEIGHTS + MAGIC_EXPANSION_ITEM_WEIGHTS + SURVIVAL_GATHERING_ITEM_WEIGHTS + CRAFTING_SYNERGY_ITEM_WEIGHTS
+) + FISHING_EXPANSION_ITEM_WEIGHTS + MAGIC_EXPANSION_ITEM_WEIGHTS + SURVIVAL_GATHERING_ITEM_WEIGHTS + CRAFTING_SYNERGY_ITEM_WEIGHTS + CARTOGRAPHY_ITEM_WEIGHTS
 
 private val EQUIPMENT_BASE_WEIGHTS: Map<ItemArchetype, Double> = mapOf(
     ItemArchetype.DAGGER to 1.5, ItemArchetype.SHORTSWORD to 3.0, ItemArchetype.BROADSWORD to 4.5,
@@ -1694,6 +1694,7 @@ val MERCHANT_CATALOGS: Map<MarketKind, List<String>> = mapOf(
         "elixir_fire_ward", "elixir_frost_skin", "elixir_stamina_surge", "elixir_venom_edge",
         "oil_fire", "oil_frost", "oil_venom", "oil_silver", "arrow_silver",
         "lantern_oil", "blank_runestone", "waystone_charge", "campfire_kit", "ruins_astral_nectar",
+        "guild_survey_chart", "riddle_treasure_scroll",
     ),
     MarketKind.TAVERN_PROVISIONS to listOf(
         "hearth_bread", "trail_rations", "roasted_venison", "wild_berries",
@@ -1705,14 +1706,14 @@ val MERCHANT_CATALOGS: Map<MarketKind, List<String>> = mapOf(
         "cured_hide", "oak_timber", "yew_timber", "oak_crossbow", "ranger_hood", "traveler_trousers",
         "leather_bracers", "leather_saddlebag", "angler_river_boots", "angler_marsh_waders",
         "silken_snare", "taming_treat", "repair_kit", "lockpick", "copper_arrow", "iron_arrow",
-        "arrow_fire", "arrow_venom",
+        "arrow_fire", "arrow_venom", "guild_survey_chart",
     ),
     MarketKind.ANGLER_TACKLE to listOf(
         "oak_fishing_rod", "copper_fishing_rod", "yew_fishing_rod", "steel_fishing_rod",
         "bait_grub", "lure_cricket_paste", "lure_copper", "lure_sardine_plug",
         "lure_magnet_hook", "lure_fey", "lure_cinder_spoon", "lure_mithril",
         "angler_straw_hat", "angler_oilskin_hat", "angler_bobber_charm", "angler_seaglass_pendant",
-        "spring_waterskin", "spiced_cider", "treasure_map",
+        "spring_waterskin", "spiced_cider", "treasure_map", "guild_survey_chart", "riddle_treasure_scroll",
     ),
 )
 

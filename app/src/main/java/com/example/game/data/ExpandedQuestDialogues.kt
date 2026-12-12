@@ -438,7 +438,7 @@ fun resolveExpandedDialogueTree(
 ): Map<String, DialogueNode> {
     buildNewValenfordNpcTree(npcId, quests, ctx)?.let { return it }
     buildFrontierNpcDialogueTree(npcId, quests, ctx)?.let { return it }
-    buildFrontierNpcDialogueTree(npcId, quests, ctx)?.let { return it }
+    buildMinorSiteNpcDialogueTree(npcId, quests, ctx)?.let { return it }
 
     val base = baseTreeProvider().toMutableMap()
     val root = base["root"] ?: return base

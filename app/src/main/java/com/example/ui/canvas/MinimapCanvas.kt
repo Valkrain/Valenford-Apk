@@ -17,6 +17,7 @@ import com.example.game.engine.GameWorldSession
 import com.example.game.engine.MINIMAP_TILE_COLOR_INT
 import com.example.game.model.Alignment
 import com.example.game.model.BiomeId
+import com.example.game.model.NodeKind
 import com.example.game.model.NpcRole
 import com.example.game.model.WorldMap
 import com.example.game.world.MAP_SIZE
@@ -81,6 +82,45 @@ fun MinimapCanvas(
                 val exL = (activeBuilding.exitDoorX * cell - 1f).toFloat()
                 val exT = (activeBuilding.exitDoorY * cell - 1f).toFloat()
                 canvas.drawRect(exL, exT, exL + ceil(cell) + 2f, exT + ceil(cell) + 2f, PixelPaints.fill)
+
+                for (n in session.getActiveNodes()) {
+                    if (n.respawnTimer > 0.0) continue
+                    val nx = (n.x * cell - 1f).toFloat()
+                    val ny = (n.y * cell - 1f).toFloat()
+                    when (n.kind) {
+                        NodeKind.DUNGEON_LEVER, NodeKind.PRESSURE_PLATE -> {
+                            PixelPaints.fill.color = parseHexColor(if (n.triggered) "#34d399" else "#38bdf8")
+                            canvas.drawRect(nx, ny, nx + 3.5f, ny + 3.5f, PixelPaints.fill)
+                        }
+                        NodeKind.DUNGEON_GATE -> {
+                            PixelPaints.fill.color = parseHexColor(if (n.unlocked) "#34d399" else "#ef4444")
+                            canvas.drawRect(nx - 1f, ny, nx + 4.5f, ny + 3f, PixelPaints.fill)
+                        }
+                        NodeKind.CRACKED_WALL -> if (!n.unlocked) {
+                            PixelPaints.fill.color = parseHexColor("#fbbf24")
+                            canvas.drawRect(nx, ny, nx + 3.5f, ny + 3.5f, PixelPaints.fill)
+                        }
+                        NodeKind.TRAP_SPIKE, NodeKind.TRAP_DART -> {
+                            PixelPaints.fill.color = parseHexColor("#f87171")
+                            canvas.drawRect(nx, ny, nx + 2.8f, ny + 2.8f, PixelPaints.fill)
+                        }
+                        NodeKind.TREASURE_CHEST, NodeKind.SUPPLY_CHEST -> if (!n.unlocked) {
+                            PixelPaints.fill.color = parseHexColor("#fde047")
+                            canvas.drawRect(nx, ny, nx + 3.8f, ny + 3.8f, PixelPaints.fill)
+                        }
+                        else -> Unit
+                    }
+                }
+
+                for (clue in p.treasureClues) {
+                    if (clue.interiorId != activeBuilding.interiorId || !clue.coordsRevealed) continue
+                    val mx = (clue.x * cell).toFloat()
+                    val my = (clue.y * cell).toFloat()
+                    PixelPaints.stroke.color = parseHexColor("#fbbf24")
+                    PixelPaints.stroke.strokeWidth = 2f
+                    canvas.drawLine(mx - 4f, my - 4f, mx + 4f, my + 4f, PixelPaints.stroke)
+                    canvas.drawLine(mx + 4f, my - 4f, mx - 4f, my + 4f, PixelPaints.stroke)
+                }
 
                 for (npc in sceneNpcs) {
                     if (npc.dead) continue
@@ -169,7 +209,7 @@ fun MinimapCanvas(
                     val bx = b.overworldX.coerceIn(0, MAP_SIZE - 1)
                     val by = b.overworldY.coerceIn(0, MAP_SIZE - 1)
                     val isExp = explored?.getOrNull(by)?.getOrNull(bx) == true
-                    if (!isExp && !b.discovered) continue
+                    if (!isExp && !b.discovered && b.zoneId != BiomeId.VALENFORD) continue
                     val dx = b.overworldX - pxTile
                     val dy = b.overworldY - pyTile
                     if (abs(dx) < half && abs(dy) < half) {
@@ -186,9 +226,9 @@ fun MinimapCanvas(
                     }
                 }
 
-                // Active treasure clues
+                // Active revealed treasure clues
                 for (clue in p.treasureClues) {
-                    if (clue.zoneId != session.currentZone) continue
+                    if (clue.zoneId != session.currentZone || clue.interiorId != null || !clue.coordsRevealed) continue
                     val dx = clue.x - pxTile
                     val dy = clue.y - pyTile
                     if (abs(dx) < half && abs(dy) < half) {

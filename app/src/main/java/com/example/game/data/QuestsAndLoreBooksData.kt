@@ -135,7 +135,7 @@ val LORE_BOOKS: Map<String, LoreBookEntry> = mapOf(
             "The Pale Crown drank his warmth and bound his guard captain, Lord Marshal Vaelor, in undying oaths. Only an Anvil-tempered relic carrying the Three Accord Seals can pierce the bone-wards sealing his Citadel.",
         ),
     ),
-) + FRONTIER_LORE_BOOKS + FRONTIER_LORE_BOOKS
+) + FRONTIER_LORE_BOOKS + MINOR_SITE_LORE_BOOKS
 
 val EXPANDED_QUEST_LOCATION_HINTS: Map<String, QuestLocationHint> = mapOf(
     "main_accord_saga" to QuestLocationHint(
@@ -262,7 +262,7 @@ fun getQuestStageWaypoint(q: QuestProgress): CustomWaypoint? {
         "veyras_sealed_tomes" -> if (q.stage == 1) CustomWaypoint(BiomeId.RUINS, 264.0, 112.0, "Pale Crown Catacombs")
             else CustomWaypoint(BiomeId.RUINS, 92.0, 282.0, "Scholar Veyra's Scriptorium")
         "sanctums_of_the_six" -> CustomWaypoint(BiomeId.WOODS, 62.0, 46.0, "Explore Secret Sanctums")
-        else -> null
+        else -> getMinorSiteQuestWaypoint(q)
     }
 }
 
@@ -552,7 +552,7 @@ fun buildExpandedInitialQuests(): MutableList<QuestProgress> = mutableListOf(
             99 to "You mapped the forgotten Secret Sanctums of the Six Realms.",
         ),
     ),
-)
+).apply { addAll(MINOR_SITE_QUESTS) }
 
 fun rollExpandedBountyContracts(existingIds: List<String> = emptyList()): MutableList<GuildContract> {
     val pool = listOf(

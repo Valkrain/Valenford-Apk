@@ -410,7 +410,17 @@ fun handleEnemyDeath(
 
     val mapChance = if (en.isBoss || en.isElite) 0.42 else 0.06
     if (Random.nextDouble() < mapChance) {
-        dropItems += createItemFromTemplate("treasure_map", 1)
+        val dropTpl = if (en.isBoss || en.isElite) {
+            when (Random.nextInt(4)) {
+                0 -> "dungeon_vault_chart"
+                1 -> "expedition_chain_ledger"
+                2 -> "riddle_treasure_scroll"
+                else -> "treasure_map"
+            }
+        } else {
+            if (Random.nextDouble() < 0.35) "riddle_treasure_scroll" else "treasure_map"
+        }
+        dropItems += createItemFromTemplate(dropTpl, 1)
     }
 
     // Lost Spell Scroll drop from bosses, elites & mystic enemies
@@ -474,6 +484,58 @@ fun handleEnemyDeath(
                 if (mithrilClaim.subProgress >= mithrilClaim.subGoal) {
                     setStatus(session, "Cleared ${mithrilClaim.subGoal} Ironcrag threats! Return to Prospector Durn.")
                 }
+            }
+        }
+    }
+
+    val westfieldQ = session.quests.firstOrNull { it.id == "westfield_wolf_scare" }
+    if (westfieldQ != null && westfieldQ.stage == 1 && en.zoneId == BiomeId.VALENFORD &&
+        (en.kind == EnemyKind.FOX || en.kind == EnemyKind.WOLF || en.kind == EnemyKind.BOAR)
+    ) {
+        if (westfieldQ.subProgress < westfieldQ.subGoal) {
+            westfieldQ.subProgress += 1
+            spawnFloatingText(session, en.x, en.y - 1.3, "Westfield Fold ${westfieldQ.subProgress}/${westfieldQ.subGoal}", "#fbbf24", 1.4)
+            if (westfieldQ.subProgress >= westfieldQ.subGoal) {
+                setStatus(session, "Westfield pasture cleared (${westfieldQ.subGoal}/${westfieldQ.subGoal})! Return to Old Shepherd Tomas.")
+            }
+        }
+    }
+
+    val tideNetsQ = session.quests.firstOrNull { it.id == "driftwood_tide_nets" }
+    if (tideNetsQ != null && tideNetsQ.stage == 1 && en.zoneId == BiomeId.COAST &&
+        (en.kind == EnemyKind.CRAB || en.kind == EnemyKind.TIDE_DRAKE)
+    ) {
+        if (tideNetsQ.subProgress < tideNetsQ.subGoal) {
+            tideNetsQ.subProgress += 1
+            spawnFloatingText(session, en.x, en.y - 1.3, "Tide Pests ${tideNetsQ.subProgress}/${tideNetsQ.subGoal}", "#38bdf8", 1.4)
+            if (tideNetsQ.subProgress >= tideNetsQ.subGoal) {
+                setStatus(session, "Coastline pests cleared (${tideNetsQ.subGoal}/${tideNetsQ.subGoal})! Return to Fisherwoman Maris.")
+            }
+        }
+    }
+
+    val salamanderQ = session.quests.firstOrNull { it.id == "caldera_salamander_watch" }
+    if (salamanderQ != null && salamanderQ.stage == 1 && en.zoneId == BiomeId.CALDERA &&
+        (en.kind == EnemyKind.EMBER_SALAMANDER || en.kind == EnemyKind.ASH_WYVERN)
+    ) {
+        if (salamanderQ.subProgress < salamanderQ.subGoal) {
+            salamanderQ.subProgress += 1
+            spawnFloatingText(session, en.x, en.y - 1.3, "Rim Patrol ${salamanderQ.subProgress}/${salamanderQ.subGoal}", "#fb923c", 1.4)
+            if (salamanderQ.subProgress >= salamanderQ.subGoal) {
+                setStatus(session, "Caldera threat thinned (${salamanderQ.subGoal}/${salamanderQ.subGoal})! Report to Ash-Scout Veylan.")
+            }
+        }
+    }
+
+    val ruinsLanternQ = session.quests.firstOrNull { it.id == "ruins_signal_lanterns" }
+    if (ruinsLanternQ != null && ruinsLanternQ.stage == 1 && en.zoneId == BiomeId.RUINS &&
+        (en.kind == EnemyKind.SKELETON || en.kind == EnemyKind.GLOOM_STALKER)
+    ) {
+        if (ruinsLanternQ.subProgress < ruinsLanternQ.subGoal) {
+            ruinsLanternQ.subProgress += 1
+            spawnFloatingText(session, en.x, en.y - 1.3, "North Watch ${ruinsLanternQ.subProgress}/${ruinsLanternQ.subGoal}", "#c084fc", 1.4)
+            if (ruinsLanternQ.subProgress >= ruinsLanternQ.subGoal) {
+                setStatus(session, "North Ruins undead thinned (${ruinsLanternQ.subGoal}/${ruinsLanternQ.subGoal})! Bring 2x Spectral Ectoplasm to Scout Pell.")
             }
         }
     }
@@ -542,6 +604,7 @@ fun handleEnemyDeath(
         interiorId = en.interiorId,
     )
     onDungeonBossDefeated(session, en)
+    onTreasureGuardianSlain(session, en, callbacks)
     triggerOnKillSetProcs(session, en, callbacks)
     spawnParticles(session, en.x, en.y, "#f59e0b", 10, 2.4)
 }
@@ -905,6 +968,14 @@ fun harvestNode(
         session.rebuildPartition(session.currentZone)
 
         val bundle: List<Pair<String, Int>> = when {
+            node.id.contains("minor_val_mill") -> listOf("hearth_bread" to 3, "spiced_cider" to 1, "copper_ingot" to 1)
+            node.id.contains("minor_val_shepherd") -> listOf("taming_treat" to 2, "roasted_venison" to 2, "bandage" to 2)
+            node.id.contains("minor_val_leanto") -> listOf("lantern_oil" to 1, "repair_kit" to 1, "trail_rations" to 2)
+            node.id.contains("minor_woods_trapper") -> listOf("cured_hide" to 3, "silken_snare" to 1, "lockpick" to 2)
+            node.id.contains("minor_coast_fisher") -> listOf("bait_grub" to 4, "lure_copper" to 1, "spiced_cider" to 1)
+            node.id.contains("minor_iron_assay") -> listOf("iron_ore" to 3, "coal" to 2, "repair_kit" to 1)
+            node.id.contains("minor_cal_scout") -> listOf("oil_frost" to 1, "spring_waterskin" to 2, "healing_potion" to 1)
+            node.id.contains("minor_ruins_watch") -> listOf("arrow_silver" to 10, "oil_silver" to 1, "bandage" to 2)
             node.id.contains("smithy") -> listOf("iron_ore" to 3, "coal" to 3, "repair_kit" to 1)
             node.id.contains("townhall") -> listOf("hearth_bread" to 2, "spring_waterskin" to 1, "lockpick" to 2)
             node.id.contains("sanctuary") -> listOf("bandage" to 3, "healing_potion" to 2, "arcane_herb" to 2)
@@ -933,40 +1004,71 @@ fun harvestNode(
     }
 
     if (node.kind == NodeKind.SHRINE) {
-        // Also awaken Whispering Woods Shrine Mystery if eligible
-        val groveMystery = SHRINE_WAYSTONE_SPELL_UNLOCKS.firstOrNull { it.biome == node.biome }
-        if (groveMystery != null && groveMystery.spellId !in p.knownSpells) {
-            val spDef = SPELL_MAP[groveMystery.spellId]
-            val mag = p.skills[SkillId.MAGERY] ?: 0.0
-            if (spDef != null && mag >= groveMystery.minMagery && p.fame >= groveMystery.minFame) {
-                p.knownSpells += spDef.id
-                ensureQuickSpellSlotsValid(p)
-                val emptyIdx = p.quickSpellSlots.indexOfFirst { it == null }
-                if (emptyIdx >= 0) p.quickSpellSlots[emptyIdx] = spDef.id
-                if (spDef.id !in p.hintedSpells) p.hintedSpells += spDef.id
-                gainSkill(session, SkillId.MAGERY, 1.4, spDef.minMagery, callbacks)
-                sfx.skillUp()
-                spawnParticles(session, node.x, node.y, spDef.color, 18, 3.0)
-                spawnFloatingText(session, node.x, node.y - 1.5, "Awakened: ${spDef.name}!", spDef.color, 2.0)
-                setStatus(session, "${groveMystery.flavorText} (${spDef.name} added to Grimoire!)")
-            } else if (spDef != null && spDef.id !in p.hintedSpells) {
-                p.hintedSpells += spDef.id
+        if (node.id == "node_shrine_woods") {
+            val groveMystery = SHRINE_WAYSTONE_SPELL_UNLOCKS.firstOrNull { it.biome == node.biome }
+            if (groveMystery != null && groveMystery.spellId !in p.knownSpells) {
+                val spDef = SPELL_MAP[groveMystery.spellId]
+                val mag = p.skills[SkillId.MAGERY] ?: 0.0
+                if (spDef != null && mag >= groveMystery.minMagery && p.fame >= groveMystery.minFame) {
+                    p.knownSpells += spDef.id
+                    ensureQuickSpellSlotsValid(p)
+                    val emptyIdx = p.quickSpellSlots.indexOfFirst { it == null }
+                    if (emptyIdx >= 0) p.quickSpellSlots[emptyIdx] = spDef.id
+                    if (spDef.id !in p.hintedSpells) p.hintedSpells += spDef.id
+                    gainSkill(session, SkillId.MAGERY, 1.4, spDef.minMagery, callbacks)
+                    sfx.skillUp()
+                    spawnParticles(session, node.x, node.y, spDef.color, 18, 3.0)
+                    spawnFloatingText(session, node.x, node.y - 1.5, "Awakened: ${spDef.name}!", spDef.color, 2.0)
+                    setStatus(session, "${groveMystery.flavorText} (${spDef.name} added to Grimoire!)")
+                } else if (spDef != null && spDef.id !in p.hintedSpells) {
+                    p.hintedSpells += spDef.id
+                }
             }
+            callbacks?.onOpenDialogue(
+                NPC(
+                    id = "__shrine_whispering",
+                    name = "Ancient Grove Shrine",
+                    role = NpcRole.HEALER,
+                    x = node.x,
+                    y = node.y,
+                    shirtColor = "#34d399",
+                    hairColor = "#ffffff",
+                    skinColor = "#ffffff",
+                    questId = "whispering_blight",
+                    zoneId = BiomeId.WOODS,
+                ),
+            )
+            return true
         }
-        callbacks?.onOpenDialogue(
-            NPC(
-                id = "__shrine_whispering",
-                name = "Ancient Grove Shrine",
-                role = NpcRole.HEALER,
-                x = node.x,
-                y = node.y,
-                shirtColor = "#34d399",
-                hairColor = "#ffffff",
-                skinColor = "#ffffff",
-                questId = "whispering_blight",
-                zoneId = BiomeId.WOODS,
-            ),
+
+        // Regional & Minor Ruin Shrine Blessings
+        p.hp = min(p.maxHp, p.hp + p.maxHp * 0.28)
+        p.mp = min(p.maxMp, p.mp + p.maxMp * 0.35)
+        p.stamina = min(p.maxStamina, p.stamina + p.maxStamina * 0.35)
+        val (buffKind, buffLabel, colorHex, summaryText) = when (node.biome) {
+            BiomeId.WOODS -> listOf(BuffKind.SHRINE_SYLVAN, "Sylvan Waystone Grace", "#34d399", "+14% Speed, +8% Crit, +MP Regen (5m)")
+            BiomeId.COAST -> listOf(BuffKind.SHRINE_TIDEWARD, "Tideward Mariner's Grace", "#38bdf8", "+18% Cold Res, +18% Harvest/Loot Luck, +Stam Regen (5m)")
+            BiomeId.CALDERA -> listOf(BuffKind.SHRINE_CRUCIBLE, "Dwarven Crucible Vow", "#fb923c", "+22% Fire Res, +16% Melee Dmg, +8 DEF (5m)")
+            else -> listOf(BuffKind.SHRINE_SANCTIFIED, "Sanctified Light Ward", "#c084fc", "+22% Magic Dmg, +10 DEF, +MP Regen (5m)")
+        }
+        val bKind = buffKind as BuffKind
+        val bLabel = buffLabel as String
+        val bColor = colorHex as String
+        val bSummary = summaryText as String
+        p.activeBuffs.removeAll { it.kind == bKind }
+        p.activeBuffs += TimedBuff(
+            id = "buff_${bKind.name.lowercase()}",
+            kind = bKind,
+            label = bLabel,
+            color = bColor,
+            remainingSec = 300.0,
+            durationSec = 300.0,
+            summary = bSummary,
         )
+        sfx.heal()
+        spawnParticles(session, node.x, node.y, bColor, 16, 2.8)
+        spawnFloatingText(session, node.x, node.y - 1.35, "Blessed: $bLabel!", bColor, 1.85)
+        setStatus(session, "${node.name} restored vitals and granted $bLabel ($bSummary)!")
         return true
     }
 
@@ -2086,26 +2188,50 @@ fun digTreasureClue(
     clue: TreasureMapClue,
     callbacks: SimulationCallbacks? = null,
 ) {
+    executeExpandedTreasureDig(session, clue, callbacks)
+}
+
+fun discoverStructureAndChronicle(
+    session: GameWorldSession,
+    b: BuildingPortal,
+    entered: Boolean = false,
+    callbacks: SimulationCallbacks? = null,
+): Boolean {
     val p = session.player
-    if (p.isDead) return
-    val loot = rollTreasureDigLoot(clue.tier, clue.zoneId, p.skills[SkillId.CARTOGRAPHY] ?: 0.0)
-    p.gold += loot.gold
-    for (it in loot.items) addInventoryItem(session, it)
-    p.treasureClues.removeAll { it.id == clue.id }
-    gainSkill(session, SkillId.CARTOGRAPHY, 1.2 + clue.tier * 0.4, null, callbacks)
-    awardFame(session, 15 * clue.tier, "unearthing ${clue.title}")
-    sfx.chest()
-    spawnParticles(session, p.x, p.y, "#fbbf24", 18, 3.0)
-    spawnFloatingText(session, p.x, p.y - 1.35, "Treasure Unearthed! +${loot.gold}g", "#fbbf24", 2.0)
-    setStatus(session, "Unearthed \"${clue.title}\"! Found ${loot.gold}g and ${loot.items.joinToString { "${it.quantity}x ${it.name}" }}!")
+    val wasNew = !b.discovered || b.id !in p.discoveredStructures
+    b.discovered = true
+    if (b.id !in p.discoveredStructures) p.discoveredStructures += b.id
+    val chronId = b.discoveryChronicleId
+    val chronNew = chronId != null && chronId !in p.knownChronicles
+    if (chronId != null) {
+        unlockChronicle(session, chronId)
+    }
+    if ((wasNew || chronNew) && b.isMinorSite) {
+        if (wasNew) {
+            val gear = getCartographyGearBonuses(p, b.zoneId)
+            gainSkill(session, SkillId.CARTOGRAPHY, 0.55 * gear.cartoXpMult, null, callbacks)
+            awardFame(session, 8, "discovering ${b.name}")
+            sfx.landmark()
+        }
+        val chronTitle = chronId?.let { cid -> WORLD_CHRONICLE_ENTRIES.firstOrNull { it.id == cid }?.title }
+        if (!entered) {
+            spawnFloatingText(session, p.x, p.y - 1.45, "Discovered: ${b.name}!", "#fbbf24", 1.9)
+            setStatus(
+                session,
+                if (chronTitle != null) "Discovered ${b.name} — Chronicle Logged: \"$chronTitle\"!"
+                else "Discovered ${b.name}!",
+            )
+        }
+    }
+    return wasNew
 }
 
 fun enterBuilding(session: GameWorldSession, b: BuildingPortal) {
     val p = session.player
     session.overworldReturnPos = b.doorX.toDouble() to (b.doorY + 1.15)
     session.currentInterior = b.interiorId
-    b.discovered = true
-    if (b.id !in p.discoveredStructures) p.discoveredStructures += b.id
+    val chronNew = b.discoveryChronicleId != null && b.discoveryChronicleId !in p.knownChronicles
+    discoverStructureAndChronicle(session, b, entered = true)
     p.x = b.spawnX
     p.y = b.spawnY
     p.targetX = null
@@ -2114,10 +2240,16 @@ fun enterBuilding(session: GameWorldSession, b: BuildingPortal) {
     session.activeTaming = null
     session.lockedEnemyId = null
     applyPersistedDungeonStates(session)
-    applyPersistedDungeonStates(session)
     session.rebuildPartition(session.currentZone)
     sfx.door()
-    setStatus(session, "Entered ${b.name}.")
+    val chronTitle = if (chronNew) {
+        WORLD_CHRONICLE_ENTRIES.firstOrNull { it.id == b.discoveryChronicleId }?.title
+    } else null
+    setStatus(
+        session,
+        if (chronTitle != null) "Entered ${b.name} — Chronicle Logged: \"$chronTitle\"!"
+        else "Entered ${b.name}.",
+    )
 }
 
 fun exitBuilding(session: GameWorldSession) {
@@ -2194,9 +2326,9 @@ fun interactNearest(
     val p = session.player
     val zone = session.getZone()
 
-    // 1. Dig treasure clue if standing within 3.0 tiles
+    // 1. Dig treasure clue if standing within 3.2 tiles (overworld or inside matching dungeon)
     val nearClue = p.treasureClues.firstOrNull {
-        it.zoneId == session.currentZone && session.currentInterior == null && hypot(it.x - p.x, it.y - p.y) <= 3.2
+        it.zoneId == session.currentZone && it.interiorId == session.currentInterior && hypot(it.x - p.x, it.y - p.y) <= 3.2
     }
     if (nearClue != null && !p.isDead) {
         digTreasureClue(session, nearClue, callbacks)

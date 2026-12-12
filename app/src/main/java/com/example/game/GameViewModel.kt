@@ -173,6 +173,13 @@ data class GameUiSnapshot(
     val ownedBombCount: Int = 0,
     val primaryBombName: String? = null,
     val primaryBombColorHex: String? = null,
+    // Cartography & Treasure Hunting state
+    val spyglassCooldownSec: Double = 0.0,
+    val treasureClueCount: Int = 0,
+    val treasureHuntsCompleted: Int = 0,
+    val activeZoneCompletionPct: Int = 0,
+    val claimableMilestonesCount: Int = 0,
+    val realmSummaries: List<RealmExplorationSummary> = emptyList(),
 )
 
 data class ActiveBossHudInfo(
@@ -1177,6 +1184,45 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun triggerSurveySpyglass() {
+        performSurveySpyglass(session, isChartItem = false, callbacks = simCallbacks)
+        emitUiNow()
+    }
+
+    fun claimRealmMilestoneReward(zoneId: BiomeId, tierPct: Int) {
+        claimRealmMilestone(session, zoneId, tierPct, simCallbacks)
+        emitUiNow()
+    }
+
+    fun pinTreasureClueWaypoint(clue: TreasureMapClue) {
+        if (clue.coordsRevealed) {
+            session.player.customWaypoint = CustomWaypoint(
+                zoneId = clue.zoneId,
+                x = clue.x.toDouble(),
+                y = clue.y.toDouble(),
+                label = if (clue.interiorId != null) "${clue.title} (Dungeon)" else clue.title,
+            )
+            sfx.click()
+            setStatus(session, "Pinned \"${clue.title}\" (${biomeName(clue.zoneId)}: ${clue.x}, ${clue.y}).")
+        } else {
+            val zone = session.world[clue.zoneId]
+            val lm = clue.hintLandmarkId?.let { id -> zone?.landmarks?.firstOrNull { it.id == id } }
+            if (lm != null) {
+                session.player.customWaypoint = CustomWaypoint(
+                    zoneId = clue.zoneId,
+                    x = lm.x.toDouble(),
+                    y = lm.y.toDouble(),
+                    label = "Riddle Area: ${lm.name}",
+                )
+                sfx.click()
+                setStatus(session, "Pinned riddle landmark \"${lm.name}\" — approach or use Survey Spyglass to pinpoint X!")
+            } else {
+                setStatus(session, "Use Survey Spyglass in ${biomeName(clue.zoneId)} to reveal this riddle's exact X!")
+            }
+        }
+        emitUiNow()
+    }
+
     fun openLoreBookById(bookId: String) {
         handleReadLoreBook(session, bookId, simCallbacks)
         activeLoreBookId = bookId
@@ -1619,6 +1665,16 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             ownedBombCount = getOwnedBombCount(p),
             primaryBombName = getPrimaryOwnedBomb(p)?.name,
             primaryBombColorHex = getPrimaryOwnedBomb(p)?.colorHex,
+            spyglassCooldownSec = p.spyglassCooldownSec,
+            treasureClueCount = p.treasureClues.size,
+            treasureHuntsCompleted = p.treasureHuntsCompleted,
+            activeZoneCompletionPct = if (session.world.isNotEmpty()) computeRealmExplorationSummary(session, session.currentZone).completionPct else 0,
+            claimableMilestonesCount = if (session.world.isNotEmpty()) {
+                getAllRealmSummaries(session).sumOf { s ->
+                    REALM_MILESTONE_TIERS.count { t -> s.completionPct >= t && t !in s.claimedTiers }
+                }
+            } else 0,
+            realmSummaries = if (session.world.isNotEmpty()) getAllRealmSummaries(session) else emptyList(),
         )
     }
 

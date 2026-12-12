@@ -42,6 +42,7 @@ import com.example.ui.canvas.FishingItemSpriteCanvas
 import com.example.ui.canvas.MinimapCanvas
 import com.example.ui.canvas.WorldSceneCanvas
 import com.example.ui.theme.*
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 @Composable
@@ -177,7 +178,7 @@ fun GameHudScreen(
                             modifier = Modifier.size(16.dp),
                         )
                         Text(
-                            text = "${uiState.playerX.roundToInt()}, ${uiState.playerY.roundToInt()}",
+                            text = "${uiState.playerX.roundToInt()}, ${uiState.playerY.roundToInt()} · ${uiState.activeZoneCompletionPct}%",
                             color = t.textPrimary,
                             fontFamily = JetBrainsMonoFamily,
                             fontWeight = FontWeight.Bold,
@@ -554,6 +555,7 @@ fun GameHudScreen(
                 BottomNavDock(
                     collapsed = layoutController.dockCollapsed,
                     nearForge = uiState.proximity.nearForge,
+                    mapHighlighted = uiState.claimableMilestonesCount > 0,
                     onToggleCollapse = { layoutController.toggleDockCollapsed() },
                     onOpenCharacter = { tab ->
                         viewModel.setCharacterTab(tab)
@@ -1144,6 +1146,23 @@ private fun MinimapExpandedContent(
                 )
             }
             Text(
+                text = buildString {
+                    append("${uiState.activeZoneCompletionPct}%")
+                    if (uiState.treasureClueCount > 0) append(" · ${uiState.treasureClueCount}X")
+                    if (uiState.claimableMilestonesCount > 0) append(" ★")
+                },
+                color = if (uiState.claimableMilestonesCount > 0) RpgColors.Gold else t.accentText,
+                fontFamily = JetBrainsMonoFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 10.sp,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(3.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(t.bgCanvas.copy(alpha = 0.85f))
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+            )
+            Text(
                 text = "${uiState.playerX.roundToInt()}, ${uiState.playerY.roundToInt()}",
                 color = t.textPrimary,
                 fontFamily = JetBrainsMonoFamily,
@@ -1160,6 +1179,40 @@ private fun MinimapExpandedContent(
             CameraMiniButton(Icons.Default.RotateRight, "Rotate Right", "cam_rot_right") { viewModel.rotateCamera(1) }
             CameraMiniButton(Icons.Default.Remove, "Zoom Out", "cam_zoom_out") { viewModel.adjustZoom(0.86) }
             CameraMiniButton(Icons.Default.Add, "Zoom In", "cam_zoom_in") { viewModel.adjustZoom(1.16) }
+        }
+        val spyReady = uiState.spyglassCooldownSec <= 0.05 && !uiState.isDead
+        Surface(
+            modifier = Modifier
+                .width(mapSize)
+                .defaultMinSize(minHeight = 48.dp)
+                .clip(RoundedCornerShape(t.radiusSm))
+                .testTag("hud_survey_spyglass_button")
+                .clickable(enabled = !uiState.isDead) { viewModel.triggerSurveySpyglass() },
+            shape = RoundedCornerShape(t.radiusSm),
+            color = if (spyReady) RpgColors.Cyan.copy(alpha = 0.16f) else t.bgElevated.copy(alpha = 0.80f),
+            border = BorderStroke(1.dp, if (spyReady) RpgColors.Cyan.copy(alpha = 0.85f) else t.borderSubtle),
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Explore,
+                    contentDescription = "Survey Spyglass",
+                    tint = if (spyReady) RpgColors.Cyan else t.textDim,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    text = if (spyReady) "Survey" else "Survey ${ceil(uiState.spyglassCooldownSec).toInt()}s",
+                    color = if (spyReady) RpgColors.Cyan else t.textDim,
+                    fontFamily = JakartaFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.5.sp,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
@@ -1190,6 +1243,7 @@ private fun CameraMiniButton(
 private fun BottomNavDock(
     collapsed: Boolean,
     nearForge: Boolean,
+    mapHighlighted: Boolean,
     onToggleCollapse: () -> Unit,
     onOpenCharacter: (CharacterTab) -> Unit,
     onOpenForge: () -> Unit,
@@ -1284,7 +1338,7 @@ private fun BottomNavDock(
                 DockBtn("Pets", Icons.Default.Pets, false, "dock_pets") { onOpenCharacter(CharacterTab.COMPANIONS) }
                 DockBtn("Spells", Icons.Default.AutoFixHigh, false, "dock_spells") { onOpenCharacter(CharacterTab.SPELLS) }
                 DockBtn("Quests", Icons.Default.Assignment, false, "dock_quests") { onOpenCharacter(CharacterTab.QUESTS) }
-                DockBtn("Map", Icons.Default.Map, false, "dock_map", onOpenMap)
+                DockBtn("Map", Icons.Default.Map, mapHighlighted, "dock_map", onOpenMap)
             }
         }
     }

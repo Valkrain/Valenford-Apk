@@ -453,9 +453,23 @@ object SaveRepository {
                     put("x", tc.x)
                     put("y", tc.y)
                     put("tier", tc.tier)
+                    put("kind", tc.kind.wire)
+                    if (tc.riddleText != null) put("riddleText", tc.riddleText)
+                    if (tc.hintLandmarkId != null) put("hintLandmarkId", tc.hintLandmarkId)
+                    put("coordsRevealed", tc.coordsRevealed)
+                    if (tc.chainId != null) put("chainId", tc.chainId)
+                    put("chainStep", tc.chainStep)
+                    put("chainTotal", tc.chainTotal)
+                    if (tc.interiorId != null) put("interiorId", tc.interiorId)
+                    put("guardianAmbush", tc.guardianAmbush)
+                    put("revealedBySpyglass", tc.revealedBySpyglass)
                 })
             }
         })
+        put("claimedRealmMilestones", JSONArray().apply { p.claimedRealmMilestones.forEach { put(it) } })
+        put("unlockedCartographerRecipes", JSONArray().apply { p.unlockedCartographerRecipes.forEach { put(it) } })
+        put("treasureHuntsCompleted", p.treasureHuntsCompleted)
+        put("spyglassCooldownSec", p.spyglassCooldownSec)
         put("discoveredStructures", JSONArray().apply { p.discoveredStructures.forEach { put(it) } })
         put("readLoreBooks", JSONArray().apply { p.readLoreBooks.forEach { put(it) } })
         put("unlockedMechanisms", JSONArray().apply { p.unlockedMechanisms.forEach { put(it) } })
@@ -647,7 +661,31 @@ object SaveRepository {
                     x = to.optInt("x", 100),
                     y = to.optInt("y", 100),
                     tier = to.optInt("tier", 1),
+                    kind = TreasureClueKind.fromWire(to.optString("kind", "standard")),
+                    riddleText = to.optString("riddleText", "").takeIf { it.isNotEmpty() },
+                    hintLandmarkId = to.optString("hintLandmarkId", "").takeIf { it.isNotEmpty() },
+                    coordsRevealed = to.optBoolean("coordsRevealed", true),
+                    chainId = to.optString("chainId", "").takeIf { it.isNotEmpty() },
+                    chainStep = to.optInt("chainStep", 1),
+                    chainTotal = to.optInt("chainTotal", 1),
+                    interiorId = to.optString("interiorId", "").takeIf { it.isNotEmpty() },
+                    guardianAmbush = to.optBoolean("guardianAmbush", false),
+                    revealedBySpyglass = to.optBoolean("revealedBySpyglass", false),
                 )
+            }
+        }
+        val claimedRealmMilestones = mutableListOf<String>()
+        o.optJSONArray("claimedRealmMilestones")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val id = arr.optString(i)
+                if (id.isNotEmpty() && id !in claimedRealmMilestones) claimedRealmMilestones += id
+            }
+        }
+        val unlockedCartographerRecipes = mutableListOf<String>()
+        o.optJSONArray("unlockedCartographerRecipes")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val id = arr.optString(i)
+                if (id.isNotEmpty() && id !in unlockedCartographerRecipes) unlockedCartographerRecipes += id
             }
         }
 
@@ -746,6 +784,10 @@ object SaveRepository {
             activeBladeOil = BladeOilKind.fromWire(o.optString("activeBladeOil", "none")),
             bladeOilRemainingSec = o.optDouble("bladeOilRemainingSec", 0.0).coerceAtLeast(0.0),
             activeAmmoKind = SpecialAmmoKind.fromWire(o.optString("activeAmmoKind", "standard")),
+            claimedRealmMilestones = claimedRealmMilestones,
+            unlockedCartographerRecipes = unlockedCartographerRecipes,
+            treasureHuntsCompleted = o.optInt("treasureHuntsCompleted", 0),
+            spyglassCooldownSec = o.optDouble("spyglassCooldownSec", 0.0).coerceAtLeast(0.0),
         )
         normalizePlayerEquipment(player)
         return player

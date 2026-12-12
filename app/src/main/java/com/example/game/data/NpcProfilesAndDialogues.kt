@@ -630,7 +630,7 @@ val NPC_PROFILES: Map<String, NpcProfile> = mapOf(
             night = listOf("Even in these ruins, the Order refuses to abandon the fallen."),
         ),
     ),
-) + FRONTIER_NPC_PROFILES + FRONTIER_NPC_PROFILES
+) + FRONTIER_NPC_PROFILES + MINOR_SITE_NPC_PROFILES
 
 fun getNpcProfile(npc: NPC): NpcProfile? = NPC_PROFILES[npc.id]
 
@@ -646,7 +646,7 @@ fun getNpcRenderSpec(npc: NPC): NpcRenderSpec {
 
     val profile = NPC_PROFILES[npc.id]
     val isFemale = profile?.gender == CharacterGender.FEMALE ||
-        listOf("lyra", "mira", "elara", "yara", "talia", "lyssa", "veyra", "mirella", "fenna")
+        listOf("lyra", "mira", "elara", "yara", "talia", "lyssa", "veyra", "mirella", "fenna", "maris", "pell")
             .any { npc.id.contains(it) }
 
     val gender = profile?.gender ?: if (isFemale) CharacterGender.FEMALE else CharacterGender.MALE
@@ -935,9 +935,16 @@ private fun getBaseDialogueTree(
                 choices = listOf(
                     DialogueChoice("Tell me about the Ironcrag raiders & Chief Vane.", nextNodeId = "rumor_vane", effect = DialogueEffect(unlockRumorId = "ironcrag_vane_pact", unlockChronicleId = "chronicle_ironcrag")),
                     DialogueChoice("What whispers surround the Mayor’s Tax Ledger?", nextNodeId = "rumor_ledger", effect = DialogueEffect(unlockRumorId = "mira_ledger_interest")),
+                    DialogueChoice("Do any folk live in the meadows west of Valenford?", nextNodeId = "rumor_shepherd", effect = DialogueEffect(unlockRumorId = "rumor_minor_val_shepherd")),
                     DialogueChoice("How do Fame and Reputation work in these lands?", nextNodeId = "rumor_rep", effect = DialogueEffect(unlockRumorId = "reputation_fame_ways")),
                     DialogueChoice("Back to other questions.", nextNodeId = "root"),
                 ),
+            ),
+            "rumor_shepherd" to DialogueNode(
+                id = "rumor_shepherd",
+                speaker = "Herald Rowan",
+                text = "Old Shepherd Tomas tends Westfield Shepherd's Shack (64, 218) far out in the western pastures—look for his hearth smoke if you want a field rest cot or extra errand coin.",
+                choices = listOf(DialogueChoice("Any other rumors?", nextNodeId = "rumor_hub"), DialogueChoice("Good to know.")),
             ),
             "rumor_vane" to DialogueNode(
                 id = "rumor_vane",
@@ -1559,11 +1566,18 @@ private fun getBaseDialogueTree(
                 text = "Welcome to Sunlit Harbor, $charName! Merchant cutters bring steel, rations, and beast snares from down the coast. Watch the western beach—smugglers left an iron strongbox tucked near Smuggler’s Cove.",
                 choices = listOf(
                     DialogueChoice("Where exactly is Smuggler’s Cove and its chest?", nextNodeId = "cove_details", effect = DialogueEffect(unlockRumorId = "smugglers_cove_stash")),
+                    DialogueChoice("Does anyone live near the Silverwind river mouth?", nextNodeId = "fisher_hut", effect = DialogueEffect(unlockRumorId = "rumor_minor_coast_fisher")),
                     DialogueChoice("Who keeps the eastern Cliffside Tidewatch Tower?", nextNodeId = "mirella_hint", effect = DialogueEffect(unlockRumorId = "tidewatch_lighthouse_notes")),
                     DialogueChoice("Where do the coastal roads lead?", nextNodeId = "coast_routes", effect = DialogueEffect(unlockRumorId = "lich_citadel_ledger")),
                     DialogueChoice("What beasts and lures should I know along the coast?", nextNodeId = "coast_beasts", effect = DialogueEffect(unlockRumorId = "taming_lures_secrets")),
                     DialogueChoice("Safe voyages, Mariner."),
                 ),
+            ),
+            "fisher_hut" to DialogueNode(
+                id = "fisher_hut",
+                speaker = "Mariner Corin",
+                text = "Aye, Fisherwoman Maris keeps Driftwood Fisher's Hut (78, 120) up along the northwestern mouth of Silverwind River. She trades fair coin and Copper Spinners to anyone who thins crabs around her nets.",
+                choices = listOf(DialogueChoice("Ask something else.", nextNodeId = "root"), DialogueChoice("Fair winds.")),
             ),
             "cove_details" to DialogueNode(
                 id = "cove_details",
@@ -1644,9 +1658,16 @@ private fun getBaseDialogueTree(
                 choices = listOf(
                     DialogueChoice("Where are the richest ores and vaults in the Caldera?", nextNodeId = "caldera_secrets", effect = DialogueEffect(unlockRumorId = "caldera_volcanic_anvil", unlockChronicleId = "chronicle_caldera")),
                     DialogueChoice("Tell me about the Sundering of Ashen Caldera.", nextNodeId = "sundering_story", effect = DialogueEffect(unlockChronicleId = "chronicle_caldera")),
+                    DialogueChoice("Are there any other shelters or scouts up here?", nextNodeId = "caldera_refuge_hint", effect = DialogueEffect(unlockRumorId = "rumor_minor_caldera_scout")),
                     DialogueChoice("How do the mountain trails connect back out?", nextNodeId = "caldera_routes"),
                     DialogueChoice("Thank you for sharing the forge."),
                 ),
+            ),
+            "caldera_refuge_hint" to DialogueNode(
+                id = "caldera_refuge_hint",
+                speaker = "Hermit Smith Borin",
+                text = "Ash-Scout Veylan built Cinder-Scout's Refuge Hut down in the southwest corner (86, 236). He keeps cool water, an alchemy table, and pays good coin to clear Ember Salamanders off the pass.",
+                choices = listOf(DialogueChoice("Ask something else.", nextNodeId = "root"), DialogueChoice("Thanks, Borin.")),
             ),
             "caldera_secrets" to DialogueNode(
                 id = "caldera_secrets",
@@ -1678,8 +1699,15 @@ private fun getBaseDialogueTree(
                 choices = listOf(
                     DialogueChoice("How do rangers survive out here without ever going back to town?", nextNodeId = "woods_survival", effect = DialogueEffect(unlockRumorId = "survival_brook_rest")),
                     DialogueChoice("What beasts and secrets lie deeper in Whispering Woods?", nextNodeId = "woods_beasts", effect = DialogueEffect(unlockRumorId = "timberwatch_hollowroot")),
+                    DialogueChoice("Any hermit cabins tucked under the southwestern canopy?", nextNodeId = "garret_hint", effect = DialogueEffect(unlockRumorId = "rumor_minor_woods_hermit")),
                     DialogueChoice("Safe trails, Yara."),
                 ),
+            ),
+            "garret_hint" to DialogueNode(
+                id = "garret_hint",
+                speaker = "Trapper Yara",
+                text = "Old Woodsman Garret lives quietly down in Fernhollow Woodsman's Hut (76, 274). He lets rangers use his hearth and bench, and pays well for fresh Yew Heartwood.",
+                choices = listOf(DialogueChoice("Ask something else.", nextNodeId = "root"), DialogueChoice("I'll look him up.")),
             ),
             "woods_survival" to DialogueNode(
                 id = "woods_survival",
@@ -1704,9 +1732,16 @@ private fun getBaseDialogueTree(
                 text = "Hail, $charName! Don't mind Chief Vane's lot up the ridge—I set up this camp right beside the Crossroads Spring and an open-air anvil so smiths and prospectors never have to haul heavy ore back to Valenford. Open Trade above anytime!",
                 choices = listOf(
                     DialogueChoice("Tell me about this anvil and nearby springs.", nextNodeId = "durn_camp", effect = DialogueEffect(unlockRumorId = "survival_brook_rest")),
+                    DialogueChoice("Any old mining shacks still standing in the southwest crags?", nextNodeId = "halvard_hint", effect = DialogueEffect(unlockRumorId = "rumor_minor_ironcrag_assay")),
                     DialogueChoice("Where do the Highland passes lead?", nextNodeId = "durn_passes"),
                     DialogueChoice("Good hammering, Durn."),
                 ),
+            ),
+            "halvard_hint" to DialogueNode(
+                id = "halvard_hint",
+                speaker = "Prospector Durn",
+                text = "Aye! Retired Assayer Halvard still tends the Old Assay Office Shack down in SW Ironcrag (78, 242). He's got a working forge and pays fair silver for Iron Ore samples.",
+                choices = listOf(DialogueChoice("Ask something else.", nextNodeId = "root"), DialogueChoice("Good tip, Durn.")),
             ),
             "durn_camp" to DialogueNode(
                 id = "durn_camp",
@@ -1732,8 +1767,15 @@ private fun getBaseDialogueTree(
                 choices = listOf(
                     DialogueChoice("Any advice before venturing toward Malakor’s Citadel?", nextNodeId = "vesper_citadel", effect = DialogueEffect(unlockRumorId = "resurrection_corpse_rules")),
                     DialogueChoice("Who else still survives down here in the Ruins?", nextNodeId = "vesper_veyra", effect = DialogueEffect(unlockRumorId = "veyra_malakor_notes")),
+                    DialogueChoice("Is anyone holding the watch-shack northwest of here?", nextNodeId = "vesper_pell", effect = DialogueEffect(unlockRumorId = "rumor_minor_ruins_watch")),
                     DialogueChoice("Walk carefully, Vesper."),
                 ),
+            ),
+            "vesper_pell" to DialogueNode(
+                id = "vesper_pell",
+                speaker = "Relic Peddler Vesper",
+                text = "Scout-Initiate Pell barred herself inside Warden's Overrun Watch-Shack up in NW Haunted Ruins (78, 86). She'll pay 280 gold and Silvered Bane Oil if you clear nearby skeletons and fetch Ectoplasm.",
+                choices = listOf(DialogueChoice("Ask something else.", nextNodeId = "root"), DialogueChoice("Good to know.")),
             ),
             "vesper_citadel" to DialogueNode(
                 id = "vesper_citadel",

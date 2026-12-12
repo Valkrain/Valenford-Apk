@@ -32,9 +32,10 @@ import com.example.game.engine.SMELT_RECIPES
 import com.example.game.engine.countFilletableFish
 import com.example.game.engine.getAvailableResourceQty
 import com.example.game.model.*
-import com.example.ui.canvas.FishingItemSpriteCanvas
 import com.example.ui.canvas.ItemSpriteCanvas
+import com.example.ui.canvas.MagicItemSpriteCanvas
 import com.example.ui.canvas.hasCustomFishingSprite
+import com.example.ui.canvas.hasCustomMagicSprite
 import com.example.ui.canvas.PaperdollCanvas
 import com.example.ui.theme.*
 import kotlin.math.max
@@ -640,12 +641,13 @@ private fun FieldCraftTab(
                 val maxBatch = rec.inputs.minOfOrNull { (tid, _, q) ->
                     getAvailableResourceQty(player, tid, nearBank) / max(1, q)
                 } ?: 0
-                val canCraft = sk >= rec.minSkill && maxBatch >= 1
+                val blueprintUnlocked = rec.id in player.unlockedCartographerRecipes
+                val canCraft = (sk >= rec.minSkill || blueprintUnlocked) && maxBatch >= 1
                 val previewItem = remember(rec.id) { createItemFromTemplate(rec.outputId, 1) }
                 val previewSpriteTid = if (rec.categoryLabel == "Trash Salvage") rec.inputs.firstOrNull()?.first else rec.outputId
                 RpgPanelCard {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (previewItem.visuals != null || hasCustomFishingSprite(previewSpriteTid)) {
+                        if (previewItem.visuals != null || hasCustomFishingSprite(previewSpriteTid) || hasCustomMagicSprite(previewSpriteTid)) {
                             Box(
                                 modifier = Modifier
                                     .size(36.dp)
@@ -654,7 +656,7 @@ private fun FieldCraftTab(
                                     .border(1.dp, t.borderSubtle, RoundedCornerShape(t.radiusSm)),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                FishingItemSpriteCanvas(
+                                MagicItemSpriteCanvas(
                                     visuals = if (rec.categoryLabel == "Trash Salvage") null else previewItem.visuals,
                                     templateId = previewSpriteTid,
                                     modifier = Modifier.size(30.dp),
@@ -668,7 +670,7 @@ private fun FieldCraftTab(
                             }
                             Text(rec.description, color = t.textMuted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(
-                                text = "${getSkillDisplayName(rec.skillUsed)} ${rec.minSkill.toInt()}+ · " +
+                                text = (if (blueprintUnlocked) "Unlocked Blueprint · " else "${getSkillDisplayName(rec.skillUsed)} ${rec.minSkill.toInt()}+ · ") +
                                     rec.inputs.joinToString(" + ") { (tid, lbl, q) ->
                                         "${q}x $lbl (${getAvailableResourceQty(player, tid, nearBank)})"
                                     },

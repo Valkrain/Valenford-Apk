@@ -114,6 +114,9 @@ class GameWorldSession(
     var gatherStreak: Int = 0,
     var gatherStreakTimer: Double = 0.0,
     var activeLockpick: LockpickSessionState? = null,
+    // Cartography active ambushes & Spyglass visual pulse rings
+    val pendingTreasureAmbushes: MutableList<PendingTreasureAmbush> = mutableListOf(),
+    val spyglassPulses: MutableList<SpyglassPulseEffect> = mutableListOf(),
     // Cached partitions & collision grids per zone
     val partitions: MutableMap<BiomeId, ZoneScenePartition> = mutableMapOf(),
     val blockedOverworldGrids: MutableMap<BiomeId, ByteArray> = mutableMapOf(),
@@ -422,6 +425,7 @@ fun applyLoadedSaveToSession(session: GameWorldSession, bundle: LoadedSaveBundle
             if (savedTimer != null && savedTimer > 0.0) {
                 n.hp = 0.0
                 n.respawnTimer = savedTimer
+                n.isPristine = false
             }
         }
     }

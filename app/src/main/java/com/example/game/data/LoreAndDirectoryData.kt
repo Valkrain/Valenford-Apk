@@ -135,7 +135,7 @@ val RUMOR_ENTRIES: List<RumorEntry> = listOf(
         sourceHint = "Ask Scholar Veyra or Chronicler Orin",
         text = "Before Malakor claimed the Pale Crown, he was Valenford’s own High Arcanist. Scholar Veyra remains barricaded inside the Sealed Scriptorium (92, 282), trading alchemical supplies and piecing together the Pale Crown Catacombs (264, 112).",
     ),
-) + HIDDEN_SPELL_RUMORS.map { r ->
+) + MINOR_SITE_RUMORS + HIDDEN_SPELL_RUMORS.map { r ->
     RumorEntry(
         id = r.rumorId,
         title = r.rumorTitle,
@@ -292,7 +292,7 @@ val WORLD_CHRONICLE_ENTRIES: List<StoryChronicleEntry> = listOf(
             "Anglers bearing Mithril or Astral rods can ward off their hex and turn abyssal omens into rare fortune—yet reckless casters may wake drowned shades along the shore.",
         ),
     ),
-)
+) + MINOR_SITE_CHRONICLES
 
 fun getOriginStoryBlurb(appearance: CharacterAppearance): OriginStoryBlurb {
     val charName = appearance.name.trim().ifEmpty { "Traveler" }
@@ -361,7 +361,7 @@ val QUEST_LOCATION_HINTS: Map<String, QuestLocationHint> = mapOf(
         destinationHint = "Reach Haunted Ruins (South from Ironcrag or East from Sunlit Coast) and breach Malakor’s Citadel (190, 190).",
         relatedRumors = listOf("lich_citadel_ledger", "mira_ledger_interest", "veyra_malakor_notes"),
     ),
-) + EXPANDED_QUEST_LOCATION_HINTS
+) + EXPANDED_QUEST_LOCATION_HINTS + MINOR_SITE_QUEST_HINTS
 
 val NPC_DIRECTORY: List<NpcDirectoryEntry> = listOf(
     NpcDirectoryEntry(
@@ -496,49 +496,49 @@ val NPC_DIRECTORY: List<NpcDirectoryEntry> = listOf(
         services = listOf("Free Healing Aura", "Resurrection"),
         notes = "Wandering healers mend wounds for free and restore fallen spirits along realm highways.",
     ),
-)
+) + MINOR_SITE_NPC_DIRECTORY
 
 val REALM_LORE_ENTRIES: List<RealmLoreEntry> = listOf(
     RealmLoreEntry(
         id = BiomeId.VALENFORD, name = "Town of Valenford", danger = "Sanctuary · Heart of the Accord",
         routes = listOf("North Gate → Whispering Woods", "East Gate → Ironcrag Foothills", "South Gate → Sunlit Coast"),
         resources = listOf("Oak Trees", "Copper Veins", "Moonleaf Patches", "Silverwind Brook"),
-        sites = emptyList(),
+        sites = listOf("Silverwind Old Millhouse Ruins", "Westfield Shepherd's Shack", "Mossbank Watchman's Lean-to"),
         description = "Founded over a century ago around the First Anvil, Valenford’s walled square still anchors valley trade—though dwindling shipments and frontier rumors keep the guilds on edge.",
     ),
     RealmLoreEntry(
         id = BiomeId.WOODS, name = "Whispering Woods", danger = "Tier I · Woodland Frontier",
         routes = listOf("South → Valenford", "East → Ironcrag Foothills", "Northeast Pass → Ashen Caldera"),
         resources = listOf("Oak & Yew Trees", "Moonleaf Herbs", "Whispering Brook"),
-        sites = emptyList(),
+        sites = listOf("Timberwatch Ranger Tower", "Hollowroot Warren", "Fernhollow Woodsman's Hut", "Sylvan Waystone Ruin", "Briarbrook Trapper's Shack"),
         description = "Old-growth woodland along Whispering Brook where rangers keep watch from Timberwatch Tower while strange blight seeps through the deeper thickets.",
     ),
     RealmLoreEntry(
         id = BiomeId.IRONCRAG, name = "Ironcrag Foothills", danger = "Tier II · Highland Mines",
         routes = listOf("West → Valenford", "Northwest → Whispering Woods", "North → Ashen Caldera", "South → Haunted Ruins"),
         resources = listOf("Copper, Iron & Mithril Veins", "Crossroads & Ridge Springs"),
-        sites = emptyList(),
+        sites = listOf("Eastern Watchtower Garrison", "Collapsed Mithril Mineshaft", "Old Assay Office Shack", "Golem-Shattered Quarry Ruin"),
         description = "Craggy mineral ridge that once fed every forge in the Accord. Outlaw tolls and stone golems test prospectors along its windswept passes.",
     ),
     RealmLoreEntry(
         id = BiomeId.COAST, name = "Sunlit Coast", danger = "Tier I · Maritime Trade & Coves",
         routes = listOf("North → Valenford", "East → Haunted Ruins"),
         resources = listOf("Coastal Oaks", "Moonleaf Herbs", "Silverwind River"),
-        sites = emptyList(),
+        sites = listOf("Sunlit Harbor Chandlery", "Cliffside Tidewatch Tower", "Sunken Sea-Cavern", "Driftwood Fisher's Hut", "Sunken Sea-Chapel Ruin"),
         description = "Wind-swept southern harbor where Silverwind Brook meets the bay, bordered by smuggling coves, sea caves, and a steep eastern cliff road.",
     ),
     RealmLoreEntry(
         id = BiomeId.CALDERA, name = "Ashen Caldera", danger = "Tier III · Volcanic Peaks",
         routes = listOf("South → Ironcrag Foothills", "West → Whispering Woods"),
         resources = listOf("Mithril Veins", "Obsidian Spires", "Caldera Oasis Spring"),
-        sites = emptyList(),
+        sites = listOf("Caldera Forge Outpost", "Magma-Vein Sanctum", "Cinder-Scout's Refuge Hut", "Sunken Dwarven Crucible Ruin"),
         description = "Scarred volcanic basin left by deep-mine eruptions decades ago. Scorchwing Drakes and Obsidian Golems stalk ridges rich in pure Mithril and Obsidian.",
     ),
     RealmLoreEntry(
         id = BiomeId.RUINS, name = "Haunted Ruins", danger = "Tier IV · Lich Stronghold",
         routes = listOf("North → Ironcrag Foothills", "West → Sunlit Coast"),
         resources = listOf("Obsidian Spires", "Mithril Veins", "Ruins Springs"),
-        sites = emptyList(),
+        sites = listOf("Scholar's Sealed Scriptorium", "Pale Crown Catacombs", "Haunted Citadel", "Warden's Overrun Watch-Shack", "Bell-Keeper's Shattered Chapel", "Shattered Arcanist's Study"),
         description = "Once Valenford’s southern arcane ward-keep, now fallen into bone and shadow where risen knights patrol shattered flagstones.",
     ),
 )

@@ -983,6 +983,9 @@ private val BUILDING_THEMES: Map<BuildingKind, BuildingTheme> = mapOf(
     BuildingKind.TAVERN to BuildingTheme("#ccb693", "#9c8767", "#4d2f18", "#7c2d23", "#963b2f", "#612119", "#451510", "#f59e0b", "#fde047"),
     BuildingKind.COTTAGE to BuildingTheme("#bfaf96", "#91836c", "#47301d", "#435946", "#56735a", "#334536", "#223024", "#d97706", "#fcd34d"),
     BuildingKind.ANGLER_SHACK to BuildingTheme("#9a8b76", "#736655", "#3d2c1e", "#2f5763", "#3e7080", "#24434d", "#182f36", "#38bdf8", "#bae6fd"),
+    BuildingKind.STONE_RUIN to BuildingTheme("#7d8278", "#5a5e56", "#363832", "#4d544c", "#5e665c", "#3b403a", "#282b27", "#84cc16", "#bef264"),
+    BuildingKind.HERMIT_SHACK to BuildingTheme("#9c8870", "#736451", "#3d2817", "#5e4630", "#75583d", "#453322", "#2e2116", "#d97706", "#fbbf24"),
+    BuildingKind.WOODLAND_HUT to BuildingTheme("#8c7d65", "#665a48", "#332517", "#2e4f38", "#3d6649", "#223b29", "#16261b", "#ca8a04", "#fde047"),
 )
 
 enum class BuildingDrawMode { STATIC, OVERLAY, FULL }
@@ -1010,7 +1013,7 @@ fun drawOverworldBuilding(
 
     if (mode == BuildingDrawMode.OVERLAY) {
         val ridgeZ = 41f + 24f
-        if (b.kind == BuildingKind.SMITHY || b.kind == BuildingKind.APOTHECARY || b.kind == BuildingKind.CALDERA_HUT || b.kind == BuildingKind.TAVERN || b.kind == BuildingKind.COTTAGE) {
+        if (b.kind == BuildingKind.SMITHY || b.kind == BuildingKind.APOTHECARY || b.kind == BuildingKind.CALDERA_HUT || b.kind == BuildingKind.TAVERN || b.kind == BuildingKind.COTTAGE || b.kind == BuildingKind.HERMIT_SHACK || b.kind == BuildingKind.WOODLAND_HUT) {
             val chTopZ = ridgeZ + 12f
             val smokeRise = ((time * 12f) % 14f).roundToInt().toFloat()
             val smokeOrigin = isoPt(0.58, -0.35, chTopZ + 3f)
@@ -1217,7 +1220,7 @@ fun drawOverworldBuilding(
     canvas.drawLine(ridgeW.first, ridgeW.second, ridgeE.first, ridgeE.second, PixelPaints.stroke)
 
     // Chimney / Spirelet
-    if (b.kind == BuildingKind.SMITHY || b.kind == BuildingKind.APOTHECARY || b.kind == BuildingKind.CALDERA_HUT || b.kind == BuildingKind.TAVERN || b.kind == BuildingKind.COTTAGE) {
+    if (b.kind == BuildingKind.SMITHY || b.kind == BuildingKind.APOTHECARY || b.kind == BuildingKind.CALDERA_HUT || b.kind == BuildingKind.TAVERN || b.kind == BuildingKind.COTTAGE || b.kind == BuildingKind.HERMIT_SHACK || b.kind == BuildingKind.WOODLAND_HUT) {
         val chBaseZ = ridgeZ - 6f
         val chTopZ = ridgeZ + 12f
         val x0 = 0.42
@@ -1245,6 +1248,15 @@ fun drawOverworldBuilding(
             PixelPaints.fill.color = Color.argb(107, 203, 213, 225)
             canvas.drawRect(smokeOrigin.first - 2f, smokeOrigin.second - smokeRise, smokeOrigin.first + 3f, smokeOrigin.second - smokeRise + 4f, PixelPaints.fill)
         }
+    } else if (b.kind == BuildingKind.STONE_RUIN) {
+        val spBase = isoPt(0.0, 0.0, ridgeZ)
+        PixelPaints.fill.color = parseHexColor("#4d544c")
+        canvas.drawRect(spBase.first - 9f, spBase.second - 6f, spBase.first + 9f, spBase.second, PixelPaints.fill)
+        PixelPaints.fill.color = parseHexColor("#3b403a")
+        canvas.drawRect(spBase.first - 10f, spBase.second - 11f, spBase.first - 5f, spBase.second - 5f, PixelPaints.fill)
+        canvas.drawRect(spBase.first + 4f, spBase.second - 9f, spBase.first + 9f, spBase.second - 5f, PixelPaints.fill)
+        PixelPaints.fill.color = parseHexColor(th.trim)
+        canvas.drawRect(spBase.first - 2f, spBase.second - 5f, spBase.first + 2f, spBase.second - 2f, PixelPaints.fill)
     } else if (b.kind == BuildingKind.SANCTUARY) {
         val spBase = isoPt(0.0, 0.0, ridgeZ)
         PixelPaints.fill.color = parseHexColor(th.trim)
