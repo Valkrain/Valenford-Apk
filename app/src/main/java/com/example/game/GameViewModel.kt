@@ -1219,6 +1219,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun debugTeleportZone(zoneId: BiomeId) {
         session.ensureWorldLoaded()
+        val prevZone = session.currentZone
         val targetZone = session.world.getValue(zoneId)
         val anchor = targetZone.nodes.firstOrNull { it.kind == NodeKind.WAYSTONE }
         val tx = anchor?.x ?: 190.0
@@ -1235,12 +1236,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             comp.y = ty + 0.6
         }
         unlockRealmLore(session, zoneId)
+        val shiftedWeather = syncWeatherForBiomeTransition(session, prevZone, zoneId)
         session.worldTileChunkDirty = true
         session.minimapNeedsRebuild = true
         session.lastRevealX = -999
         session.rebuildPartition(zoneId)
         sfx.cast()
-        setStatus(session, "Debug: Teleported to ${biomeName(zoneId)}.")
+        val weatherSuffix = if (shiftedWeather != null) " (${shiftedWeather.label})" else ""
+        setStatus(session, "Debug: Teleported to ${biomeName(zoneId)}$weatherSuffix.")
         emitUiNow()
     }
 

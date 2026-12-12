@@ -484,6 +484,10 @@ fun LoreAndCompendiumTab(
                         }
                     } else {
                         knownRealms.forEach { realm ->
+                            val climate = getBiomeClimateProfile(realm.id)
+                            val weatherSummary = getBiomeWeatherBreakdown(realm.id).joinToString(" · ") { (w, pct) ->
+                                "${getBiomeWeatherMeta(realm.id, w).label} ($pct%)"
+                            }
                             RpgPanelCard(modifier = Modifier.fillMaxWidth(), accentBorder = true) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text(realm.name, style = MaterialTheme.typography.titleSmall, color = parseComposeColor(BIOME_META[realm.id]?.colorHex))
@@ -492,6 +496,7 @@ fun LoreAndCompendiumTab(
                                 Spacer(Modifier.height(4.dp))
                                 Text(realm.description, style = MaterialTheme.typography.bodySmall, color = t.textSecondary)
                                 Spacer(Modifier.height(4.dp))
+                                Text("Climate (${climate.climateLabel}): $weatherSummary", style = MaterialTheme.typography.labelSmall, color = RpgColors.Cyan)
                                 Text("Resources: ${realm.resources.joinToString(" · ")}", style = MaterialTheme.typography.labelSmall, color = RpgColors.EmeraldLight)
                                 Text("Routes: ${realm.routes.joinToString(" | ")}", style = MaterialTheme.typography.labelSmall, color = t.textMuted)
                             }

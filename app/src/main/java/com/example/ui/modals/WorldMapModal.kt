@@ -32,6 +32,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.game.GameUiSnapshot
 import com.example.game.GameViewModel
+import com.example.game.data.getBiomeClimateProfile
+import com.example.game.data.getBiomeWeatherBreakdown
+import com.example.game.data.getBiomeWeatherMeta
+import com.example.game.data.getWeatherLikelihoodTier
 import com.example.game.model.BiomeId
 import com.example.game.model.NodeKind
 import com.example.game.world.BIOME_META
@@ -138,7 +142,57 @@ fun WorldMapModal(
 
                 when (subTab) {
                     "atlas" -> {
+                        val climate = remember(selectedZone) { getBiomeClimateProfile(selectedZone) }
+                        val weatherBreakdown = remember(selectedZone) { getBiomeWeatherBreakdown(selectedZone) }
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            // Regional Climate & Weather Odds Strip
+                            RpgPanelCard(
+                                modifier = Modifier.fillMaxWidth().testTag("world_atlas_climate_card"),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp),
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Text(
+                                            text = "Climate: ${climate.climateLabel}",
+                                            color = t.accentText,
+                                            fontFamily = CinzelFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 12.sp,
+                                        )
+                                        if (selectedZone == uiState.currentZone) {
+                                            val liveMeta = getBiomeWeatherMeta(uiState.currentZone, uiState.weather)
+                                            RpgChipBadge(
+                                                text = "Now: ${liveMeta.label}",
+                                                color = parseComposeColor(liveMeta.colorHex),
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = climate.climateSummary,
+                                        color = t.textSecondary,
+                                        fontSize = 10.5.sp,
+                                        lineHeight = 13.5.sp,
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    ) {
+                                        weatherBreakdown.forEach { (wKind, pct) ->
+                                            val wMeta = getBiomeWeatherMeta(selectedZone, wKind)
+                                            val tier = getWeatherLikelihoodTier(pct)
+                                            RpgChipBadge(
+                                                text = "${wMeta.label} $pct% · $tier",
+                                                color = parseComposeColor(wMeta.colorHex),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
                             // Interactive Map Canvas
                             Box(
                                 modifier = Modifier

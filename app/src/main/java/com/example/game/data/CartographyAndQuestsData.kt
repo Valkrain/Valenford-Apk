@@ -463,19 +463,238 @@ val BIOME_WEATHER_META: Map<WeatherKind, BiomeWeatherMeta> = mapOf(
     WeatherKind.HEATWAVE to BiomeWeatherMeta("Caldera Heatwave", "#fb923c", "Scorching air increases thirst unless cooled by Fire-Ward Draught or Feast."),
 )
 
-fun rollNextWeather(zoneId: BiomeId, prevWeather: WeatherKind): WeatherKind {
-    val pool = when (zoneId) {
-        BiomeId.VALENFORD -> listOf(WeatherKind.CLEAR, WeatherKind.CLEAR, WeatherKind.CLEAR, WeatherKind.RAIN, WeatherKind.FOG)
-        BiomeId.WOODS -> listOf(WeatherKind.CLEAR, WeatherKind.CLEAR, WeatherKind.RAIN, WeatherKind.RAIN, WeatherKind.FOG)
-        BiomeId.COAST -> listOf(WeatherKind.CLEAR, WeatherKind.CLEAR, WeatherKind.RAIN, WeatherKind.STORM, WeatherKind.FOG)
-        BiomeId.IRONCRAG -> listOf(WeatherKind.CLEAR, WeatherKind.CLEAR, WeatherKind.RAIN, WeatherKind.BLIZZARD, WeatherKind.FOG)
-        BiomeId.CALDERA -> listOf(WeatherKind.CLEAR, WeatherKind.CLEAR, WeatherKind.HEATWAVE, WeatherKind.HEATWAVE, WeatherKind.STORM)
-        BiomeId.RUINS -> listOf(WeatherKind.FOG, WeatherKind.FOG, WeatherKind.CLEAR, WeatherKind.RAIN, WeatherKind.STORM)
+data class BiomeClimateProfile(
+    val biomeId: BiomeId,
+    val climateLabel: String,
+    val climateSummary: String,
+    val baseWeights: Map<WeatherKind, Int>,
+    val dayPhaseModifiers: Map<Pair<DayPhase, WeatherKind>, Int> = emptyMap(),
+    val durationMinSec: Double = 105.0,
+    val durationMaxSec: Double = 185.0,
+    val dominantWeather: WeatherKind,
+)
+
+val BIOME_CLIMATE_PROFILES: Map<BiomeId, BiomeClimateProfile> = mapOf(
+    BiomeId.VALENFORD to BiomeClimateProfile(
+        biomeId = BiomeId.VALENFORD,
+        climateLabel = "Temperate Meadow",
+        climateSummary = "Sheltered valley with mostly clear skies, gentle showers, and rare storms. Never sees blizzards.",
+        baseWeights = mapOf(
+            WeatherKind.CLEAR to 52,
+            WeatherKind.RAIN to 26,
+            WeatherKind.FOG to 14,
+            WeatherKind.STORM to 6,
+            WeatherKind.HEATWAVE to 2,
+        ),
+        dayPhaseModifiers = mapOf(
+            (DayPhase.DAWN to WeatherKind.FOG) to 10,
+            (DayPhase.DAY to WeatherKind.CLEAR) to 8,
+            (DayPhase.NIGHT to WeatherKind.HEATWAVE) to -2,
+        ),
+        durationMinSec = 125.0,
+        durationMaxSec = 210.0,
+        dominantWeather = WeatherKind.CLEAR,
+    ),
+    BiomeId.WOODS to BiomeClimateProfile(
+        biomeId = BiomeId.WOODS,
+        climateLabel = "Misty Woodland",
+        climateSummary = "Damp forest canopy that traps frequent rainfall and creeping morning mist. Ideal for angling.",
+        baseWeights = mapOf(
+            WeatherKind.RAIN to 36,
+            WeatherKind.FOG to 28,
+            WeatherKind.CLEAR to 26,
+            WeatherKind.STORM to 10,
+        ),
+        dayPhaseModifiers = mapOf(
+            (DayPhase.DAWN to WeatherKind.FOG) to 14,
+            (DayPhase.NIGHT to WeatherKind.FOG) to 10,
+            (DayPhase.DUSK to WeatherKind.RAIN) to 8,
+        ),
+        durationMinSec = 105.0,
+        durationMaxSec = 180.0,
+        dominantWeather = WeatherKind.RAIN,
+    ),
+    BiomeId.COAST to BiomeClimateProfile(
+        biomeId = BiomeId.COAST,
+        climateLabel = "Maritime Squalls",
+        climateSummary = "Wind-swept shoreline battered by frequent tempests and sea rain, especially after dusk.",
+        baseWeights = mapOf(
+            WeatherKind.STORM to 32,
+            WeatherKind.RAIN to 28,
+            WeatherKind.CLEAR to 24,
+            WeatherKind.FOG to 16,
+        ),
+        dayPhaseModifiers = mapOf(
+            (DayPhase.DUSK to WeatherKind.STORM) to 10,
+            (DayPhase.NIGHT to WeatherKind.STORM) to 12,
+            (DayPhase.DAWN to WeatherKind.FOG) to 10,
+            (DayPhase.DAY to WeatherKind.CLEAR) to 8,
+        ),
+        durationMinSec = 85.0,
+        durationMaxSec = 155.0,
+        dominantWeather = WeatherKind.STORM,
+    ),
+    BiomeId.IRONCRAG to BiomeClimateProfile(
+        biomeId = BiomeId.IRONCRAG,
+        climateLabel = "Alpine Frostpeaks",
+        climateSummary = "Freezing mountain ridges dominated by fierce blizzards and icy fog. Never experiences heatwaves.",
+        baseWeights = mapOf(
+            WeatherKind.BLIZZARD to 38,
+            WeatherKind.FOG to 22,
+            WeatherKind.CLEAR to 20,
+            WeatherKind.STORM to 12,
+            WeatherKind.RAIN to 8,
+        ),
+        dayPhaseModifiers = mapOf(
+            (DayPhase.NIGHT to WeatherKind.BLIZZARD) to 14,
+            (DayPhase.DUSK to WeatherKind.BLIZZARD) to 8,
+            (DayPhase.DAY to WeatherKind.CLEAR) to 8,
+        ),
+        durationMinSec = 100.0,
+        durationMaxSec = 180.0,
+        dominantWeather = WeatherKind.BLIZZARD,
+    ),
+    BiomeId.CALDERA to BiomeClimateProfile(
+        biomeId = BiomeId.CALDERA,
+        climateLabel = "Volcanic Inferno",
+        climateSummary = "Blistering magma basin plagued by heatwaves, ash-lightning storms, and volcanic haze. Never rains or snows.",
+        baseWeights = mapOf(
+            WeatherKind.HEATWAVE to 48,
+            WeatherKind.STORM to 24,
+            WeatherKind.CLEAR to 18,
+            WeatherKind.FOG to 10,
+        ),
+        dayPhaseModifiers = mapOf(
+            (DayPhase.DAY to WeatherKind.HEATWAVE) to 14,
+            (DayPhase.NIGHT to WeatherKind.HEATWAVE) to -8,
+            (DayPhase.NIGHT to WeatherKind.STORM) to 10,
+        ),
+        durationMinSec = 90.0,
+        durationMaxSec = 165.0,
+        dominantWeather = WeatherKind.HEATWAVE,
+    ),
+    BiomeId.RUINS to BiomeClimateProfile(
+        biomeId = BiomeId.RUINS,
+        climateLabel = "Haunted Miasma",
+        climateSummary = "Perpetually shrouded in eerie fog and brooding tempests, with rare spectral frost squalls.",
+        baseWeights = mapOf(
+            WeatherKind.FOG to 44,
+            WeatherKind.STORM to 24,
+            WeatherKind.RAIN to 16,
+            WeatherKind.CLEAR to 12,
+            WeatherKind.BLIZZARD to 4,
+        ),
+        dayPhaseModifiers = mapOf(
+            (DayPhase.NIGHT to WeatherKind.FOG) to 14,
+            (DayPhase.DUSK to WeatherKind.FOG) to 10,
+            (DayPhase.NIGHT to WeatherKind.BLIZZARD) to 4,
+            (DayPhase.DAY to WeatherKind.CLEAR) to 6,
+        ),
+        durationMinSec = 110.0,
+        durationMaxSec = 185.0,
+        dominantWeather = WeatherKind.FOG,
+    ),
+)
+
+fun getBiomeClimateProfile(zoneId: BiomeId): BiomeClimateProfile =
+    BIOME_CLIMATE_PROFILES[zoneId] ?: BIOME_CLIMATE_PROFILES.getValue(BiomeId.VALENFORD)
+
+fun getBiomeWeatherMeta(zoneId: BiomeId, weather: WeatherKind): BiomeWeatherMeta {
+    val base = BIOME_WEATHER_META[weather] ?: BIOME_WEATHER_META.getValue(WeatherKind.CLEAR)
+    return when {
+        zoneId == BiomeId.CALDERA && weather == WeatherKind.STORM ->
+            base.copy(label = "Ash Tempest")
+        zoneId == BiomeId.CALDERA && weather == WeatherKind.FOG ->
+            base.copy(label = "Volcanic Haze")
+        zoneId == BiomeId.VALENFORD && weather == WeatherKind.HEATWAVE ->
+            base.copy(label = "Summer Heatwave")
+        zoneId == BiomeId.RUINS && weather == WeatherKind.BLIZZARD ->
+            base.copy(label = "Spectral Frost")
+        zoneId == BiomeId.COAST && weather == WeatherKind.STORM ->
+            base.copy(label = "Coastal Squall")
+        zoneId == BiomeId.IRONCRAG && weather == WeatherKind.RAIN ->
+            base.copy(label = "Freezing Sleet")
+        else -> base
     }
-    val filtered = if (prevWeather != WeatherKind.CLEAR && Random.nextDouble() < 0.65) {
-        pool.filter { it == WeatherKind.CLEAR || it != prevWeather }
-    } else pool
-    return (if (filtered.isNotEmpty()) filtered else pool).random()
+}
+
+fun getBiomeWeatherBreakdown(zoneId: BiomeId): List<Pair<WeatherKind, Int>> =
+    getBiomeClimateProfile(zoneId).baseWeights
+        .filterValues { it > 0 }
+        .entries
+        .sortedByDescending { it.value }
+        .map { it.key to it.value }
+
+fun getWeatherLikelihoodTier(percent: Int): String = when {
+    percent >= 30 -> "Common"
+    percent >= 15 -> "Frequent"
+    percent >= 7 -> "Uncommon"
+    else -> "Rare"
+}
+
+fun getEffectiveWeatherWeights(zoneId: BiomeId, dayPhase: DayPhase? = null): Map<WeatherKind, Int> {
+    val profile = getBiomeClimateProfile(zoneId)
+    val out = LinkedHashMap<WeatherKind, Int>()
+    for ((weather, baseWeight) in profile.baseWeights) {
+        if (baseWeight <= 0) continue
+        val mod = if (dayPhase != null) profile.dayPhaseModifiers[dayPhase to weather] ?: 0 else 0
+        out[weather] = max(1, baseWeight + mod)
+    }
+    return out
+}
+
+private fun pickWeightedWeather(weights: Map<WeatherKind, Double>): WeatherKind {
+    val total = weights.values.sum()
+    if (total <= 0.0) return WeatherKind.CLEAR
+    var roll = Random.nextDouble() * total
+    for ((weather, w) in weights) {
+        roll -= w
+        if (roll <= 0.0) return weather
+    }
+    return weights.keys.last()
+}
+
+fun rollNextWeather(zoneId: BiomeId, prevWeather: WeatherKind, dayPhase: DayPhase? = null): WeatherKind {
+    val profile = getBiomeClimateProfile(zoneId)
+    val effective = getEffectiveWeatherWeights(zoneId, dayPhase)
+    val adjusted = LinkedHashMap<WeatherKind, Double>()
+    for ((weather, weight) in effective) {
+        val factor = when {
+            weather != prevWeather -> 1.0
+            weather == profile.dominantWeather -> 0.72
+            weather == WeatherKind.CLEAR -> 0.65
+            else -> 0.45
+        }
+        adjusted[weather] = weight * factor
+    }
+    return pickWeightedWeather(adjusted)
+}
+
+fun adaptWeatherForBiomeEntry(zoneId: BiomeId, currentWeather: WeatherKind, dayPhase: DayPhase? = null): WeatherKind {
+    val profile = getBiomeClimateProfile(zoneId)
+    val baseWeight = profile.baseWeights[currentWeather] ?: 0
+    // Weather impossible in destination biome (e.g. Blizzard in Caldera) always shifts immediately
+    if (baseWeight <= 0) {
+        val effective = getEffectiveWeatherWeights(zoneId, dayPhase).mapValues { it.value.toDouble() }
+        return pickWeightedWeather(effective)
+    }
+    // Otherwise carry over current weather proportional to how typical it is in the destination biome
+    val keepChance = (baseWeight / 100.0 * 0.85).coerceIn(0.10, 0.55)
+    if (Random.nextDouble() < keepChance) return currentWeather
+    return rollNextWeather(zoneId, currentWeather, dayPhase)
+}
+
+fun rollWeatherDuration(zoneId: BiomeId, weather: WeatherKind): Double {
+    val profile = getBiomeClimateProfile(zoneId)
+    val base = profile.durationMinSec + Random.nextDouble() * (profile.durationMaxSec - profile.durationMinSec)
+    val weight = profile.baseWeights[weather] ?: 0
+    // Rare weather spells pass a bit faster; signature regional weather lingers naturally
+    val paceMult = when {
+        weather == profile.dominantWeather -> 1.12
+        weight in 1..10 -> 0.78
+        else -> 1.0
+    }
+    return (base * paceMult).coerceIn(60.0, 240.0)
 }
 
 data class EffectiveBuffModifiers(

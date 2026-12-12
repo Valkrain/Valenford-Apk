@@ -74,14 +74,12 @@ fun stepSimulation(
 
     session.weatherTimer -= dt
     if (session.weatherTimer <= 0.0) {
-        session.weatherTimer = 110.0 + Random.nextDouble() * 90.0
-        val nextW = rollNextWeather(session.currentZone, session.weather)
+        val nextW = rollNextWeather(session.currentZone, session.weather, dayInfo.phase)
+        session.weatherTimer = rollWeatherDuration(session.currentZone, nextW)
         if (nextW != session.weather) {
             session.weather = nextW
-            val meta = BIOME_WEATHER_META[nextW]
-            if (meta != null) {
-                setStatus(session, "Weather shifted: ${meta.label} — ${meta.hint}")
-            }
+            val meta = getBiomeWeatherMeta(session.currentZone, nextW)
+            setStatus(session, "Weather shifted: ${meta.label} — ${meta.hint}")
         }
     }
 
@@ -112,13 +110,15 @@ fun stepSimulation(
                 p.stamina = max(0.0, p.stamina - 2.2)
                 if (nowMs - session.weatherHazardWarnAt > 18000L) {
                     session.weatherHazardWarnAt = nowMs
-                    setStatus(session, "Highland Blizzard drains Stamina! Equip a Cloak, drink Frost-Skin Tonic, or warm by a fire.")
+                    val meta = getBiomeWeatherMeta(session.currentZone, session.weather)
+                    setStatus(session, "${meta.label} drains Stamina! Equip a Cloak, drink Frost-Skin Tonic, or warm by a fire.")
                 }
             } else if (session.weather == WeatherKind.HEATWAVE && !buffs.fireImmune) {
                 p.hydration = max(0.0, p.hydration - 0.65)
                 if (nowMs - session.weatherHazardWarnAt > 18000L) {
                     session.weatherHazardWarnAt = nowMs
-                    setStatus(session, "Caldera Heatwave dries your throat! Drink water or Fire-Ward Draught.")
+                    val meta = getBiomeWeatherMeta(session.currentZone, session.weather)
+                    setStatus(session, "${meta.label} dries your throat! Drink water or Fire-Ward Draught.")
                 }
             }
         }

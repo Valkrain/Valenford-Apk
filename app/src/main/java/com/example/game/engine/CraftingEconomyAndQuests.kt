@@ -711,6 +711,7 @@ fun handleWaystoneFastTravel(session: GameWorldSession, waystoneNode: WorldNode,
         return false
     }
     consumeInventoryQty(p, "waystone_charge", 1)
+    val prevZone = session.currentZone
     session.currentZone = waystoneNode.biome
     session.currentInterior = null
     p.x = waystoneNode.x
@@ -719,6 +720,7 @@ fun handleWaystoneFastTravel(session: GameWorldSession, waystoneNode: WorldNode,
     p.targetY = null
     session.activeTaming = null
     unlockRealmLore(session, waystoneNode.biome)
+    val shiftedWeather = syncWeatherForBiomeTransition(session, prevZone, waystoneNode.biome)
     getActiveCompanions(p).forEachIndexed { idx, comp ->
         comp.x = p.x + if (idx == 0) 1.0 else -1.0
         comp.y = p.y + 0.6
@@ -730,7 +732,8 @@ fun handleWaystoneFastTravel(session: GameWorldSession, waystoneNode: WorldNode,
     gainSkill(session, SkillId.RUNECRAFT, 0.35, null, callbacks)
     sfx.cast()
     spawnParticles(session, p.x, p.y, "#38bdf8", 16, 2.8)
-    setStatus(session, "Waystone Leap -> ${waystoneNode.name} (${biomeName(waystoneNode.biome)}).")
+    val weatherSuffix = if (shiftedWeather != null) " · ${shiftedWeather.label}" else ""
+    setStatus(session, "Waystone Leap -> ${waystoneNode.name} (${biomeName(waystoneNode.biome)})$weatherSuffix.")
     return true
 }
 

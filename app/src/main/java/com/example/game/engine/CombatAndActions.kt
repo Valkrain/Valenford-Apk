@@ -1953,8 +1953,23 @@ fun exitBuilding(session: GameWorldSession) {
     setStatus(session, "Stepped outside into ${biomeName(session.currentZone)}.")
 }
 
+fun syncWeatherForBiomeTransition(
+    session: GameWorldSession,
+    prevZone: BiomeId,
+    newZone: BiomeId,
+): BiomeWeatherMeta? {
+    if (prevZone == newZone) return null
+    val dayPhase = getDayPhaseInfo(session.timeOfDay).phase
+    val nextW = adaptWeatherForBiomeEntry(newZone, session.weather, dayPhase)
+    val changed = nextW != session.weather
+    session.weather = nextW
+    session.weatherTimer = rollWeatherDuration(newZone, nextW)
+    return if (changed) getBiomeWeatherMeta(newZone, nextW) else null
+}
+
 fun travelViaPortal(session: GameWorldSession, portal: ZonePortal) {
     val p = session.player
+    val prevZone = session.currentZone
     session.currentZone = portal.toZone
     session.currentInterior = null
     p.x = portal.targetX
@@ -1966,6 +1981,7 @@ fun travelViaPortal(session: GameWorldSession, portal: ZonePortal) {
     session.lockedEnemyId = null
     session.autoMarchActive = false
     unlockRealmLore(session, portal.toZone)
+    val shiftedWeather = syncWeatherForBiomeTransition(session, prevZone, portal.toZone)
 
     getActiveCompanions(p).forEachIndexed { idx, activeComp ->
         activeComp.x = p.x + if (idx == 0) 1.0 else -1.0
@@ -1979,6 +1995,8 @@ fun travelViaPortal(session: GameWorldSession, portal: ZonePortal) {
 
     if (portal.toZone == BiomeId.VALENFORD && p.isDead) {
         resurrectPlayer(session, "Valenford Sanctuary")
+    } else if (shiftedWeather != null) {
+        setStatus(session, "Arrived in ${biomeName(portal.toZone)} · ${shiftedWeather.label}.")
     } else {
         setStatus(session, "Arrived in ${biomeName(portal.toZone)}.")
     }

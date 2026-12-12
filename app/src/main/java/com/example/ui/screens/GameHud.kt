@@ -59,7 +59,7 @@ fun GameHudScreen(
     var bottomControlsHeightPx by remember { mutableIntStateOf(0) }
 
     val dayInfo = getDayPhaseInfo(uiState.timeOfDay)
-    val weatherMeta = BIOME_WEATHER_META[uiState.weather]
+    val weatherMeta = getBiomeWeatherMeta(uiState.currentZone, uiState.weather)
     val zoneMeta = BIOME_META[uiState.currentZone]
     val wornGearCount = remember(uiState.revision) {
         viewModel.session.player.equipment.values.count { isItemWorn(it) }
@@ -98,7 +98,7 @@ fun GameHudScreen(
                 gold = uiState.gold,
                 dayCount = uiState.dayCount,
                 clock = dayInfo.clock,
-                weatherLabel = weatherMeta?.label ?: uiState.weather.wire,
+                weatherLabel = weatherMeta.label,
                 muted = settings.muted,
                 musicEnabled = settings.musicEnabled,
                 dockCollapsed = layoutController.dockCollapsed,
