@@ -24,6 +24,8 @@ interface SimulationCallbacks {
     fun onOpenForge()
     fun onOpenBank()
     fun onOpenBountyBoard()
+    fun onOpenLoreBook(bookId: String)
+    fun onOpenHouseStation(station: HouseStationKind)
     fun onPlayerDied(cause: String)
     fun onSkillTracked(skillId: SkillId)
     fun onSaveRequested(silent: Boolean)
@@ -302,8 +304,8 @@ fun applyKillRewardAndReputation(
 
     val wepTemplate = p.equipment[EquipSlot.WEAPON]?.visuals?.archetype
     val combatSkill = when {
-        wepTemplate == ItemArchetype.BOW -> SkillId.ARCHERY
-        wepTemplate == ItemArchetype.WARSTAFF -> SkillId.MAGERY
+        isRangedWeaponArchetype(wepTemplate) -> SkillId.ARCHERY
+        wepTemplate == ItemArchetype.WARSTAFF || isArcaneFocusItem(p.equipment[EquipSlot.WEAPON]) -> SkillId.MAGERY
         else -> SkillId.SWORDSMANSHIP
     }
     gainSkill(session, combatSkill, if (isBoss) 0.9 else 0.35, null, callbacks)
@@ -427,6 +429,98 @@ fun handleEnemyDeath(
             ledgerQuest.stage = 2
             setStatus(session, "Malakor fell! Recovered the Sealed Tax Ledger — return to Mayor Aldric or speak to Mira.")
         }
+        val saga = session.quests.firstOrNull { it.id == "main_accord_saga" }
+        if (saga != null && saga.stage == 8) {
+            if (p.inventory.none { it.templateId == "shattered_pale_crown" } && dropItems.none { it.templateId == "shattered_pale_crown" }) {
+                addInventoryItem(session, createItemFromTemplate("shattered_pale_crown", 1))
+            }
+            saga.stage = 9
+            sfx.skillUp()
+            spawnFloatingText(session, en.x, en.y - 1.5, "Shattered Pale Crown!", "#fde047", 2.2)
+            setStatus(session, "Malakor vanquished! Claimed the Shattered Pale Crown — return to Valenford Town Hall for the final Accord!")
+        }
+    }
+
+    // Expanded Quest Kill Progression & Relic Drops
+    val wolfBane = session.quests.firstOrNull { it.id == "timberwatch_wolf_bane" }
+    if (wolfBane != null && wolfBane.stage == 1 && en.zoneId == BiomeId.WOODS) {
+        if (en.eliteId == "elite_fenris_alpha") {
+            wolfBane.subProgress = wolfBane.subGoal
+            spawnFloatingText(session, en.x, en.y - 1.4, "Wolf Pack Broken!", "#fbbf24", 1.8)
+            setStatus(session, "Fenris the Pale Alpha slain! Return to Ranger Kaelen at Timberwatch.")
+        } else if (en.kind == EnemyKind.WOLF || en.kind == EnemyKind.THORN_SPRITE) {
+            if (wolfBane.subProgress < wolfBane.subGoal) {
+                wolfBane.subProgress += 1
+                spawnFloatingText(session, en.x, en.y - 1.3, "Pack Culled ${wolfBane.subProgress}/${wolfBane.subGoal}", "#fbbf24", 1.4)
+                if (wolfBane.subProgress >= wolfBane.subGoal) {
+                    setStatus(session, "Northern wolf pack culled (${wolfBane.subGoal}/${wolfBane.subGoal})! Report back to Ranger Kaelen.")
+                }
+            }
+        }
+    }
+
+    val mithrilClaim = session.quests.firstOrNull { it.id == "durns_mithril_claim" }
+    if (mithrilClaim != null && mithrilClaim.stage == 1 && en.zoneId == BiomeId.IRONCRAG) {
+        if (en.eliteId == "elite_grimjaw_golem") {
+            mithrilClaim.subProgress = mithrilClaim.subGoal
+            spawnFloatingText(session, en.x, en.y - 1.4, "Mithril Shaft Cleared!", "#38bdf8", 1.8)
+            setStatus(session, "Grimjaw shattered! The mithril shaft is safe — return to Prospector Durn.")
+        } else if (en.kind == EnemyKind.GOLEM || en.kind == EnemyKind.BANDIT) {
+            if (mithrilClaim.subProgress < mithrilClaim.subGoal) {
+                mithrilClaim.subProgress += 1
+                spawnFloatingText(session, en.x, en.y - 1.3, "Ironcrag Cleared ${mithrilClaim.subProgress}/${mithrilClaim.subGoal}", "#38bdf8", 1.4)
+                if (mithrilClaim.subProgress >= mithrilClaim.subGoal) {
+                    setStatus(session, "Cleared ${mithrilClaim.subGoal} Ironcrag threats! Return to Prospector Durn.")
+                }
+            }
+        }
+    }
+
+    val saga = session.quests.firstOrNull { it.id == "main_accord_saga" }
+    if (saga != null) {
+        if (saga.stage == 2 && (en.isBoss || en.isElite) && (en.zoneId == BiomeId.WOODS || en.interiorId == "interior_woods_warren")) {
+            if (p.inventory.none { it.templateId == "sylvan_accord_seal" }) {
+                addInventoryItem(session, createItemFromTemplate("sylvan_accord_seal", 1))
+                spawnFloatingText(session, en.x, en.y - 1.4, "Sylvan Accord Seal!", "#4ade80", 2.0)
+                setStatus(session, "Recovered the Sylvan Accord Seal! Return to Captain Lyra at the North Gate.")
+            }
+        } else if (saga.stage == 3 && en.zoneId == BiomeId.COAST && (en.isBoss || en.isElite || en.kind == EnemyKind.BANDIT || en.kind == EnemyKind.TIDE_DRAKE)) {
+            if (p.inventory.none { it.templateId == "tidecaller_nav_seal" }) {
+                addInventoryItem(session, createItemFromTemplate("tidecaller_nav_seal", 1))
+                spawnFloatingText(session, en.x, en.y - 1.4, "Tidecaller Seal!", "#38bdf8", 2.0)
+                setStatus(session, "Recovered the Tidecaller Navigation Seal! Bring it to Harbor Master Orin.")
+            }
+        } else if (saga.stage == 4 && en.zoneId == BiomeId.IRONCRAG && (en.eliteId == "elite_grimjaw_golem" || en.isBoss || en.isElite)) {
+            if (p.inventory.none { it.templateId == "highland_stone_heart" }) {
+                addInventoryItem(session, createItemFromTemplate("highland_stone_heart", 1))
+                spawnFloatingText(session, en.x, en.y - 1.4, "Highland Stone-Heart!", "#fb923c", 2.0)
+                setStatus(session, "Claimed the Highland Stone-Heart! Bring it to Master Torin at Valenford Smithy.")
+            }
+        }
+    }
+
+    val smugglerQ = session.quests.firstOrNull { it.id == "smugglers_beacon" }
+    if (smugglerQ != null && smugglerQ.stage == 1 && en.zoneId == BiomeId.COAST &&
+        (en.kind == EnemyKind.BANDIT || en.kind == EnemyKind.TIDE_DRAKE || en.isBoss)
+    ) {
+        if (p.inventory.none { it.templateId == "smuggler_cipher" }) {
+            addInventoryItem(session, createItemFromTemplate("smuggler_cipher", 1))
+        }
+        smugglerQ.stage = 2
+        spawnFloatingText(session, en.x, en.y - 1.4, "Smuggler Cipher Found!", "#38bdf8", 1.8)
+        setStatus(session, "Captured the Smuggler Beacon Cipher! Return to Harbor Master Orin at Saltreach.")
+    }
+
+    val veyraQ = session.quests.firstOrNull { it.id == "veyras_sealed_tomes" }
+    if (veyraQ != null && veyraQ.stage == 1 && en.zoneId == BiomeId.RUINS &&
+        (en.eliteId == "elite_vaelor_knight" || en.isBoss || en.kind == EnemyKind.LICH_LORD || (en.kind == EnemyKind.SKELETON && Random.nextDouble() < 0.45))
+    ) {
+        if (p.inventory.none { it.templateId == "malakor_journal" }) {
+            addInventoryItem(session, createItemFromTemplate("malakor_journal", 1))
+        }
+        veyraQ.stage = 2
+        spawnFloatingText(session, en.x, en.y - 1.4, "Malakor's Journal!", "#c084fc", 1.8)
+        setStatus(session, "Recovered Malakor's Shattered Journal! Bring it to Archivist Veyra in the Haunted Ruins.")
     }
 
     session.groundLoot += GroundLoot(
@@ -440,6 +534,7 @@ fun handleEnemyDeath(
         zoneId = en.zoneId,
         interiorId = en.interiorId,
     )
+    onDungeonBossDefeated(session, en)
     spawnParticles(session, en.x, en.y, "#f59e0b", 10, 2.4)
 }
 
@@ -699,6 +794,10 @@ fun harvestNode(
         return false
     }
 
+    if (interactWithDungeonNode(session, node, callbacks)) {
+        return true
+    }
+
     if (node.kind == NodeKind.ANVIL_FORGE || node.kind == NodeKind.CAMPFIRE) {
         callbacks?.onOpenForge()
         return true
@@ -738,6 +837,90 @@ fun harvestNode(
         sfx.heal()
         spawnFloatingText(session, p.x, p.y - 1.1, "Hearth Warmth (+Rest)", "#fb923c", 1.2)
         setStatus(session, "Warmed by ${node.name} (+Rest & Stamina). Open Forge near an anvil or campfire to smelt & cook.")
+        return true
+    }
+
+    if (node.kind == NodeKind.COOKING_HEARTH) {
+        p.rest = min(100.0, p.rest + 14.0)
+        sfx.heal()
+        spawnParticles(session, node.x, node.y, "#fb923c", 8, 1.8)
+        setStatus(session, "Cooking at ${node.name} (+15% Cooking & Camp XP).")
+        callbacks?.onOpenHouseStation(HouseStationKind.COOKING_HEARTH)
+        return true
+    }
+
+    if (node.kind == NodeKind.ALCHEMY_TABLE) {
+        sfx.alchemy()
+        spawnParticles(session, node.x, node.y, "#a855f7", 8, 1.8)
+        setStatus(session, "Brewing at ${node.name} (+15% Alchemy XP & 20% Reagent Save).")
+        callbacks?.onOpenHouseStation(HouseStationKind.ALCHEMY_TABLE)
+        return true
+    }
+
+    if (node.kind == NodeKind.CRAFTING_BENCH) {
+        sfx.forge()
+        spawnParticles(session, node.x, node.y, "#f59e0b", 8, 1.8)
+        setStatus(session, "Working at ${node.name} (+15% Tailoring, Woodcraft & Tinkering XP).")
+        callbacks?.onOpenHouseStation(HouseStationKind.CRAFTING_BENCH)
+        return true
+    }
+
+    if (node.kind == NodeKind.WATER_BASIN) {
+        p.hydration = 100.0
+        p.stamina = min(p.maxStamina, p.stamina + 16.0)
+        var extra = ""
+        if (p.inventory.none { it.templateId == "spring_waterskin" }) {
+            addInventoryItem(session, createItemFromTemplate("spring_waterskin", 1))
+            extra = " + Refilled Spring Waterskin!"
+        }
+        sfx.splash()
+        spawnParticles(session, node.x, node.y, "#38bdf8", 12, 2.2)
+        spawnFloatingText(session, p.x, p.y - 1.15, "Refreshed! Water 100%", "#38bdf8", 1.45)
+        setStatus(session, "Drank clean water from ${node.name} (Hydration 100%, +16 Stamina)$extra.")
+        return true
+    }
+
+    if (node.kind == NodeKind.BOOKSHELF || node.kind == NodeKind.LORE_LECTERN) {
+        val bookId = node.loreBookId ?: "book_valenford_founding"
+        sfx.click()
+        handleReadLoreBook(session, bookId, callbacks)
+        callbacks?.onOpenLoreBook(bookId)
+        return true
+    }
+
+    if (node.kind == NodeKind.SUPPLY_CHEST) {
+        session.openedChests += node.id
+        node.hp = 0.0
+        node.respawnTimer = 999999.0
+        session.getZone().nodes.removeAll { it.id == node.id }
+        session.rebuildBlockedNodeGridsForZone(session.currentZone)
+        session.rebuildPartition(session.currentZone)
+
+        val bundle: List<Pair<String, Int>> = when {
+            node.id.contains("smithy") -> listOf("iron_ore" to 3, "coal" to 3, "repair_kit" to 1)
+            node.id.contains("townhall") -> listOf("hearth_bread" to 2, "spring_waterskin" to 1, "lockpick" to 2)
+            node.id.contains("sanctuary") -> listOf("bandage" to 3, "healing_potion" to 2, "arcane_herb" to 2)
+            node.id.contains("apothecary") -> listOf("arcane_herb" to 3, "mana_potion" to 2, "blank_runestone" to 1)
+            node.id.contains("tavern") -> listOf("hearth_bread" to 2, "spiced_cider" to 2, "wild_berries" to 3)
+            node.id.contains("tannery") -> listOf("cured_hide" to 3, "silken_snare" to 1, "taming_treat" to 2)
+            node.id.contains("angler") -> listOf("bait_grub" to 4, "lure_copper" to 1, "hearth_bread" to 1)
+            node.id.contains("woods_tower") -> listOf("arrow_venom" to 10, "yew_timber" to 3, "hearth_bread" to 2)
+            node.id.contains("harbor") -> listOf("lure_copper" to 2, "oil_frost" to 1, "spring_waterskin" to 2)
+            node.id.contains("iron_tower") -> listOf("iron_ingot" to 3, "repair_kit" to 2, "arrow_fire" to 10)
+            node.id.contains("caldera") -> listOf("oil_frost" to 2, "arrow_frost" to 10, "mithril_ore" to 2)
+            node.id.contains("ruins_scriptorium") -> listOf("oil_silver" to 2, "arrow_silver" to 12, "mana_potion" to 2)
+            else -> listOf("hearth_bread" to 2, "bandage" to 2)
+        }
+        val names = mutableListOf<String>()
+        for ((tid, qty) in bundle) {
+            val item = createItemFromTemplate(tid, qty)
+            addInventoryItem(session, item)
+            names += "${qty}x ${item.name}"
+        }
+        sfx.chest()
+        spawnParticles(session, node.x, node.y, "#f59e0b", 12, 2.2)
+        spawnFloatingText(session, node.x, node.y - 1.15, "Gathered Supplies!", "#fde68a", 1.55)
+        setStatus(session, "Took supplies from ${node.name}: ${names.joinToString(", ")}.")
         return true
     }
 
@@ -824,6 +1007,7 @@ fun harvestNode(
         node.hp = 0.0
         node.respawnTimer = 999999.0
         session.getZone().nodes.removeAll { it.id == node.id }
+        session.rebuildBlockedNodeGridsForZone(session.currentZone)
         session.rebuildPartition(session.currentZone)
 
         val zoneDanger = when (session.currentZone) {
@@ -864,10 +1048,50 @@ fun harvestNode(
             extraSummary += " + ${scroll.name}!"
         }
 
+        // Guaranteed Named Regional Relic from Boss-Sealed Inner Sanctum chests
+        extraSummary += grantRelicChestLootIfEligible(session, node)
+
+        // Quest-linked Chest Relics
+        val saga = session.quests.firstOrNull { it.id == "main_accord_saga" }
+        if (saga != null && saga.stage == 2 &&
+            (node.id.contains("warren", true) || session.currentInterior == "interior_woods_warren") &&
+            p.inventory.none { it.templateId == "sylvan_accord_seal" }
+        ) {
+            addInventoryItem(session, createItemFromTemplate("sylvan_accord_seal", 1))
+            extraSummary += " + Sylvan Accord Seal!"
+        }
+        if (saga != null && saga.stage == 3 && session.currentZone == BiomeId.COAST &&
+            p.inventory.none { it.templateId == "tidecaller_nav_seal" }
+        ) {
+            addInventoryItem(session, createItemFromTemplate("tidecaller_nav_seal", 1))
+            extraSummary += " + Tidecaller Seal!"
+        }
+        val smugglerQ = session.quests.firstOrNull { it.id == "smugglers_beacon" }
+        if (smugglerQ != null && smugglerQ.stage == 1 && session.currentZone == BiomeId.COAST) {
+            if (p.inventory.none { it.templateId == "smuggler_cipher" }) {
+                addInventoryItem(session, createItemFromTemplate("smuggler_cipher", 1))
+            }
+            smugglerQ.stage = 2
+            extraSummary += " + Smuggler Cipher!"
+        }
+        val veyraQ = session.quests.firstOrNull { it.id == "veyras_sealed_tomes" }
+        if (veyraQ != null && veyraQ.stage == 1 && session.currentZone == BiomeId.RUINS) {
+            if (p.inventory.none { it.templateId == "malakor_journal" }) {
+                addInventoryItem(session, createItemFromTemplate("malakor_journal", 1))
+            }
+            veyraQ.stage = 2
+            extraSummary += " + Malakor's Journal!"
+        }
+
+        if (node.isTownOwned) {
+            p.reputation -= 6
+            extraSummary += " (Pilfered town strongbox: -6 Reputation)"
+        }
+
         sfx.chest()
         spawnParticles(session, node.x, node.y, "#fbbf24", 14, 2.8)
         spawnFloatingText(session, node.x, node.y - 1.2, "+${goldDrop}g & ${lootItem.name}!", "#fbbf24", 1.7)
-        awardFame(session, 5 * tier, "opening ${node.name}")
+        awardFame(session, if (node.isTownOwned) 2 else 5 * tier, "opening ${node.name}")
         setStatus(session, "Looted ${node.name}: +${goldDrop}g, ${lootItem.quantity}x ${lootItem.name}$extraSummary!")
         return true
     }
@@ -958,59 +1182,26 @@ fun performMeleeAttack(
         setStatus(session, "Wielding ${wep?.name ?: "Arcane Focus"} — cast with your 3 Spell Slots, or Swap to a weapon.")
         return
     }
-    val isBow = wep?.visuals?.archetype == ItemArchetype.BOW
-
-    if (isBow) {
-        val arrowInfo = getBestCarriedArrows(p.inventory)
-        val buffs = getEffectiveBuffModifiers(p.activeBuffs, getDayPhaseInfo(session.timeOfDay).darkness > 0.35)
-        val archSkill = p.skills[SkillId.ARCHERY] ?: 0.0
-        val (minD, maxD) = getItemDamageRange(wep)
-        val wepBase = if (maxD > 0) minD + Random.nextInt(maxD - minD + 1) else 8
-        val arrowBonus = arrowInfo.bonusDmg
-        val shotMult = if (powerStrike) 1.55 else 1.0
+    val arch = wep?.visuals?.archetype
+    if (isRangedWeaponArchetype(arch)) {
         if (powerStrike) {
-            if (p.stamina < 20.0) {
-                setStatus(session, "Not enough Stamina (20) for Power Volley!")
-                return
-            }
-            p.stamina -= 20.0
+            performWeaponTechnique(session, callbacks)
+        } else {
+            fireRangedShot(session, drawSec = if (arch == ItemArchetype.CROSSBOW) 0.72 else 0.42, isVolley = false, isSiegeBolt = false, callbacks = callbacks)
         }
-        val rawDmg = ((wepBase + arrowBonus + archSkill * 0.28) * getItemEffectiveMultiplier(wep) * buffs.dmgMult * shotMult)
-        val isCrit = Random.nextDouble() < (0.08 + (wep.critBonus ?: 0.0) + arrowInfo.critBonus + archSkill * 0.0025 + buffs.critBonus)
-        val finalDmg = if (isCrit) rawDmg * 1.65 else rawDmg
-
-        if (arrowInfo.templateId != null) {
-            consumeInventoryQty(p, arrowInfo.templateId, 1)
-        }
-
-        val (dirX, dirY) = resolveAimVector(session, 11.0)
-        val speed = 15.0
-        session.projectiles += Projectile(
-            id = "arrow_${System.nanoTime()}",
-            x = p.x + dirX * 0.55,
-            y = p.y + dirY * 0.55,
-            vx = dirX * speed,
-            vy = dirY * speed,
-            damage = finalDmg,
-            fromPlayer = true,
-            color = if (arrowInfo.templateId == "mithril_arrow") "#67e8f9" else "#fde68a",
-            radius = 0.48,
-            ttl = 1.0,
-            isArrow = true,
-            isCrit = isCrit,
-            slowDuration = if (buffs.venomSlow) 2.5 else null,
-        )
-        p.actionKind = ActionKind.MELEE
-        p.attackTimer = 0.26
-        p.actionDuration = 0.26
-        p.attackCooldown = max(0.28, (0.58 / (wep.speedMod ?: 1.0)))
-        consumeWeaponDurability(session)
-        sfx.bowLoose(0f)
         return
     }
 
     // Melee Attack or Harvest nearby Node if no enemy in front
-    val atkRange = if (wep?.visuals?.archetype == ItemArchetype.GREATSWORD) 2.25 else 1.85
+    val stanceMods = getStanceCombatMods(p.combatStance)
+    val baseReach = when (arch) {
+        ItemArchetype.SPEAR -> 2.55
+        ItemArchetype.GREATSWORD -> 2.30
+        ItemArchetype.WARHAMMER, ItemArchetype.BATTLEAXE -> 2.05
+        ItemArchetype.DAGGER -> 1.72
+        else -> 1.88
+    }
+    val atkRange = baseReach + stanceMods.reachBonus
     val activeEnemies = session.getActiveEnemies()
     val targetEnemy = activeEnemies
         .filter { !it.dead && hypot(it.x - p.x, it.y - p.y) <= atkRange }
@@ -1023,13 +1214,16 @@ fun performMeleeAttack(
     } else null
 
     if (targetEnemy == null && targetNpc == null && !powerStrike) {
-        // Check resource node
+        // Check cracked hidden dungeon walls or resource nodes
         val nearNode = findClosestNodeInRange(session, 2.2) {
-            isResourceNodeKind(it.kind) || it.kind == NodeKind.TREASURE_CHEST || it.kind == NodeKind.SHRINE
+            isResourceNodeKind(it.kind) ||
+                it.kind == NodeKind.TREASURE_CHEST ||
+                it.kind == NodeKind.SHRINE ||
+                (it.kind == NodeKind.CRACKED_WALL && !it.unlocked)
         }
         if (nearNode != null) {
             p.facing = computeFacingToward(p.x, p.y, nearNode.x, nearNode.y)
-            p.actionKind = ActionKind.GATHER
+            p.actionKind = if (nearNode.kind == NodeKind.CRACKED_WALL) ActionKind.MELEE else ActionKind.GATHER
             p.attackTimer = 0.24
             p.actionDuration = 0.24
             p.attackCooldown = 0.34
@@ -1039,18 +1233,23 @@ fun performMeleeAttack(
     }
 
     if (powerStrike) {
-        if (p.stamina < 22.0) {
-            setStatus(session, "Need 22 Stamina for Power Strike!")
-            return
-        }
-        p.stamina -= 22.0
+        performWeaponTechnique(session, callbacks)
+        return
     }
 
-    p.actionKind = if (powerStrike) ActionKind.POWER else ActionKind.MELEE
-    p.attackTimer = 0.28
-    p.actionDuration = 0.28
-    val spdMod = (wep?.speedMod ?: 1.0).coerceIn(0.65, 1.5)
-    p.attackCooldown = (if (powerStrike) 0.62 else 0.44) / spdMod
+    val encumbrance = getEncumbranceInfo(getInventoryWeight(p.inventory), getPlayerMaxCarryWeight(p).toDouble(), p.skills[SkillId.ATHLETICS] ?: 0.0)
+    val isRiposte = p.riposteReadySec > 0.0
+    if (isRiposte) {
+        p.riposteReadySec = 0.0
+    } else if (p.combatStance == CombatStance.AGGRESSIVE && p.stamina >= 4.0) {
+        p.stamina = max(0.0, p.stamina - 4.0 * encumbrance.stamCostMult)
+    }
+
+    p.actionKind = if (isRiposte) ActionKind.POWER else ActionKind.MELEE
+    p.attackTimer = 0.26
+    p.actionDuration = 0.26
+    val spdMod = ((wep?.speedMod ?: 1.0) * stanceMods.speedMult).coerceIn(0.65, 1.65)
+    p.attackCooldown = (0.43 * encumbrance.attackCooldownMult) / spdMod
     sfx.swing(0f)
 
     val buffs = getEffectiveBuffModifiers(p.activeBuffs, getDayPhaseInfo(session.timeOfDay).darkness > 0.35)
@@ -1062,30 +1261,42 @@ fun performMeleeAttack(
     val ringAccDmg = listOfNotNull(p.equipment[EquipSlot.RING], p.equipment[EquipSlot.BRACELET], p.equipment[EquipSlot.NECKLACE])
         .sumOf { ((it.damage ?: 0) * getItemEffectiveMultiplier(it)).roundToInt() }
     val activeCompBonus = getCombinedCompanionPlayerBonuses(getActiveCompanions(p))
-    val raw = (wepRoll + offParryDmg + ringAccDmg + activeCompBonus.damageBonus + swordSkill * 0.25 + tacticsSkill * 0.12) *
-        getItemEffectiveMultiplier(wep) * buffs.dmgMult * (if (powerStrike) 1.75 else 1.0)
-    val critChance = 0.08 + (wep?.critBonus ?: 0.0) + swordSkill * 0.002 + buffs.critBonus + activeCompBonus.critBonus
-    val isCrit = Random.nextDouble() < critChance
-    val finalDmg = max(2, (if (isCrit) raw * 1.65 else raw).roundToInt())
+    val riposteMult = if (isRiposte) 1.85 else 1.0
+    val rawBase = (wepRoll + offParryDmg + ringAccDmg + activeCompBonus.damageBonus + swordSkill * 0.25 + tacticsSkill * 0.12) *
+        getItemEffectiveMultiplier(wep) * buffs.dmgMult * stanceMods.dmgMult * riposteMult
+    val critChance = 0.08 + (wep?.critBonus ?: 0.0) + stanceMods.critBonus + swordSkill * 0.002 + buffs.critBonus + activeCompBonus.critBonus
+    val isCrit = isRiposte || Random.nextDouble() < critChance
+    val armorBreak = isRiposte || stanceMods.armorBreak || arch == ItemArchetype.WARHAMMER
 
     if (targetEnemy != null) {
         p.facing = computeFacingToward(p.x, p.y, targetEnemy.x, targetEnemy.y)
         session.lockedEnemyId = targetEnemy.id
-        damageEnemy(session, targetEnemy, finalDmg.toDouble(), isCrit, powerStrike, buffs.venomSlow, callbacks)
+        val finalDmg = computeMartialHitDamage(session, targetEnemy, rawBase, isCrit, armorBreak)
+        val knockback = isRiposte || arch == ItemArchetype.WARHAMMER || (p.combatStance == CombatStance.AGGRESSIVE && Random.nextDouble() < 0.35)
+        if (isRiposte) {
+            spawnFloatingText(session, targetEnemy.x, targetEnemy.y - 1.45, "COUNTER-RIPOSTE!", "#fde047", 1.35)
+            spawnParticles(session, targetEnemy.x, targetEnemy.y, "#fde047", 14, 2.8)
+        }
+        damageEnemy(session, targetEnemy, finalDmg, isCrit, knockback, buffs.venomSlow, callbacks)
+        if (!targetEnemy.dead) {
+            applyActiveBladeOilOnHit(session, targetEnemy, rawBase)
+            if (arch == ItemArchetype.WARHAMMER && Random.nextDouble() < 0.32) {
+                applyCombatStatusToEnemy(session, targetEnemy, CombatStatusKind.SUNDER, 5.5, 0.0, "Warhammer")
+            } else if (arch == ItemArchetype.DAGGER && isCrit) {
+                applyCombatStatusToEnemy(session, targetEnemy, CombatStatusKind.BLEED, 4.5, max(2.5, rawBase * 0.14), "Dagger")
+            }
+            if (isRiposte) {
+                applyCombatStatusToEnemy(session, targetEnemy, CombatStatusKind.SUNDER, 6.0, 0.0, "Riposte")
+            }
+        }
         consumeWeaponDurability(session)
     } else if (targetNpc != null) {
         p.facing = computeFacingToward(p.x, p.y, targetNpc.x, targetNpc.y)
-        damageNpc(session, targetNpc, finalDmg.toDouble(), isCrit, callbacks)
+        val npcDmg = max(2.0, if (isCrit) rawBase * 1.55 else rawBase)
+        damageNpc(session, targetNpc, npcDmg, isCrit, callbacks)
         consumeWeaponDurability(session)
-    } else if (powerStrike) {
-        // Also check any neutral/friendly NPC in strike arc if unprovoked
-        val hitAnyNpc = session.getActiveNpcs().firstOrNull { !it.dead && hypot(it.x - p.x, it.y - p.y) <= atkRange }
-        if (hitAnyNpc != null) {
-            ensureNpcCombatStats(hitAnyNpc)
-            hitAnyNpc.provoked = true
-            damageNpc(session, hitAnyNpc, finalDmg.toDouble(), isCrit, callbacks)
-            consumeWeaponDurability(session)
-        }
+    } else {
+        tryDamageCrackedWallsInArc(session, p.x, p.y, atkRange + 0.35, rawBase)
     }
 }
 
@@ -1646,6 +1857,25 @@ fun completeFishingCatch(
             }
             statusMsg = "${res.statusMessage}$tag"
             advanceBountyProgress(session, ContractKind.FISH, item.templateId, item.quantity)
+
+            val bellQ = session.quests.firstOrNull { it.id == "bell_of_silverwind" }
+            if (bellQ != null && bellQ.stage == 1 && session.currentZone == BiomeId.VALENFORD) {
+                bellQ.subProgress = min(bellQ.subGoal, bellQ.subProgress + 1)
+                if (bellQ.subProgress >= bellQ.subGoal) {
+                    if (p.inventory.none { it.templateId == "silverwind_toll_bell" }) {
+                        addInventoryItem(session, createItemFromTemplate("silverwind_toll_bell", 1))
+                    }
+                    val alreadyRead = "book_town_toll_ledger" in p.readLoreBooks
+                    bellQ.stage = if (alreadyRead) 3 else 2
+                    sfx.skillUp()
+                    spawnFloatingText(session, p.x, p.y - 1.6, "Hooked Silverwind Bell!", "#fde047", 2.0)
+                    statusMsg = if (alreadyRead) {
+                        "Your line snags the Silverwind Toll Bell! You already read the Toll Ledger — return to Old Barnaby!"
+                    } else {
+                        "Your line snags the Silverwind Toll Bell! Read the Town Toll Ledger inside Valenford Town Hall."
+                    }
+                }
+            }
         }
     }
 
@@ -1843,7 +2073,7 @@ fun performRest(
     }
 
     val nearWarmth = session.getActiveNodes().any {
-        (it.kind == NodeKind.LANTERN || it.kind == NodeKind.CAMPFIRE || it.kind == NodeKind.ANVIL_FORGE) &&
+        (it.kind == NodeKind.LANTERN || it.kind == NodeKind.CAMPFIRE || it.kind == NodeKind.ANVIL_FORGE || it.kind == NodeKind.COOKING_HEARTH) &&
             hypot(it.x - p.x, it.y - p.y) <= 4.5
     }
     val food = findRestFood(p)
@@ -1931,6 +2161,7 @@ fun enterBuilding(session: GameWorldSession, b: BuildingPortal) {
     session.fishingPhase = "idle"
     session.activeTaming = null
     session.lockedEnemyId = null
+    applyPersistedDungeonStates(session)
     session.rebuildPartition(session.currentZone)
     sfx.door()
     setStatus(session, "Entered ${b.name}.")
@@ -2054,8 +2285,15 @@ fun interactNearest(
         return
     }
 
-    // 5. Closest interactive WorldNode (Waystone, Shrine, Chest, Anvil, Campfire, Brazier, Resource)
-    val node = findClosestNodeInRange(session, 2.6) { true }
+    // 5. Closest interactive WorldNode (exclude passive floor traps and already-opened gates/walls)
+    val node = findClosestNodeInRange(session, 2.6) {
+        it.kind != NodeKind.TRAP_SPIKE &&
+            it.kind != NodeKind.TRAP_DART &&
+            it.kind != NodeKind.TRAP_FLAME &&
+            !(it.kind == NodeKind.DUNGEON_GATE && it.unlocked) &&
+            !(it.kind == NodeKind.CRACKED_WALL && it.unlocked) &&
+            !(it.kind == NodeKind.PRESSURE_PLATE && it.triggered)
+    }
     if (node != null) {
         harvestNode(session, node, callbacks)
         return

@@ -131,6 +131,10 @@ private fun ValenfordAppRoot(
                     uiState = uiState,
                     onClose = { viewModel.closeModal() },
                 )
+                ActiveModal.LORE_BOOK -> LoreBookModal(
+                    bookId = uiState.activeLoreBookId,
+                    onClose = { viewModel.closeModal() },
+                )
                 ActiveModal.WORLD_MAP -> WorldMapModal(
                     viewModel = viewModel,
                     uiState = uiState,

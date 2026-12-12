@@ -76,6 +76,7 @@ internal fun createInteriorMap(
 internal fun createDungeonInteriorMap(
     biome: BiomeId,
     variant: DungeonVariant,
+    secretOnEast: Boolean = true,
 ): WorldMap {
     if (variant == DungeonVariant.WATCHTOWER || variant == DungeonVariant.SANCTUM) {
         val width = 15
@@ -96,50 +97,7 @@ internal fun createDungeonInteriorMap(
         return map
     }
 
-    val width = 21
-    val height = 21
-    val floorTile = if (variant == DungeonVariant.CAVERN) TileType.STONE else TileType.RUINS_FLOOR
-    val accentTile = if (variant == DungeonVariant.CAVERN) TileType.DIRT else TileType.COBBLE
-    val cx = width / 2
-
-    val tiles = Array(height) { y ->
-        Array(width) { x ->
-            val isBorder = x == 0 || y == 0 || x == width - 1 || y == height - 1
-            val isExitDoor = y == height - 1 && x == cx
-            if (isBorder && !isExitDoor) TileType.WALL else floorTile
-        }
-    }
-    val biomes = Array(height) { Array(width) { biome } }
-
-    for (x in 1 until width - 1) {
-        if (x < 9 || x > 11) {
-            tiles[14][x] = TileType.WALL
-            tiles[6][x] = TileType.WALL
-        }
-    }
-    for (y in 7..13) {
-        if (y < 9 || y > 11) {
-            tiles[y][6] = TileType.WALL
-            tiles[y][14] = TileType.WALL
-        }
-    }
-    for (y in 2..(height - 2)) {
-        for (x in 9..11) {
-            if (tiles[y][x] != TileType.WALL) tiles[y][x] = accentTile
-        }
-    }
-    if (variant == DungeonVariant.CAVERN) {
-        tiles[8][2] = TileType.WATER
-        tiles[8][3] = TileType.WATER
-        tiles[12][17] = TileType.WATER
-        tiles[12][18] = TileType.WATER
-    } else {
-        tiles[8][8] = TileType.WALL
-        tiles[8][12] = TileType.WALL
-        tiles[12][8] = TileType.WALL
-        tiles[12][12] = TileType.WALL
-    }
-    return WorldMap(width, height, tiles, biomes)
+    return createMultiChamberDungeonMap(biome, variant, secretOnEast)
 }
 
 internal fun carveSecretEnclosure(
@@ -451,12 +409,13 @@ internal class ZoneBuilder(
         isElite: Boolean = false,
         eliteId: String? = null,
         eliteTitle: String? = null,
+        customId: String? = null,
     ) {
         val spot = findSafeSpawn(x, y, interiorId) ?: return
         val (sx, sy) = spot
         val disp = disposition ?: CreatureDisposition.HOSTILE
         enemies += Enemy(
-            id = eliteId ?: "enemy_${zoneId.wire}_${enemies.size + 1}",
+            id = customId ?: eliteId ?: "enemy_${zoneId.wire}_${enemies.size + 1}",
             kind = kind,
             name = name,
             disposition = disp,

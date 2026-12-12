@@ -293,7 +293,47 @@ val RESOURCE_ITEMS: Map<String, GameItem> = mapOf(
     "mithril_arrow" to GameItem(
         id = "tpl_mithril_arrow", templateId = "mithril_arrow", name = "Mithril Broadheads",
         category = ItemCategory.RESOURCE, stackable = true, quantity = 1, baseValue = 18, damage = 14,
-        description = "Razor-winged mithril hunting arrows (+14 Bow DMG & +5% Ranged Crit).",
+        description = "Razor-winged mithril hunting arrows (+14 Bow/Crossbow DMG & +5% Ranged Crit).",
+    ),
+    "arrow_fire" to GameItem(
+        id = "tpl_arrow_fire", templateId = "arrow_fire", name = "Ember-Tipped Arrows",
+        category = ItemCategory.RESOURCE, stackable = true, quantity = 1, baseValue = 12, damage = 10,
+        description = "Pitch-and-ember arrowheads (+10 DMG, ignites targets with searing splash & extra damage vs frost/beasts).",
+    ),
+    "arrow_frost" to GameItem(
+        id = "tpl_arrow_frost", templateId = "arrow_frost", name = "Rime-Tipped Arrows",
+        category = ItemCategory.RESOURCE, stackable = true, quantity = 1, baseValue = 12, damage = 9,
+        description = "Frost-alchemical arrowheads (+9 DMG, chills movement and inflicts Armor Sunder).",
+    ),
+    "arrow_venom" to GameItem(
+        id = "tpl_arrow_venom", templateId = "arrow_venom", name = "Venom-Tipped Arrows",
+        category = ItemCategory.RESOURCE, stackable = true, quantity = 1, baseValue = 13, damage = 9,
+        description = "Toxin-grooved arrowheads (+9 DMG, inflicts stacking Poison DoT that drains enemy vigor).",
+    ),
+    "arrow_silver" to GameItem(
+        id = "tpl_arrow_silver", templateId = "arrow_silver", name = "Silvered Bane Arrows",
+        category = ItemCategory.RESOURCE, stackable = true, quantity = 1, baseValue = 16, damage = 11,
+        description = "Sanctified silver arrowheads (+11 DMG, +45% bonus damage & stagger vs Undead and Spectral foes).",
+    ),
+    "oil_fire" to GameItem(
+        id = "tpl_oil_fire", templateId = "oil_fire", name = "Cinder-Flame Blade Oil",
+        category = ItemCategory.CONSUMABLE, stackable = true, quantity = 1, baseValue = 28,
+        description = "Coats your melee weapon in alchemical fire for 3m (+18% DMG and searing ember bursts on hit).",
+    ),
+    "oil_frost" to GameItem(
+        id = "tpl_oil_frost", templateId = "oil_frost", name = "Rime-Frost Blade Oil",
+        category = ItemCategory.CONSUMABLE, stackable = true, quantity = 1, baseValue = 28,
+        description = "Coats your melee weapon in brittle rime for 3m (+14% DMG, slows struck foes, and applies Sunder).",
+    ),
+    "oil_venom" to GameItem(
+        id = "tpl_oil_venom", templateId = "oil_venom", name = "Viper-Venom Blade Oil",
+        category = ItemCategory.CONSUMABLE, stackable = true, quantity = 1, baseValue = 30,
+        description = "Coats your melee weapon in distilled toxin for 3m (+12% DMG and inflicts stacking Poison).",
+    ),
+    "oil_silver" to GameItem(
+        id = "tpl_oil_silver", templateId = "oil_silver", name = "Silvered Bane Oil",
+        category = ItemCategory.CONSUMABLE, stackable = true, quantity = 1, baseValue = 36,
+        description = "Sanctified quicksilver coating for 3m (+15% DMG; +45% bonus damage & armor break vs Undead & Spectral foes).",
     ),
     "lockpick" to GameItem(
         id = "tpl_lockpick", templateId = "lockpick", name = "Tempered Lockpick",
@@ -401,6 +441,69 @@ val RESOURCE_ITEMS: Map<String, GameItem> = mapOf(
         category = ItemCategory.QUEST, stackable = false, quantity = 1, baseValue = 0,
         description = "Contains incriminating tariff records from Valenford Market.",
     ),
+    "sylvan_accord_seal" to GameItem(
+        id = "tpl_sylvan_accord_seal", templateId = "sylvan_accord_seal", name = "Sylvan Accord Seal",
+        category = ItemCategory.QUEST, stackable = false, quantity = 1, baseValue = 0,
+        description = "Carved emerald-yew seal of the First Accord recovered from Whispering Woods.",
+    ),
+    "tidecaller_nav_seal" to GameItem(
+        id = "tpl_tidecaller_nav_seal", templateId = "tidecaller_nav_seal", name = "Tidecaller Navigation Seal",
+        category = ItemCategory.QUEST, stackable = false, quantity = 1, baseValue = 0,
+        description = "Salt-silver mariner astrolabe seal of the First Accord recovered from Sunlit Coast.",
+    ),
+    "highland_stone_heart" to GameItem(
+        id = "tpl_highland_stone_heart", templateId = "highland_stone_heart", name = "Highland Stone-Heart",
+        category = ItemCategory.QUEST, stackable = false, quantity = 1, baseValue = 0,
+        description = "Runed dwarven ironstone seal of the First Accord claimed in Ironcrag Foothills.",
+    ),
+    "reforged_anvil_core" to GameItem(
+        id = "tpl_reforged_anvil_core", templateId = "reforged_anvil_core", name = "Reforged Anvil Core",
+        category = ItemCategory.QUEST, stackable = false, quantity = 1, baseValue = 0,
+        description = "All three Accord Seals tempered with Caldera mithril and obsidian by Hermit Smith Borin. Shatters Malakor's bone-wards.",
+    ),
+    "shattered_pale_crown" to GameItem(
+        id = "tpl_shattered_pale_crown", templateId = "shattered_pale_crown", name = "Shattered Pale Crown",
+        category = ItemCategory.QUEST, stackable = false, quantity = 1, baseValue = 0,
+        description = "The cracked bone-and-obsidian diadem wrenched from Malakor the Lich Lord. Its fate rests in your hands.",
+    ),
+    "consecrated_oil" to GameItem(
+        id = "tpl_consecrated_oil", templateId = "consecrated_oil", name = "Consecrated Vigil Oil",
+        category = ItemCategory.QUEST, stackable = true, quantity = 1, baseValue = 0,
+        description = "Blessed lantern oil from Healer Elara meant for the Order of Light's wandering road healers.",
+    ),
+    "silverwind_toll_bell" to GameItem(
+        id = "tpl_silverwind_toll_bell", templateId = "silverwind_toll_bell", name = "Silverwind Bridge Bell",
+        category = ItemCategory.QUEST, stackable = false, quantity = 1, baseValue = 0,
+        description = "A verdigris-stained bronze bell hauled from Silverwind Brook, stamped with Valenford's founding mint seal.",
+    ),
+    "smuggler_cipher" to GameItem(
+        id = "tpl_smuggler_cipher", templateId = "smuggler_cipher", name = "Smuggler Signal Cipher",
+        category = ItemCategory.QUEST, stackable = false, quantity = 1, baseValue = 0,
+        description = "Coded coastal lantern tables used by Cove Smugglers to lure merchant cutters toward hidden shoals.",
+    ),
+    "durn_survey_deed" to GameItem(
+        id = "tpl_durn_survey_deed", templateId = "durn_survey_deed", name = "Durn's Basalt Claim Deed",
+        category = ItemCategory.QUEST, stackable = false, quantity = 1, baseValue = 0,
+        description = "Iron-bound mining charter proving Prospector Durn's grandfather staked Ironcrag's northern mithril seam.",
+    ),
+    "malakor_journal" to GameItem(
+        id = "tpl_malakor_journal", templateId = "malakor_journal", name = "Malakor's Pre-Fall Journal",
+        category = ItemCategory.QUEST, stackable = false, quantity = 1, baseValue = 0,
+        description = "Faded arcane notes written before Malakor claimed the Pale Crown, sought by Scholar Veyra.",
+    ),
+    "fenna_leather_bundle" to GameItem(
+        id = "tpl_fenna_leather_bundle", templateId = "fenna_leather_bundle", name = "Fenna's Smithy Apron Bundle",
+        category = ItemCategory.QUEST, stackable = false, quantity = 1, baseValue = 0,
+        description = "Heavy oiled leather forge aprons stitched by Fenna to settle her iron-rivet debt with Master Torin.",
+    ),
+    "accord_sovereign_signet" to GameItem(
+        id = "tpl_accord_sovereign_signet", templateId = "accord_sovereign_signet", name = "Signet of the Reforged Accord",
+        category = ItemCategory.EQUIPMENT, slot = EquipSlot.RING, stackable = false, quantity = 1, baseValue = 480,
+        quality = QualityTier.LEGENDARY, armor = 10, magicBonus = 18, critBonus = 0.08, speedMod = 1.05,
+        durability = 180, maxDurability = 180,
+        visuals = ItemVisuals(ItemArchetype.SIGNET_RING, MaterialId.MITHRIL, VisualStyle.RUNED, TrimStyle.GOLD, "#fbbf24"),
+        description = "Legendary heirloom forged to honor the hero who united Valenford's Six Realms and settled the Pale Crown.",
+    ),
     "ranger_hood" to GameItem(
         id = "tpl_ranger_hood", templateId = "ranger_hood", name = "Ranger Leather Hood",
         category = ItemCategory.EQUIPMENT, slot = EquipSlot.HEAD, stackable = false, quantity = 1, baseValue = 32,
@@ -455,7 +558,79 @@ val RESOURCE_ITEMS: Map<String, GameItem> = mapOf(
         quality = QualityTier.FINE, damage = 5, armor = 4, critBonus = 0.06, speedMod = 1.03,
         durability = 85, maxDurability = 85,
         visuals = ItemVisuals(ItemArchetype.PARRYBLADE, MaterialId.IRON, VisualStyle.CLASSIC, TrimStyle.BRASS, "#8f2929"),
-        description = "Offhand parrying blade built for swift counter-strikes.",
+        description = "Offhand parrying blade built for swift counter-strikes and wider Perfect Parry timing.",
+    ),
+    "iron_spear" to GameItem(
+        id = "tpl_iron_spear", templateId = "iron_spear", name = "Iron War Spear",
+        category = ItemCategory.EQUIPMENT, slot = EquipSlot.WEAPON, stackable = false, quantity = 1, baseValue = 78,
+        quality = QualityTier.STANDARD, damage = 14, minDamage = 10, maxDamage = 18, armor = 1, critBonus = 0.10, speedMod = 1.04,
+        durability = 88, maxDurability = 88,
+        visuals = ItemVisuals(ItemArchetype.SPEAR, MaterialId.IRON, VisualStyle.CLASSIC, TrimStyle.BRASS, "#28456c"),
+        description = "Long-shafted Valenford war spear with extended reach and Phalanx Skewer piercing thrust.",
+    ),
+    "steel_spear" to GameItem(
+        id = "tpl_steel_spear", templateId = "steel_spear", name = "Tempered Steel Halberd-Spear",
+        category = ItemCategory.EQUIPMENT, slot = EquipSlot.WEAPON, stackable = false, quantity = 1, baseValue = 132,
+        quality = QualityTier.FINE, damage = 19, minDamage = 14, maxDamage = 24, armor = 2, critBonus = 0.12, speedMod = 1.05,
+        durability = 115, maxDurability = 115,
+        visuals = ItemVisuals(ItemArchetype.SPEAR, MaterialId.STEEL, VisualStyle.CRESCENT, TrimStyle.GOLD, "#8f2929"),
+        description = "Tempered polearm favored by frontier pike-captains. Pierces lined foes with Phalanx Skewer.",
+    ),
+    "mithril_spear" to GameItem(
+        id = "tpl_mithril_spear", templateId = "mithril_spear", name = "Mithril Dawn-Spear",
+        category = ItemCategory.EQUIPMENT, slot = EquipSlot.WEAPON, stackable = false, quantity = 1, baseValue = 235,
+        quality = QualityTier.MASTERWORK, damage = 26, minDamage = 20, maxDamage = 32, armor = 3, critBonus = 0.14, speedMod = 1.08,
+        durability = 155, maxDurability = 155,
+        visuals = ItemVisuals(ItemArchetype.SPEAR, MaterialId.MITHRIL, VisualStyle.RUNED, TrimStyle.AZURE, "#3b82c4"),
+        description = "Feather-light mithril war spear built for blistering Phalanx Skewer lunges.",
+    ),
+    "iron_warhammer" to GameItem(
+        id = "tpl_iron_warhammer", templateId = "iron_warhammer", name = "Iron Siege Warhammer",
+        category = ItemCategory.EQUIPMENT, slot = EquipSlot.WEAPON, stackable = false, quantity = 1, baseValue = 94,
+        quality = QualityTier.STANDARD, damage = 18, minDamage = 13, maxDamage = 23, armor = 1, critBonus = 0.08, speedMod = 0.80,
+        durability = 96, maxDurability = 96,
+        visuals = ItemVisuals(ItemArchetype.WARHAMMER, MaterialId.IRON, VisualStyle.CLASSIC, TrimStyle.BRASS, "#5c381c"),
+        description = "Heavy iron maul that shatters enemy shields and unleashes Earthshaker Slams.",
+    ),
+    "steel_warhammer" to GameItem(
+        id = "tpl_steel_warhammer", templateId = "steel_warhammer", name = "Ironcrag Steel Maul",
+        category = ItemCategory.EQUIPMENT, slot = EquipSlot.WEAPON, stackable = false, quantity = 1, baseValue = 156,
+        quality = QualityTier.FINE, damage = 24, minDamage = 18, maxDamage = 30, armor = 2, critBonus = 0.10, speedMod = 0.82,
+        durability = 125, maxDurability = 125,
+        visuals = ItemVisuals(ItemArchetype.WARHAMMER, MaterialId.STEEL, VisualStyle.SERRATED, TrimStyle.GOLD, "#8f2929"),
+        description = "Flanged dwarven-pattern warhammer that sunders plate and staggers heavy brutes.",
+    ),
+    "mithril_warhammer" to GameItem(
+        id = "tpl_mithril_warhammer", templateId = "mithril_warhammer", name = "Mithril Anvil-Breaker",
+        category = ItemCategory.EQUIPMENT, slot = EquipSlot.WEAPON, stackable = false, quantity = 1, baseValue = 268,
+        quality = QualityTier.MASTERWORK, damage = 31, minDamage = 24, maxDamage = 38, armor = 3, critBonus = 0.12, speedMod = 0.86,
+        durability = 165, maxDurability = 165,
+        visuals = ItemVisuals(ItemArchetype.WARHAMMER, MaterialId.MITHRIL, VisualStyle.RUNED, TrimStyle.GOLD, "#28456c"),
+        description = "Mythic forge-maul whose Earthshaker Slam cracks shields and bone-wards alike.",
+    ),
+    "oak_crossbow" to GameItem(
+        id = "tpl_oak_crossbow", templateId = "oak_crossbow", name = "Oak Militia Crossbow",
+        category = ItemCategory.EQUIPMENT, slot = EquipSlot.WEAPON, stackable = false, quantity = 1, baseValue = 76,
+        quality = QualityTier.STANDARD, damage = 15, minDamage = 11, maxDamage = 19, critBonus = 0.11, speedMod = 0.88,
+        durability = 78, maxDurability = 78,
+        visuals = ItemVisuals(ItemArchetype.CROSSBOW, MaterialId.OAK, VisualStyle.CLASSIC, TrimStyle.BRASS, "#2d5c3b"),
+        description = "Geared militia crossbow firing heavy bolts and shield-piercing Siege Bolts.",
+    ),
+    "yew_crossbow" to GameItem(
+        id = "tpl_yew_crossbow", templateId = "yew_crossbow", name = "Yew Heavy Arbalest",
+        category = ItemCategory.EQUIPMENT, slot = EquipSlot.WEAPON, stackable = false, quantity = 1, baseValue = 138,
+        quality = QualityTier.FINE, damage = 21, minDamage = 16, maxDamage = 26, critBonus = 0.13, speedMod = 0.90,
+        durability = 105, maxDurability = 105,
+        visuals = ItemVisuals(ItemArchetype.CROSSBOW, MaterialId.YEW, VisualStyle.CRESCENT, TrimStyle.GOLD, "#8f2929"),
+        description = "High-tension yew arbalest delivering punishing bolts and staggering Siege Bolts.",
+    ),
+    "mithril_crossbow" to GameItem(
+        id = "tpl_mithril_crossbow", templateId = "mithril_crossbow", name = "Mithril Repeating Arbalest",
+        category = ItemCategory.EQUIPMENT, slot = EquipSlot.WEAPON, stackable = false, quantity = 1, baseValue = 252,
+        quality = QualityTier.MASTERWORK, damage = 28, minDamage = 22, maxDamage = 34, critBonus = 0.16, speedMod = 0.96,
+        durability = 150, maxDurability = 150,
+        visuals = ItemVisuals(ItemArchetype.CROSSBOW, MaterialId.MITHRIL, VisualStyle.RUNED, TrimStyle.AZURE, "#3b82c4"),
+        description = "Precision mithril-prodded arbalest with rapid reload and piercing Siege Bolts.",
     ),
     "copper_ring" to GameItem(
         id = "tpl_copper_ring", templateId = "copper_ring", name = "Guild Copper Signet",
@@ -563,7 +738,7 @@ val RESOURCE_ITEMS: Map<String, GameItem> = mapOf(
         buffSummary = "+20% Spell DMG · +50% MP Regen (8m)", buffColor = "#a855f7",
         description = "Luminous draught distilled from Fey-Pollen and sacred spring water. Grants +20% Spell Power & +50% Mana Regen for 8m.",
     ),
-) + FISHING_EXPANSION_ITEM_TEMPLATES + MAGIC_EXPANSION_ITEM_TEMPLATES
+) + FISHING_EXPANSION_ITEM_TEMPLATES + MAGIC_EXPANSION_ITEM_TEMPLATES + DUNGEON_RELIC_TEMPLATES
 
 val ITEM_WEIGHTS: Map<String, Double> = mapOf(
     "copper_ore" to 1.5, "iron_ore" to 1.8, "mithril_ore" to 1.4, "obsidian_shard" to 1.6,
@@ -580,6 +755,8 @@ val ITEM_WEIGHTS: Map<String, Double> = mapOf(
     "fish_cinderloach" to 1.2, "fish_sturgeon" to 2.2, "fish_astralkoi" to 1.6, "fish_abyssray" to 2.0,
     "seared_fillet" to 0.6, "harbor_chowder" to 0.9,
     "copper_arrow" to 0.05, "iron_arrow" to 0.06, "mithril_arrow" to 0.04,
+    "arrow_fire" to 0.06, "arrow_frost" to 0.06, "arrow_venom" to 0.05, "arrow_silver" to 0.05,
+    "oil_fire" to 0.35, "oil_frost" to 0.35, "oil_venom" to 0.35, "oil_silver" to 0.35,
     "lockpick" to 0.05, "repair_kit" to 0.8, "lantern_oil" to 0.5, "blank_runestone" to 0.4,
     "leather_saddlebag" to 1.5,
     "elixir_fire_ward" to 0.45, "elixir_frost_skin" to 0.45, "elixir_stamina_surge" to 0.45,
@@ -593,9 +770,10 @@ val ITEM_WEIGHTS: Map<String, Double> = mapOf(
 
 private val EQUIPMENT_BASE_WEIGHTS: Map<ItemArchetype, Double> = mapOf(
     ItemArchetype.DAGGER to 1.5, ItemArchetype.SHORTSWORD to 3.0, ItemArchetype.BROADSWORD to 4.5,
-    ItemArchetype.BATTLEAXE to 6.0, ItemArchetype.GREATSWORD to 8.5, ItemArchetype.WARSTAFF to 4.0,
+    ItemArchetype.BATTLEAXE to 6.0, ItemArchetype.GREATSWORD to 8.5, ItemArchetype.SPEAR to 5.0,
+    ItemArchetype.WARHAMMER to 8.0, ItemArchetype.WARSTAFF to 4.0,
     ItemArchetype.WAND to 1.2, ItemArchetype.ARCANE_ORB to 2.0, ItemArchetype.SCEPTER to 2.8,
-    ItemArchetype.BOW to 2.6, ItemArchetype.TUNIC to 3.0, ItemArchetype.JERKIN to 4.5,
+    ItemArchetype.BOW to 2.6, ItemArchetype.CROSSBOW to 4.8, ItemArchetype.TUNIC to 3.0, ItemArchetype.JERKIN to 4.5,
     ItemArchetype.HAUBERK to 9.0, ItemArchetype.PLATE to 14.0, ItemArchetype.CAP to 1.0,
     ItemArchetype.HOOD to 1.2, ItemArchetype.IRONHELM to 3.2, ItemArchetype.GREATHELM to 4.8,
     ItemArchetype.CROWNEDHELM to 4.2, ItemArchetype.TROUSERS to 2.0, ItemArchetype.LEATHER_GREAVES to 2.8,
@@ -1477,14 +1655,17 @@ val MARKET_EVENTS: List<MarketEventTemplate> = listOf(
 val MERCHANT_CATALOGS: Map<MarketKind, List<String>> = mapOf(
     MarketKind.SMITH_SUPPLY to listOf(
         "copper_ore", "iron_ore", "coal", "copper_ingot", "iron_ingot", "oak_timber", "cured_hide",
+        "iron_spear", "iron_warhammer", "oak_crossbow",
         "hearth_bread", "spring_waterskin", "taming_treat", "oak_wand",
         "oak_fishing_rod", "copper_fishing_rod", "steel_fishing_rod",
         "angler_straw_hat", "angler_bobber_charm",
         "bait_grub", "lure_cricket_paste", "lure_copper", "lure_magnet_hook", "lure_cinder_spoon",
-        "copper_arrow", "lockpick", "repair_kit", "campfire_kit", "waystone_charge",
+        "copper_arrow", "arrow_fire", "arrow_frost", "oil_fire",
+        "lockpick", "repair_kit", "campfire_kit", "waystone_charge",
         "valenford_hearth_pie", "ironcrag_miner_stout", "caldera_cinder_chili",
     ),
     MarketKind.ARMORY to listOf(
+        "iron_spear", "steel_spear", "iron_warhammer", "steel_warhammer", "oak_crossbow", "yew_crossbow",
         "ranger_hood", "traveler_trousers", "iron_greaves", "leather_bracers", "iron_gauntlets", "parry_dirk",
         "oak_wand", "copper_scepter", "yew_warstaff",
         "yew_fishing_rod", "angler_oilskin_hat", "angler_tidecaller_bicorne",
@@ -1492,7 +1673,9 @@ val MERCHANT_CATALOGS: Map<MarketKind, List<String>> = mapOf(
         "iron_ingot", "steel_ingot", "cured_hide", "yew_timber", "bandage", "trail_rations",
         "spring_waterskin", "taming_treat", "silken_snare", "ember_lure",
         "bait_grub", "lure_copper", "lure_sardine_plug", "lure_magnet_hook", "lure_mithril",
-        "copper_arrow", "iron_arrow", "lockpick", "repair_kit", "leather_saddlebag",
+        "copper_arrow", "iron_arrow", "arrow_fire", "arrow_frost", "arrow_venom", "arrow_silver",
+        "oil_fire", "oil_frost", "oil_venom", "oil_silver",
+        "lockpick", "repair_kit", "leather_saddlebag",
         "campfire_kit", "waystone_charge", "valenford_hearth_pie", "elderwood_venison_stew", "sunlit_saffron_bisque",
     ),
     MarketKind.ALCHEMIST to listOf(
@@ -1509,7 +1692,27 @@ val MERCHANT_CATALOGS: Map<MarketKind, List<String>> = mapOf(
         "taming_treat", "rune_tether", "ember_lure", "soul_seal",
         "lure_fey", "lure_siren_chum", "lure_astral_star", "treasure_map",
         "elixir_fire_ward", "elixir_frost_skin", "elixir_stamina_surge", "elixir_venom_edge",
+        "oil_fire", "oil_frost", "oil_venom", "oil_silver", "arrow_silver",
         "lantern_oil", "blank_runestone", "waystone_charge", "campfire_kit", "ruins_astral_nectar",
+    ),
+    MarketKind.TAVERN_PROVISIONS to listOf(
+        "hearth_bread", "trail_rations", "roasted_venison", "wild_berries",
+        "spring_waterskin", "spiced_cider", "valenford_hearth_pie",
+        "elderwood_venison_stew", "ironcrag_miner_stout", "sunlit_saffron_bisque",
+        "campfire_kit", "lantern_oil", "taming_treat", "bandage",
+    ),
+    MarketKind.TANNERY_GOODS to listOf(
+        "cured_hide", "oak_timber", "yew_timber", "oak_crossbow", "ranger_hood", "traveler_trousers",
+        "leather_bracers", "leather_saddlebag", "angler_river_boots", "angler_marsh_waders",
+        "silken_snare", "taming_treat", "repair_kit", "lockpick", "copper_arrow", "iron_arrow",
+        "arrow_fire", "arrow_venom",
+    ),
+    MarketKind.ANGLER_TACKLE to listOf(
+        "oak_fishing_rod", "copper_fishing_rod", "yew_fishing_rod", "steel_fishing_rod",
+        "bait_grub", "lure_cricket_paste", "lure_copper", "lure_sardine_plug",
+        "lure_magnet_hook", "lure_fey", "lure_cinder_spoon", "lure_mithril",
+        "angler_straw_hat", "angler_oilskin_hat", "angler_bobber_charm", "angler_seaglass_pendant",
+        "spring_waterskin", "spiced_cider", "treasure_map",
     ),
 )
 

@@ -448,6 +448,18 @@ fun ensureNpcCombatStats(npc: NPC) {
             npc.goldDrop = 12 to 24
             npc.lootTable = listOf("healing_potion", "bandage", "arcane_herb")
         }
+        NpcRole.INNKEEPER, NpcRole.ARTISAN, NpcRole.ANGLER -> {
+            npc.maxHp = 95.0; npc.damage = 11.0; npc.speed = 2.35
+            npc.aggroRange = 7.0; npc.attackRange = 1.5
+            npc.goldDrop = 18 to 36
+            npc.lootTable = listOf("hearth_bread", "spiced_cider", "cured_hide")
+        }
+        NpcRole.GUARD -> {
+            npc.maxHp = 130.0; npc.damage = 16.0; npc.speed = 2.65
+            npc.aggroRange = 9.0; npc.attackRange = 1.6
+            npc.goldDrop = 24 to 44
+            npc.lootTable = listOf("iron_ingot", "healing_potion", "trail_rations")
+        }
     }
     npc.hp = npc.maxHp
     npc.dead = false

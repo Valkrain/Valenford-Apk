@@ -54,12 +54,14 @@ class GameWorldSession(
     val particles: MutableList<Particle> = mutableListOf(),
     val floatingTexts: MutableList<FloatingText> = mutableListOf(),
     val projectiles: MutableList<Projectile> = mutableListOf(),
+    val groundTelegraphs: MutableList<GroundTelegraph> = mutableListOf(),
     val groundLoot: MutableList<GroundLoot> = mutableListOf(),
     val corpses: MutableList<PlayerCorpse> = mutableListOf(),
     val exploredByZone: MutableMap<BiomeId, Array<BooleanArray>> = SaveRepository.createEmptyExploredByZone(),
     val exploredRleCache: MutableMap<BiomeId, String> = mutableMapOf(),
     val openedChests: MutableSet<String> = mutableSetOf(),
     var timeOfDay: Double = 0.36,
+    var worldTimeSec: Double = 0.0,
     var dayCount: Int = 1,
     var weather: WeatherKind = WeatherKind.CLEAR,
     var weatherTimer: Double = 140.0,
@@ -403,7 +405,7 @@ fun applyLoadedSaveToSession(session: GameWorldSession, bundle: LoadedSaveBundle
         val activeIter = zone.nodes.iterator()
         while (activeIter.hasNext()) {
             val n = activeIter.next()
-            if (n.kind == NodeKind.TREASURE_CHEST && n.id in bundle.openedChests) {
+            if ((n.kind == NodeKind.TREASURE_CHEST || n.kind == NodeKind.SUPPLY_CHEST) && n.id in bundle.openedChests) {
                 activeIter.remove()
                 continue
             }
@@ -453,6 +455,7 @@ fun applyLoadedSaveToSession(session: GameWorldSession, bundle: LoadedSaveBundle
             session.lastRevealZone = session.currentZone
         }
     }
+    applyPersistedDungeonStates(session)
     session.rebuildPartition(session.currentZone)
 }
 

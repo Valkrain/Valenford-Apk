@@ -801,62 +801,10 @@ fun attemptLockpick(lockTier: Int, tinkeringSkill: Double): LockpickAttemptResul
     )
 }
 
-fun createInitialQuests(): MutableList<QuestProgress> = mutableListOf(
-    QuestProgress(
-        id = "fractured_anvil",
-        title = "The Fractured Anvil",
-        giver = "Master Torin",
-        stage = 0,
-        summary = "Bandits in the Ironcrag Foothills hijacked a shipment of Dwarven Ember-Coal.",
-        objectives = mapOf(
-            0 to "Speak with Master Torin at the Valenford Forge.",
-            1 to "Head east to Ironcrag Foothills to recover Dwarven Ember-Coal from Bandits, or speak with Chief Vane.",
-            2 to "Return to Master Torin with the Ember-Coal, or deliver forged Iron blades to Vane.",
-            99 to "Resolved the Ember-Coal crisis.",
-        ),
-    ),
-    QuestProgress(
-        id = "whispering_blight",
-        title = "Shadows in Whispering Woods",
-        giver = "Captain Lyra",
-        stage = 0,
-        summary = "A creeping blight twists the northern grove. Purify the shrine or claim its dark power.",
-        objectives = mapOf(
-            0 to "Speak with Ranger Captain Lyra near the northern gate.",
-            1 to "Venture north into Whispering Woods and locate the Ancient Shrine.",
-            2 to "Report your choice to Captain Lyra.",
-            99 to "The Whispering Woods shrine has been settled.",
-        ),
-    ),
-    QuestProgress(
-        id = "mayors_ledger",
-        title = "The Mayor's Missing Ledger",
-        giver = "Mayor Aldric",
-        stage = 0,
-        summary = "A tax ledger vanished into the Haunted Ruins to the southeast.",
-        objectives = mapOf(
-            0 to "Speak with Mayor Aldric in Valenford Market Square.",
-            1 to "Defeat the Lich Lord or search the Haunted Ruins in the southeast for the Sealed Tax Ledger.",
-            2 to "Return the Sealed Tax Ledger to Mayor Aldric (or trade it to Alchemist Mira).",
-            99 to "The matter of the Valenford Tax Ledger is closed.",
-        ),
-    ),
-)
+fun createInitialQuests(): MutableList<QuestProgress> = buildExpandedInitialQuests()
 
-fun rollBountyContracts(existingIds: List<String> = emptyList()): MutableList<GuildContract> {
-    val pool = listOf(
-        GuildContract("bounty_wolves", "Cull Timber Wolves", ContractKind.HUNT, "wolf", "Timber / Night Wolves", 0, 4, 65, 20, 6, SkillId.TACTICS, 1.5),
-        GuildContract("bounty_bandits", "Break Highway Raiders", ContractKind.HUNT, "bandit", "Ironcrag Bandits", 0, 4, 95, 28, 10, SkillId.SWORDSMANSHIP, 1.8),
-        GuildContract("bounty_skeletons", "Purge Risen Knights", ContractKind.HUNT, "skeleton", "Haunted Ruins Undead", 0, 4, 135, 40, 12, SkillId.ARCHERY, 2.0),
-        GuildContract("bounty_trout", "Valenford Mess Hall Catch", ContractKind.FISH, "fish_trout", "Brook Trout (or any Fish)", 0, 4, 60, 18, 5, SkillId.FISHING, 1.6),
-        GuildContract("bounty_moonbass", "Apothecary Moonscale Order", ContractKind.FISH, "fish_moonbass", "Tier II+ Fish Caught", 0, 3, 110, 32, 8, SkillId.ALCHEMY, 1.8),
-        GuildContract("bounty_forge_ingots", "Garrison Armory Supply", ContractKind.CRAFT, "ingot", "Ingots Smelted / Items Forged", 0, 3, 85, 24, 8, SkillId.BLACKSMITHING, 1.7),
-        GuildContract("bounty_field_brews", "Frontier Relief Tonics", ContractKind.CRAFT, "consumable", "Potions, Meals or Kits Crafted", 0, 3, 75, 22, 8, SkillId.COOKING, 1.6),
-    )
-    return pool.sortedWith(
-        compareBy<GuildContract> { if (it.id in existingIds) 1 else 0 }.thenBy { Random.nextDouble() }
-    ).take(3).map { it.copy(progress = 0, completed = false, claimed = false) }.toMutableList()
-}
+fun rollBountyContracts(existingIds: List<String> = emptyList()): MutableList<GuildContract> =
+    rollExpandedBountyContracts(existingIds)
 
 data class EliteQuarrySpec(
     val id: String,

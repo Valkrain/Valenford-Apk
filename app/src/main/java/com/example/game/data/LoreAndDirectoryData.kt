@@ -233,6 +233,18 @@ val WORLD_CHRONICLE_ENTRIES: List<StoryChronicleEntry> = listOf(
         ),
     ),
     StoryChronicleEntry(
+        id = "chronicle_accord_reforged",
+        chapter = "Chapter VII · Epilogue",
+        title = "The Reforged Accord of Valenford",
+        era = "A New Age · Recorded in Your Hand",
+        region = BiomeId.VALENFORD,
+        excerpt = "Three lost seals reunited, a volcanic anvil rekindled, and the Pale Crown settled at last.",
+        paragraphs = listOf(
+            "From Whispering Woods to the reefs of Sunlit Coast, from Ironcrag's basalt heights to Borin's magma forge, the three forgotten seals of the First Accord were reclaimed and tempered into a new Anvil Core.",
+            "With Malakor the Lich Lord defeated inside the Haunted Citadel and the Shattered Pale Crown's fate decided in Valenford, the bells of Silverwind rang out across all six realms—marking the dawn of an era shaped by your choices.",
+        ),
+    ),
+    StoryChronicleEntry(
         id = "chronicle_sunken_storm_log",
         chapter = "Sunken Scroll I",
         title = "Harbormaster's Storm Log",
@@ -349,7 +361,7 @@ val QUEST_LOCATION_HINTS: Map<String, QuestLocationHint> = mapOf(
         destinationHint = "Reach Haunted Ruins (South from Ironcrag or East from Sunlit Coast) and breach Malakor’s Citadel (190, 190).",
         relatedRumors = listOf("lich_citadel_ledger", "mira_ledger_interest", "veyra_malakor_notes"),
     ),
-)
+) + EXPANDED_QUEST_LOCATION_HINTS
 
 val NPC_DIRECTORY: List<NpcDirectoryEntry> = listOf(
     NpcDirectoryEntry(
@@ -396,6 +408,33 @@ val NPC_DIRECTORY: List<NpcDirectoryEntry> = listOf(
         services = listOf("Contract", "Woodland & Taming Advice"),
         questTitle = "Shadows in Whispering Woods",
         notes = "Guards the North Road leading into Whispering Woods and tracks woodland activity.",
+    ),
+    NpcDirectoryEntry(
+        id = "npc_bramwell", name = "Innkeeper Bramwell", role = "Tavern Keeper", zoneId = BiomeId.VALENFORD,
+        location = "The Hearthstone Tavern (West Plaza)",
+        services = listOf("Tavern Provisions", "Cooking Hearth (+15% XP)", "Town Gossip"),
+        questTitle = "Hearthbread for the Watch",
+        notes = "Runs Valenford's warm hearth-tavern, stocking pies, cider, rations, and caravan rumors.",
+    ),
+    NpcDirectoryEntry(
+        id = "npc_fenna", name = "Fenna the Tanner", role = "Master Leatherworker", zoneId = BiomeId.VALENFORD,
+        location = "Fenna's Leather & Loom Cottage (West Gate)",
+        services = listOf("Tannery Goods", "Workshop Bench (+15% XP)", "Craft Tips"),
+        questTitle = "Hides of the Meadow",
+        notes = "Crafts weatherproof cloaks, leather armor, saddlebags, and snares at her workshop cottage.",
+    ),
+    NpcDirectoryEntry(
+        id = "npc_barnaby", name = "Old Barnaby", role = "Silverwind Veteran Angler", zoneId = BiomeId.VALENFORD,
+        location = "Old Barnaby's Angler Shack (SW Brookside)",
+        services = listOf("Angler Tackle Shop", "Tackle Bench (+15% XP)", "Fishing Lore"),
+        questTitle = "The Drowned Bridge Bell",
+        notes = "Keeps an angler's shack overlooking Silverwind Brook; trades rods, lures, and river legends.",
+    ),
+    NpcDirectoryEntry(
+        id = "npc_merrick", name = "Watchman Merrick", role = "Valenford Gate Guard", zoneId = BiomeId.VALENFORD,
+        location = "Valenford South & East Plaza Patrol",
+        services = listOf("Road Safety Reports", "Weather Watch", "Town Guidance"),
+        notes = "Patrols Valenford's southern and eastern gates by day and warms up near the Tavern braziers by night.",
     ),
     NpcDirectoryEntry(
         id = "npc_yara_woods", name = "Trapper Yara", role = "Frontier Outfitter", zoneId = BiomeId.WOODS,

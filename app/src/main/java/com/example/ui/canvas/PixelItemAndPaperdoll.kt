@@ -93,6 +93,43 @@ fun drawPixelItem(
             }
         }
 
+        ItemArchetype.SPEAR -> {
+            // Long diagonal ash shaft with leather grip wrap and leaf-shaped steel head
+            for (i in 0 until 12) {
+                val col = if (i in 3..5) visuals.dyeColor else "#7c4f2b"
+                px(canvas, ox, oy, p, 2.2f + i * 0.78f, 13.4f - i * 0.78f, 1.25f, 1.25f, col)
+            }
+            // Socket collar & tassel
+            px(canvas, ox, oy, p, 9.8f, 4.6f, 2.0f, 1.8f, trimCol)
+            px(canvas, ox, oy, p, 8.8f, 6.2f, 1.4f, 1.8f, visuals.dyeColor)
+            // Leaf-bladed spearhead
+            px(canvas, ox, oy, p, 10.6f, 2.6f, 3.0f, 3.0f, mat.primaryColor)
+            px(canvas, ox, oy, p, 12.0f, 1.4f, 2.4f, 2.4f, mat.highlightColor)
+            px(canvas, ox, oy, p, 13.4f, 0.8f, 1.5f, 1.5f, "#ffffff")
+            if (visuals.style == VisualStyle.RUNED) {
+                px(canvas, ox, oy, p, 11.4f, 3.2f, 1.2f, 1.2f, "#7dd3fc")
+            }
+        }
+
+        ItemArchetype.WARHAMMER -> {
+            // Thick reinforced haft with heavy flanged maul head & back-spike
+            for (i in 0 until 10) {
+                val col = if (i < 3) visuals.dyeColor else "#6b4226"
+                px(canvas, ox, oy, p, 3.0f + i * 0.68f, 13.4f - i * 0.82f, 1.55f, 1.55f, col)
+            }
+            px(canvas, ox, oy, p, 2.2f, 13.2f, 1.8f, 1.6f, trimCol)
+            // Massive hammer head
+            px(canvas, ox, oy, p, 6.6f, 2.2f, 6.4f, 4.4f, mat.primaryColor)
+            px(canvas, ox, oy, p, 6.6f, 2.2f, 6.4f, 1.5f, mat.highlightColor)
+            px(canvas, ox, oy, p, 8.8f, 3.2f, 2.2f, 2.4f, trimCol)
+            // Crushing face ribs & top spike
+            px(canvas, ox, oy, p, 12.2f, 1.8f, 1.6f, 5.2f, mat.highlightColor)
+            px(canvas, ox, oy, p, 9.2f, 0.9f, 1.4f, 1.6f, mat.highlightColor)
+            if (visuals.style == VisualStyle.RUNED) {
+                px(canvas, ox, oy, p, 9.3f, 3.8f, 1.2f, 1.2f, "#7dd3fc")
+            }
+        }
+
         ItemArchetype.WARSTAFF -> {
             for (i in 0 until 12) {
                 px(canvas, ox, oy, p, 3f + i * 0.7f, 13f - i * 0.8f, 1.4f, 1.4f, mat.primaryColor)
@@ -306,6 +343,25 @@ fun drawPixelItem(
             px(canvas, ox, oy, p, 4.5f, 7.6f, 8.2f, 0.9f, "#cbd5e1")
             px(canvas, ox, oy, p, 12.2f, 7.1f, 1.8f, 1.9f, mat.highlightColor)
             px(canvas, ox, oy, p, 4.2f, 7.0f, 1.3f, 2.1f, "#f87171")
+        }
+
+        ItemArchetype.CROSSBOW -> {
+            // Heavy timber stock + steel prod bow limbs + taut string + quarrel bolt
+            px(canvas, ox, oy, p, 2.0f, 7.6f, 3.2f, 2.6f, visuals.dyeColor)
+            px(canvas, ox, oy, p, 4.4f, 7.2f, 7.8f, 1.8f, "#7c4f2b")
+            px(canvas, ox, oy, p, 6.4f, 8.9f, 1.4f, 1.2f, trimCol)
+            // Transverse steel prod limbs
+            px(canvas, ox, oy, p, 9.4f, 2.2f, 1.9f, 11.6f, mat.primaryColor)
+            px(canvas, ox, oy, p, 10.6f, 2.0f, 1.1f, 12.0f, mat.highlightColor)
+            px(canvas, ox, oy, p, 8.8f, 2.0f, 1.6f, 1.4f, trimCol)
+            px(canvas, ox, oy, p, 8.8f, 12.6f, 1.6f, 1.4f, trimCol)
+            // Drawn bowstring V
+            px(canvas, ox, oy, p, 7.6f, 3.2f, 1.4f, 1.0f, "#e2e8f0")
+            px(canvas, ox, oy, p, 6.8f, 4.4f, 1.2f, 7.2f, "#e2e8f0")
+            px(canvas, ox, oy, p, 7.6f, 11.8f, 1.4f, 1.0f, "#e2e8f0")
+            // Loaded steel quarrel bolt
+            px(canvas, ox, oy, p, 7.2f, 7.5f, 6.4f, 1.1f, "#cbd5e1")
+            px(canvas, ox, oy, p, 12.6f, 6.9f, 2.2f, 2.3f, mat.highlightColor)
         }
 
         ItemArchetype.FISHING_ROD -> {
@@ -1159,6 +1215,33 @@ fun drawPixelCharacter(
                     px(canvas, 0f, 0f, p, -1.4f, -4.2f, 5.4f, 0.8f, "#e2e8f0")
                     px(canvas, 0f, 0f, p, 3.6f, -4.7f, 1.3f, 1.7f, wMat.highlightColor)
                 }
+            }
+            ItemArchetype.CROSSBOW -> {
+                // Horizontal stock + transverse steel prod limbs
+                px(canvas, 0f, 0f, p, -1.4f, -1.2f, 5.8f, 1.6f, "#7c4f2b")
+                px(canvas, 0f, 0f, p, -2.2f, -0.9f, 1.6f, 2.1f, weapon.dyeColor)
+                px(canvas, 0f, 0f, p, 2.6f, -4.6f, 1.4f, 8.2f, wMat.primaryColor)
+                px(canvas, 0f, 0f, p, 3.4f, -4.6f, 0.7f, 8.2f, wMat.highlightColor)
+                px(canvas, 0f, 0f, p, 0.4f, -0.8f, 4.6f, 0.8f, "#e2e8f0")
+                px(canvas, 0f, 0f, p, 4.4f, -1.3f, 1.4f, 1.8f, wMat.highlightColor)
+            }
+            ItemArchetype.SPEAR -> {
+                px(canvas, 0f, 0f, p, -0.5f, -11.5f, 1.0f, 14.5f, "#7c4f2b")
+                px(canvas, 0f, 0f, p, -0.65f, -2.2f, 1.3f, 2.8f, weapon.dyeColor)
+                px(canvas, 0f, 0f, p, -0.9f, -11.2f, 1.8f, 1.2f, wTrim)
+                px(canvas, 0f, 0f, p, -1.2f, -14.2f, 2.4f, 3.2f, wMat.primaryColor)
+                px(canvas, 0f, 0f, p, -0.7f, -15.6f, 1.4f, 2.0f, wMat.highlightColor)
+                if (weapon.style == VisualStyle.RUNED) {
+                    px(canvas, 0f, 0f, p, -0.35f, -13.6f, 0.7f, 1.6f, "#7dd3fc")
+                }
+            }
+            ItemArchetype.WARHAMMER -> {
+                px(canvas, 0f, 0f, p, -0.65f, -9.8f, 1.3f, 11.8f, "#6b4226")
+                px(canvas, 0f, 0f, p, -0.8f, -1.0f, 1.6f, 2.4f, weapon.dyeColor)
+                px(canvas, 0f, 0f, p, -3.0f, -11.6f, 6.0f, 3.4f, wMat.primaryColor)
+                px(canvas, 0f, 0f, p, -3.0f, -11.6f, 6.0f, 1.1f, wMat.highlightColor)
+                px(canvas, 0f, 0f, p, -0.8f, -12.6f, 1.6f, 1.2f, wMat.highlightColor)
+                px(canvas, 0f, 0f, p, -1.1f, -10.8f, 2.2f, 1.8f, wTrim)
             }
             ItemArchetype.BATTLEAXE -> {
                 px(canvas, 0f, 0f, p, -0.6f, -9f, 1.2f, 11f, "#6b4226")

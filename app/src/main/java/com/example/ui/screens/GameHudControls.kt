@@ -39,13 +39,18 @@ import androidx.compose.ui.unit.sp
 import com.example.game.data.SPELL_MAP
 import com.example.game.data.getCreatureTamingSpec
 import com.example.game.data.getEffectiveSpellManaCost
+import com.example.game.model.BladeOilKind
+import com.example.game.model.CombatStance
 import com.example.game.model.CompanionStance
+import com.example.game.model.ItemArchetype
 import com.example.game.model.PlayerState
+import com.example.game.model.SpecialAmmoKind
 import com.example.game.model.SpellId
 import com.example.game.model.TamedCompanion
 import com.example.ui.canvas.BestiaryPixelIllustrationCanvas
 import com.example.ui.canvas.SpellSigilCanvas
 import com.example.ui.theme.*
+import java.util.Locale
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
@@ -157,9 +162,29 @@ fun CombatActionCluster(
     canTame: Boolean,
     isDead: Boolean,
     beltExpanded: Boolean,
+    equippedWeaponArchetype: ItemArchetype?,
+    isRangedWeapon: Boolean,
+    combatStance: CombatStance,
+    activeBladeOil: BladeOilKind,
+    bladeOilRemainingSec: Double,
+    ownedOilCount: Int,
+    activeAmmoKind: SpecialAmmoKind,
+    activeAmmoCount: Int,
+    techniqueShortLabel: String,
+    techniqueAccentHex: String,
+    techniqueCooldown: Double,
+    dodgeCooldown: Double,
+    parryWindowSec: Double,
+    riposteReadySec: Double,
+    bowDrawing: Boolean,
+    bowDrawSec: Double,
+    crossbowReloadSec: Double,
     onToggleBelt: () -> Unit,
     onHoldAttack: (Boolean) -> Unit,
-    onPowerAttack: () -> Unit,
+    onUseTechnique: () -> Unit,
+    onCycleStance: () -> Unit,
+    onCycleAmmo: () -> Unit,
+    onQuickApplyOil: () -> Unit,
     onCastQuickSlot: (Int) -> Unit,
     onAssignQuickSlot: (Int, SpellId) -> Unit,
     onHoldBlock: (Boolean) -> Unit,
@@ -310,7 +335,64 @@ fun CombatActionCluster(
             }
         }
 
-        // Secondary Row: Tame (when near beast), Belt toggle, Block, Dodge
+        // Martial / Archery Utility Row: Stance Toggle + Quiver / Blade Oil Quick Pill
+        if (!hasArcaneFocus && !isDead) {
+            val stanceColor = parseComposeColor(combatStance.colorHex, RpgColors.Gold)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                MiniActionPill(
+                    label = combatStance.label,
+                    color = stanceColor,
+                    icon = when (combatStance) {
+                        CombatStance.BALANCED -> Icons.Default.Balance
+                        CombatStance.AGGRESSIVE -> Icons.Default.LocalFireDepartment
+                        CombatStance.DEFENSIVE -> Icons.Default.Security
+                    },
+                    testTag = "stance_toggle_button",
+                    onClick = onCycleStance,
+                )
+                if (isRangedWeapon) {
+                    val ammoColor = parseComposeColor(activeAmmoKind.colorHex, RpgColors.Gold)
+                    val ammoLabel = if (activeAmmoKind == SpecialAmmoKind.STANDARD) {
+                        "Std"
+                    } else {
+                        "${activeAmmoKind.shortLabel} x$activeAmmoCount"
+                    }
+                    MiniActionPill(
+                        label = ammoLabel,
+                        color = ammoColor,
+                        icon = Icons.Default.Adjust,
+                        testTag = "ammo_cycle_button",
+                        onClick = onCycleAmmo,
+                    )
+                } else {
+                    val oilActive = activeBladeOil != BladeOilKind.NONE && bladeOilRemainingSec > 0.0
+                    val oilColor = if (oilActive) {
+                        parseComposeColor(activeBladeOil.colorHex, RpgColors.Orange)
+                    } else if (ownedOilCount > 0) {
+                        RpgColors.EmeraldLight
+                    } else {
+                        t.textDim
+                    }
+                    val oilLabel = when {
+                        oilActive -> "${activeBladeOil.shortLabel} ${bladeOilRemainingSec.roundToInt()}s"
+                        ownedOilCount > 0 -> "Oil ($ownedOilCount)"
+                        else -> "No Oil"
+                    }
+                    MiniActionPill(
+                        label = oilLabel,
+                        color = oilColor,
+                        icon = Icons.Default.Science,
+                        testTag = "blade_oil_button",
+                        onClick = onQuickApplyOil,
+                    )
+                }
+            }
+        }
+
+        // Secondary Row: Tame (when near beast), Belt toggle, Block/Parry, Dodge Roll
         Row(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -331,19 +413,27 @@ fun CombatActionCluster(
                 testTag = "combat_belt_toggle",
                 onClick = onToggleBelt,
             )
+            val parryFlashing = parryWindowSec > 0.0
+            val blockAccent = when {
+                parryFlashing -> RpgColors.Cyan
+                riposteReadySec > 0.0 -> RpgColors.Gold
+                isBlocking -> RpgColors.StamBright
+                else -> t.textSecondary
+            }
             HoldableCircleButton(
-                label = "Block",
+                label = if (parryFlashing) "Parry!" else "Parry",
                 icon = Icons.Default.Shield,
-                accent = if (isBlocking) RpgColors.StamBright else t.textSecondary,
-                active = isBlocking,
+                accent = blockAccent,
+                active = isBlocking || parryFlashing,
                 size = 50.dp,
                 testTag = "combat_block_button",
                 onHoldChanged = onHoldBlock,
             )
+            val dodgeReady = dodgeCooldown <= 0.05
             TapCircleButton(
-                label = "Dodge",
+                label = if (dodgeReady) "Dodge" else String.format(Locale.US, "%.1fs", dodgeCooldown),
                 icon = Icons.Default.DirectionsRun,
-                accent = RpgColors.EmeraldLight,
+                accent = if (dodgeReady) RpgColors.EmeraldLight else t.textDim,
                 size = 50.dp,
                 testTag = "combat_dodge_button",
                 onClick = onDodge,
@@ -457,24 +547,49 @@ fun CombatActionCluster(
                 }
             }
         } else {
+            val techReady = techniqueCooldown <= 0.05
+            val techColor = parseComposeColor(techniqueAccentHex, RpgColors.Orange)
+            val inSweetSpot = bowDrawing && bowDrawSec in 0.50..0.96
+            val isCrossbow = equippedWeaponArchetype == ItemArchetype.CROSSBOW
+            val strikeLabel = when {
+                riposteReadySec > 0.0 -> "RIPOSTE"
+                isCrossbow && crossbowReloadSec > 0.05 -> String.format(Locale.US, "%.1fs", crossbowReloadSec)
+                isCrossbow -> "Shoot"
+                inSweetSpot -> "SWEET!"
+                bowDrawing -> "Draw"
+                isRangedWeapon -> "Draw"
+                else -> "Strike"
+            }
+            val strikeAccent = when {
+                riposteReadySec > 0.0 -> RpgColors.Gold
+                inSweetSpot -> RpgColors.Gold
+                isCrossbow && crossbowReloadSec > 0.05 -> t.textDim
+                bowDrawing -> RpgColors.Cyan
+                else -> parseComposeColor(combatStance.colorHex, RpgColors.Gold)
+            }
+            val strikeIcon = when {
+                riposteReadySec > 0.0 -> Icons.Default.Star
+                isRangedWeapon -> Icons.Default.GpsFixed
+                else -> Icons.Default.Gavel
+            }
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.Bottom,
             ) {
                 TapCircleButton(
-                    label = "Power",
+                    label = if (techReady) techniqueShortLabel else String.format(Locale.US, "%.1fs", techniqueCooldown),
                     icon = Icons.Default.FlashOn,
-                    accent = RpgColors.Orange,
-                    size = 56.dp,
-                    testTag = "combat_power_button",
-                    onClick = onPowerAttack,
+                    accent = if (techReady) techColor else t.textDim,
+                    size = 58.dp,
+                    testTag = "weapon_technique_button",
+                    onClick = onUseTechnique,
                 )
                 HoldableCircleButton(
-                    label = "Strike",
-                    icon = Icons.Default.Gavel,
-                    accent = RpgColors.Gold,
-                    active = isHoldingAttack,
-                    size = 66.dp,
+                    label = strikeLabel,
+                    icon = strikeIcon,
+                    accent = strikeAccent,
+                    active = isHoldingAttack || riposteReadySec > 0.0 || inSweetSpot,
+                    size = 68.dp,
                     testTag = "combat_attack_button",
                     onHoldChanged = onHoldAttack,
                 )

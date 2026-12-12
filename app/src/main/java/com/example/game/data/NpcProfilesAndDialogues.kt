@@ -179,6 +179,108 @@ val NPC_PROFILES: Map<String, NpcProfile> = mapOf(
             questHook = listOf("The northern Grove Shrine needs someone steady right now."),
         ),
     ),
+    "npc_bramwell" to NpcProfile(
+        id = "npc_bramwell",
+        title = "Master of the Hearthstone",
+        faction = "Valenford Taverners",
+        dispositionNote = "Booming laugh, generous ladle, keeps an ear on every caravan road.",
+        mannerism = "Wipes a warm stoneware mug with a flour-dusted linen apron.",
+        gender = CharacterGender.MALE,
+        hairStyle = HairStyle.SHORT,
+        facialHair = FacialHairStyle.SHORT_BEARD,
+        chestArchetype = ItemArchetype.TUNIC,
+        chestMaterial = MaterialId.LEATHER,
+        chestTrim = TrimStyle.GOLD,
+        cloakColor = "#713f12",
+        ambientBarks = NpcAmbientBarks(
+            day = listOf(
+                "Fresh hearthloaves and spiced cider at The Hearthstone!",
+                "Cook on my fireplace anytime—warms the bones and sharpens your craft!",
+            ),
+            night = listOf(
+                "Come in from the night air—hearth fire's roaring till dawn!",
+                "Hot stew beats cold trail rations every night of the week.",
+            ),
+            questHook = listOf("Captain Lyra's North Gate watch could use hot provisions!"),
+        ),
+    ),
+    "npc_fenna" to NpcProfile(
+        id = "npc_fenna",
+        title = "Valenford Master Tanner",
+        faction = "Leather & Loom Guild",
+        dispositionNote = "Brisk, perfectionist craftswoman who values durable stitching over ornament.",
+        mannerism = "Tests the supple stretch of a newly oiled leather cloak seam.",
+        gender = CharacterGender.FEMALE,
+        hairStyle = HairStyle.PONYTAIL,
+        facialHair = FacialHairStyle.NONE,
+        chestArchetype = ItemArchetype.JERKIN,
+        chestMaterial = MaterialId.LEATHER,
+        chestTrim = TrimStyle.BRASS,
+        cloakColor = "#7c2d12",
+        ambientBarks = NpcAmbientBarks(
+            day = listOf(
+                "Good cloaks stop blizzards better than bravado!",
+                "My Loom Bench is open if you've leather or snares to craft.",
+            ),
+            night = listOf("Wax pots stay warm past dusk when scouts need fresh straps."),
+            questHook = listOf("Could use four clean Cured Hides to settle Torin's rivet ledger!"),
+        ),
+    ),
+    "npc_barnaby" to NpcProfile(
+        id = "npc_barnaby",
+        title = "Silverwind Veteran Angler",
+        faction = "Brookside Anglers",
+        dispositionNote = "Weathered, twinkly-eyed storyteller who knows every eddy from brook to reef.",
+        mannerism = "Ties a feathered spinner fly with calloused, nimble fingers.",
+        gender = CharacterGender.MALE,
+        hairStyle = HairStyle.SHORT,
+        facialHair = FacialHairStyle.BRAIDED_BEARD,
+        chestArchetype = ItemArchetype.TUNIC,
+        chestMaterial = MaterialId.LEATHER,
+        chestTrim = TrimStyle.AZURE,
+        headArchetype = ItemArchetype.CAP,
+        headMaterial = MaterialId.LEATHER,
+        headDye = "#1e40af",
+        headTrim = TrimStyle.BRASS,
+        cloakColor = "#1e3a8a",
+        ambientBarks = NpcAmbientBarks(
+            day = listOf(
+                "Trout are rising down along Silverwind Brook!",
+                "Rain brings the big ones up—stock your lures before the clouds break!",
+            ),
+            night = listOf("Moonscale Bass wake when silver light hits the water."),
+            questHook = listOf("Ever hear tell of the Drowned Bridge Bell beneath Silverwind Brook?"),
+        ),
+    ),
+    "npc_merrick" to NpcProfile(
+        id = "npc_merrick",
+        title = "South Gate Watchman",
+        faction = "Valenford Civic Watch",
+        dispositionNote = "Steady, neighborly sentry who knows every house and highway around town.",
+        mannerism = "Rests a gauntleted hand on his iron pommel while greeting passersby.",
+        gender = CharacterGender.MALE,
+        hairStyle = HairStyle.SHORT,
+        facialHair = FacialHairStyle.GOATEE,
+        chestArchetype = ItemArchetype.HAUBERK,
+        chestMaterial = MaterialId.IRON,
+        chestTrim = TrimStyle.BRASS,
+        headArchetype = ItemArchetype.CAP,
+        headMaterial = MaterialId.IRON,
+        headDye = "#334155",
+        cloakColor = "#1e293b",
+        weaponArchetype = ItemArchetype.SHORTSWORD,
+        weaponMaterial = MaterialId.IRON,
+        ambientBarks = NpcAmbientBarks(
+            day = listOf(
+                "Hearthstone Tavern right outside the South Gate—warm food inside!",
+                "Fenna's Cottage sits past the West Gate; Barnaby's Shack down by the brook.",
+            ),
+            night = listOf(
+                "South Gate's secure—stay close to the braziers after dusk!",
+                "Quiet watch tonight... smells like hearth pie from Bramwell's chimney.",
+            ),
+        ),
+    ),
     "npc_yara_woods" to NpcProfile(
         id = "npc_yara_woods",
         title = "Brookside Outfitter",
@@ -528,7 +630,7 @@ val NPC_PROFILES: Map<String, NpcProfile> = mapOf(
             night = listOf("Even in these ruins, the Order refuses to abandon the fallen."),
         ),
     ),
-)
+) + FRONTIER_NPC_PROFILES
 
 fun getNpcProfile(npc: NPC): NpcProfile? = NPC_PROFILES[npc.id]
 
@@ -544,7 +646,7 @@ fun getNpcRenderSpec(npc: NPC): NpcRenderSpec {
 
     val profile = NPC_PROFILES[npc.id]
     val isFemale = profile?.gender == CharacterGender.FEMALE ||
-        listOf("lyra", "mira", "elara", "yara", "talia", "lyssa", "veyra", "mirella")
+        listOf("lyra", "mira", "elara", "yara", "talia", "lyssa", "veyra", "mirella", "fenna")
             .any { npc.id.contains(it) }
 
     val gender = profile?.gender ?: if (isFemale) CharacterGender.FEMALE else CharacterGender.MALE
@@ -742,6 +844,19 @@ fun getNpcAmbientBark(
 }
 
 fun getDialogueTree(
+    npcId: String,
+    quests: List<QuestProgress>,
+    skills: Map<SkillId, Double>,
+    ctx: DialogueContext? = null,
+): Map<String, DialogueNode> = resolveExpandedDialogueTree(
+    npcId = npcId,
+    baseTreeProvider = { getBaseDialogueTree(npcId, quests, skills, ctx) },
+    quests = quests,
+    skills = skills,
+    ctx = ctx ?: DialogueContext(),
+)
+
+private fun getBaseDialogueTree(
     npcId: String,
     quests: List<QuestProgress>,
     skills: Map<SkillId, Double>,

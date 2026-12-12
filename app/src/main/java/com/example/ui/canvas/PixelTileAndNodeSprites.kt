@@ -3,6 +3,8 @@ package com.example.ui.canvas
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import com.example.game.engine.TrapPhase
+import com.example.game.engine.getTrapPhase
 import com.example.game.engine.rotateGrid
 import com.example.game.engine.worldToIsoRot
 import com.example.game.model.BuildingKind
@@ -359,11 +361,24 @@ fun drawWorldNodeStatic(
             drawRectI(canvas, sx - 12f, sy - 28f, 24f, 30f, "#474e5c")
         }
         NodeKind.TREASURE_CHEST -> {
-            drawEllipseFill(canvas, sx, sy + 2f, 12f, 6f, Color.argb(89, 0, 0, 0))
-            drawRectI(canvas, sx - 10f, sy - 13f, 20f, 14f, "#6b3e1e")
-            drawRectI(canvas, sx - 10f, sy - 15f, 20f, 5f, "#8c532a")
-            drawRectI(canvas, sx - 10f, sy - 10f, 20f, 2f, "#e5b94c")
-            drawRectI(canvas, sx - 2f, sy - 11f, 4f, 5f, "#e5b94c")
+            val isRelic = node.relicLootId != null
+            drawEllipseFill(canvas, sx, sy + 2f, if (isRelic) 14f else 12f, 6f, Color.argb(95, 0, 0, 0))
+            if (isRelic) {
+                // Ornate Masterwork Relic Coffer (gilded obsidian-wood + mithril filigree)
+                drawRectI(canvas, sx - 12f, sy - 15f, 24f, 16f, "#3b2314")
+                drawRectI(canvas, sx - 12f, sy - 18f, 24f, 6f, "#5c3419")
+                drawRectI(canvas, sx - 12f, sy - 15f, 3f, 16f, "#f59e0b")
+                drawRectI(canvas, sx + 9f, sy - 15f, 3f, 16f, "#f59e0b")
+                drawRectI(canvas, sx - 12f, sy - 12f, 24f, 2f, "#fde047")
+                drawRectI(canvas, sx - 12f, sy - 18f, 24f, 2f, "#fbbf24")
+                drawRectI(canvas, sx - 3f, sy - 13f, 6f, 6f, "#fde047")
+                drawRectI(canvas, sx - 1f, sy - 11f, 2f, 2f, "#38bdf8")
+            } else {
+                drawRectI(canvas, sx - 10f, sy - 13f, 20f, 14f, "#6b3e1e")
+                drawRectI(canvas, sx - 10f, sy - 15f, 20f, 5f, "#8c532a")
+                drawRectI(canvas, sx - 10f, sy - 10f, 20f, 2f, "#e5b94c")
+                drawRectI(canvas, sx - 2f, sy - 11f, 4f, 5f, "#e5b94c")
+            }
             val diff = node.lockDifficulty
             if (diff != null && diff > 0 && !node.unlocked) {
                 drawRectI(canvas, sx - 2f, sy - 13f, 4f, 2f, "#e2e8f0")
@@ -413,6 +428,257 @@ fun drawWorldNodeStatic(
             drawRectI(canvas, sx - 8f, sy - 6f, 12f, 3f, "#4a2b13")
             drawRectI(canvas, sx - 6f, sy - 8f, 8f, 3f, "#6b3e1e")
         }
+        NodeKind.COOKING_HEARTH -> {
+            drawEllipseFill(canvas, sx, sy + 3f, 17f, 8f, Color.argb(95, 0, 0, 0))
+            // Stone hearth base & chimney hood
+            drawRectI(canvas, sx - 15f, sy - 24f, 30f, 25f, "#57534e")
+            drawRectI(canvas, sx - 13f, sy - 28f, 26f, 6f, "#78716c")
+            drawRectI(canvas, sx - 11f, sy - 33f, 22f, 6f, "#44403c")
+            // Firebox arch
+            drawRectI(canvas, sx - 10f, sy - 14f, 20f, 13f, "#1c1917")
+            drawRectI(canvas, sx - 8f, sy - 4f, 16f, 3f, "#5c3419")
+            // Hanging iron stew pot
+            drawRectI(canvas, sx - 1f, sy - 16f, 2f, 5f, "#334155")
+            drawRectI(canvas, sx - 5f, sy - 11f, 10f, 7f, "#1e293b")
+            drawRectI(canvas, sx - 4f, sy - 12f, 8f, 2f, "#475569")
+            drawRectI(canvas, sx - 3f, sy - 11f, 6f, 2f, "#d97706")
+        }
+        NodeKind.ALCHEMY_TABLE -> {
+            drawEllipseFill(canvas, sx, sy + 2f, 16f, 7f, Color.argb(88, 0, 0, 0))
+            // Oak table legs & tabletop
+            drawRectI(canvas, sx - 13f, sy - 10f, 3f, 11f, "#452c1d")
+            drawRectI(canvas, sx + 10f, sy - 10f, 3f, 11f, "#452c1d")
+            drawRectI(canvas, sx - 15f, sy - 16f, 30f, 8f, "#6b4226")
+            drawRectI(canvas, sx - 14f, sy - 17f, 28f, 3f, "#8b5a2b")
+            // Potion flasks & brass alembic
+            drawRectI(canvas, sx - 10f, sy - 23f, 5f, 7f, "#38bdf8")
+            drawRectI(canvas, sx - 9f, sy - 25f, 3f, 2f, "#e2e8f0")
+            drawRectI(canvas, sx - 2f, sy - 24f, 6f, 8f, "#a855f7")
+            drawRectI(canvas, sx - 1f, sy - 27f, 4f, 3f, "#d97706")
+            drawRectI(canvas, sx + 6f, sy - 22f, 5f, 6f, "#34d399")
+            drawRectI(canvas, sx + 7f, sy - 24f, 3f, 2f, "#e2e8f0")
+        }
+        NodeKind.CRAFTING_BENCH -> {
+            drawEllipseFill(canvas, sx, sy + 2f, 16f, 7f, Color.argb(88, 0, 0, 0))
+            // Heavy timber legs & lower shelf
+            drawRectI(canvas, sx - 14f, sy - 12f, 4f, 13f, "#4a2b13")
+            drawRectI(canvas, sx + 10f, sy - 12f, 4f, 13f, "#4a2b13")
+            drawRectI(canvas, sx - 11f, sy - 5f, 22f, 3f, "#5c3419")
+            // Benchtop
+            drawRectI(canvas, sx - 16f, sy - 17f, 32f, 7f, "#854d0e")
+            drawRectI(canvas, sx - 15f, sy - 18f, 30f, 3f, "#a16207")
+            // Draped leather hide & iron vise/tools
+            drawRectI(canvas, sx - 11f, sy - 19f, 10f, 8f, "#9a5b32")
+            drawRectI(canvas, sx + 2f, sy - 20f, 9f, 3f, "#94a3b8")
+            drawRectI(canvas, sx + 11f, sy - 19f, 4f, 5f, "#475569")
+        }
+        NodeKind.WATER_BASIN -> {
+            drawEllipseFill(canvas, sx, sy + 2f, 13f, 6f, Color.argb(88, 0, 0, 0))
+            // Carved stone pedestal & basin rim
+            drawRectI(canvas, sx - 6f, sy - 10f, 12f, 11f, "#64748b")
+            drawRectI(canvas, sx - 12f, sy - 17f, 24f, 9f, "#94a3b8")
+            drawRectI(canvas, sx - 10f, sy - 18f, 20f, 4f, "#cbd5e1")
+            // Sparkling spring water pool
+            drawRectI(canvas, sx - 9f, sy - 16f, 18f, 5f, "#0284c7")
+            drawRectI(canvas, sx - 7f, sy - 15f, 12f, 3f, "#38bdf8")
+            // Copper ladle resting on rim
+            drawRectI(canvas, sx + 7f, sy - 19f, 5f, 2f, "#d97706")
+        }
+        NodeKind.BOOKSHELF -> {
+            drawEllipseFill(canvas, sx, sy + 2f, 14f, 6f, Color.argb(92, 0, 0, 0))
+            // Tall oak cabinet
+            drawRectI(canvas, sx - 13f, sy - 32f, 26f, 33f, "#5c3419")
+            drawRectI(canvas, sx - 11f, sy - 30f, 22f, 28f, "#3b2110")
+            // Shelf dividers
+            drawRectI(canvas, sx - 12f, sy - 21f, 24f, 2f, "#7c4a24")
+            drawRectI(canvas, sx - 12f, sy - 12f, 24f, 2f, "#7c4a24")
+            // Colorful leather book spines
+            drawRectI(canvas, sx - 10f, sy - 29f, 4f, 8f, "#b91c1c")
+            drawRectI(canvas, sx - 5f, sy - 28f, 4f, 7f, "#1d4ed8")
+            drawRectI(canvas, sx + 0f, sy - 29f, 4f, 8f, "#15803d")
+            drawRectI(canvas, sx + 5f, sy - 28f, 5f, 7f, "#b45309")
+            drawRectI(canvas, sx - 9f, sy - 19f, 5f, 7f, "#6d28d9")
+            drawRectI(canvas, sx - 3f, sy - 19f, 4f, 7f, "#ca8a04")
+            drawRectI(canvas, sx + 2f, sy - 18f, 4f, 6f, "#991b1b")
+            drawRectI(canvas, sx + 7f, sy - 19f, 3f, 7f, "#0f766e")
+            drawRectI(canvas, sx - 10f, sy - 10f, 6f, 7f, "#a16207")
+            drawRectI(canvas, sx - 2f, sy - 10f, 5f, 7f, "#1e3a8a")
+            drawRectI(canvas, sx + 4f, sy - 9f, 6f, 6f, "#7f1d1d")
+        }
+        NodeKind.LORE_LECTERN -> {
+            drawEllipseFill(canvas, sx, sy + 2f, 10f, 5f, Color.argb(85, 0, 0, 0))
+            // Pedestal stand
+            drawRectI(canvas, sx - 7f, sy - 4f, 14f, 5f, "#4a2b13")
+            drawRectI(canvas, sx - 3f, sy - 20f, 6f, 17f, "#6b3e1e")
+            // Angled desk & open parchment book
+            drawRectI(canvas, sx - 10f, sy - 25f, 20f, 7f, "#7c4a24")
+            drawRectI(canvas, sx - 8f, sy - 27f, 7f, 6f, "#fef3c7")
+            drawRectI(canvas, sx + 1f, sy - 27f, 7f, 6f, "#fde68a")
+            drawRectI(canvas, sx - 1f, sy - 27f, 2f, 7f, "#dc2626")
+        }
+        NodeKind.SUPPLY_CHEST -> {
+            drawEllipseFill(canvas, sx, sy + 2f, 12f, 6f, Color.argb(86, 0, 0, 0))
+            drawRectI(canvas, sx - 10f, sy - 13f, 20f, 14f, "#7c4a24")
+            drawRectI(canvas, sx - 10f, sy - 15f, 20f, 4f, "#9a5b32")
+            drawRectI(canvas, sx - 10f, sy - 10f, 20f, 2f, "#64748b")
+            drawRectI(canvas, sx - 6f, sy - 14f, 2f, 14f, "#475569")
+            drawRectI(canvas, sx + 4f, sy - 14f, 2f, 14f, "#475569")
+            drawRectI(canvas, sx - 2f, sy - 11f, 4f, 4f, "#cbd5e1")
+        }
+        NodeKind.DUNGEON_LEVER -> {
+            drawEllipseFill(canvas, sx, sy + 2f, 10f, 5f, Color.argb(90, 0, 0, 0))
+            // Carved stone pedestal
+            drawRectI(canvas, sx - 8f, sy - 11f, 16f, 12f, "#334155")
+            drawRectI(canvas, sx - 7f, sy - 13f, 14f, 4f, "#475569")
+            drawRectI(canvas, sx - 6f, sy - 9f, 12f, 2f, "#64748b")
+            // Front status rune
+            drawRectI(canvas, sx - 2f, sy - 6f, 4f, 4f, if (node.triggered) "#34d399" else "#ef4444")
+            // Iron lever slot & arm
+            drawRectI(canvas, sx - 4f, sy - 14f, 8f, 3f, "#0f172a")
+            if (node.triggered) {
+                // Pulled right
+                drawRectI(canvas, sx + 1f, sy - 22f, 3f, 9f, "#94a3b8")
+                drawRectI(canvas, sx + 3f, sy - 25f, 3f, 5f, "#cbd5e1")
+                drawRectI(canvas, sx + 3f, sy - 28f, 5f, 4f, "#fbbf24")
+            } else {
+                // Upright / tilted left
+                drawRectI(canvas, sx - 4f, sy - 22f, 3f, 9f, "#94a3b8")
+                drawRectI(canvas, sx - 6f, sy - 25f, 3f, 5f, "#cbd5e1")
+                drawRectI(canvas, sx - 8f, sy - 28f, 5f, 4f, "#d97706")
+            }
+        }
+        NodeKind.PRESSURE_PLATE -> {
+            // Flat floor rune slab
+            drawRectI(canvas, sx - 12f, sy - 6f, 24f, 12f, "#1e293b")
+            if (node.triggered) {
+                drawRectI(canvas, sx - 10f, sy - 4f, 20f, 8f, "#0f172a")
+                drawRectI(canvas, sx - 8f, sy - 3f, 16f, 6f, "#164e63")
+                drawRectI(canvas, sx - 5f, sy - 1f, 10f, 2f, "#22d3ee")
+                drawRectI(canvas, sx - 1f, sy - 3f, 2f, 6f, "#22d3ee")
+            } else {
+                drawRectI(canvas, sx - 10f, sy - 7f, 20f, 10f, "#475569")
+                drawRectI(canvas, sx - 9f, sy - 8f, 18f, 4f, "#64748b")
+                drawRectI(canvas, sx - 5f, sy - 4f, 10f, 2f, "#334155")
+                drawRectI(canvas, sx - 1f, sy - 6f, 2f, 6f, "#334155")
+            }
+        }
+        NodeKind.DUNGEON_GATE -> {
+            val isBossGate = node.requiresBossId != null
+            val pillarCol = if (isBossGate) "#3b2f4a" else "#3f4552"
+            val trimCol = if (isBossGate) "#6d4c91" else "#64748b"
+            if (node.unlocked) {
+                // Open archway threshold + flanking pillars with golden capstones
+                drawRectI(canvas, sx - 14f, sy - 3f, 28f, 6f, "#334155")
+                drawRectI(canvas, sx - 18f, sy - 28f, 6f, 29f, pillarCol)
+                drawRectI(canvas, sx - 19f, sy - 31f, 8f, 4f, trimCol)
+                drawRectI(canvas, sx + 12f, sy - 28f, 6f, 29f, pillarCol)
+                drawRectI(canvas, sx + 11f, sy - 31f, 8f, 4f, trimCol)
+                drawRectI(canvas, sx - 17f, sy - 33f, 4f, 2f, "#fbbf24")
+                drawRectI(canvas, sx + 13f, sy - 33f, 4f, 2f, "#fbbf24")
+            } else {
+                drawEllipseFill(canvas, sx, sy + 2f, 19f, 7f, Color.argb(100, 0, 0, 0))
+                // Left & right stone pillars + lintel arch
+                drawRectI(canvas, sx - 18f, sy - 32f, 6f, 33f, pillarCol)
+                drawRectI(canvas, sx + 12f, sy - 32f, 6f, 33f, pillarCol)
+                drawRectI(canvas, sx - 19f, sy - 36f, 38f, 6f, trimCol)
+                // Heavy iron portcullis bars
+                drawRectI(canvas, sx - 12f, sy - 30f, 24f, 29f, "#0f172a")
+                drawRectI(canvas, sx - 10f, sy - 30f, 3f, 29f, "#475569")
+                drawRectI(canvas, sx - 4f, sy - 30f, 3f, 29f, "#475569")
+                drawRectI(canvas, sx + 2f, sy - 30f, 3f, 29f, "#475569")
+                drawRectI(canvas, sx + 8f, sy - 30f, 3f, 29f, "#475569")
+                // Iron crossbars
+                drawRectI(canvas, sx - 12f, sy - 22f, 24f, 3f, "#64748b")
+                drawRectI(canvas, sx - 12f, sy - 11f, 24f, 3f, "#64748b")
+                // Center seal emblem
+                drawRectI(canvas, sx - 5f, sy - 21f, 10f, 10f, if (isBossGate) "#4c1d95" else "#7c2d12")
+                drawRectI(canvas, sx - 3f, sy - 19f, 6f, 6f, if (isBossGate) "#c084fc" else "#f59e0b")
+            }
+        }
+        NodeKind.CRACKED_WALL -> {
+            if (node.unlocked) {
+                // Shattered masonry rubble along floor margins (passable!)
+                drawRectI(canvas, sx - 13f, sy - 3f, 6f, 4f, "#475569")
+                drawRectI(canvas, sx - 11f, sy - 5f, 4f, 2f, "#64748b")
+                drawRectI(canvas, sx + 8f, sy - 2f, 6f, 4f, "#334155")
+                drawRectI(canvas, sx + 10f, sy - 4f, 3f, 2f, "#64748b")
+                drawRectI(canvas, sx - 3f, sy + 2f, 5f, 3f, "#475569")
+            } else {
+                // Dungeon masonry wall block with unmistakable dark fissures
+                drawEllipseFill(canvas, sx, sy + 2f, 16f, 7f, Color.argb(95, 0, 0, 0))
+                drawRectI(canvas, sx - 15f, sy - 30f, 30f, 31f, "#3f4552")
+                drawRectI(canvas, sx - 15f, sy - 33f, 30f, 5f, "#5a6273")
+                // Stone brick mortar lines
+                drawRectI(canvas, sx - 14f, sy - 21f, 28f, 2f, "#272b35")
+                drawRectI(canvas, sx - 14f, sy - 11f, 28f, 2f, "#272b35")
+                drawRectI(canvas, sx - 2f, sy - 30f, 2f, 9f, "#272b35")
+                drawRectI(canvas, sx + 6f, sy - 20f, 2f, 9f, "#272b35")
+                // Jagged dark fracture cracks across front
+                drawRectI(canvas, sx - 4f, sy - 27f, 3f, 6f, "#090d16")
+                drawRectI(canvas, sx - 2f, sy - 22f, 4f, 6f, "#090d16")
+                drawRectI(canvas, sx + 1f, sy - 17f, 3f, 7f, "#090d16")
+                drawRectI(canvas, sx - 7f, sy - 18f, 5f, 3f, "#0f172a")
+                drawRectI(canvas, sx + 3f, sy - 13f, 5f, 3f, "#0f172a")
+                drawRectI(canvas, sx - 1f, sy - 10f, 3f, 7f, "#090d16")
+                // Loose gravel chips at base
+                drawRectI(canvas, sx - 9f, sy - 1f, 4f, 3f, "#64748b")
+                drawRectI(canvas, sx + 5f, sy, 4f, 2f, "#64748b")
+            }
+        }
+        NodeKind.TRAP_SPIKE -> {
+            // Iron spike floor plate with 4 dark holes
+            drawRectI(canvas, sx - 12f, sy - 6f, 24f, 12f, "#334155")
+            drawRectI(canvas, sx - 11f, sy - 5f, 22f, 10f, "#1e293b")
+            drawRectI(canvas, sx - 8f, sy - 3f, 4f, 3f, "#090d16")
+            drawRectI(canvas, sx + 4f, sy - 3f, 4f, 3f, "#090d16")
+            drawRectI(canvas, sx - 8f, sy + 1f, 4f, 3f, "#090d16")
+            drawRectI(canvas, sx + 4f, sy + 1f, 4f, 3f, "#090d16")
+            // Corner rivets
+            drawRectI(canvas, sx - 10f, sy - 4f, 2f, 2f, "#64748b")
+            drawRectI(canvas, sx + 8f, sy - 4f, 2f, 2f, "#64748b")
+        }
+        NodeKind.TRAP_DART -> {
+            // Mossy bronze dart nozzle grate
+            drawRectI(canvas, sx - 12f, sy - 6f, 24f, 12f, "#44403c")
+            drawRectI(canvas, sx - 10f, sy - 5f, 20f, 10f, "#292524")
+            drawRectI(canvas, sx - 8f, sy - 4f, 16f, 2f, "#14532d")
+            drawRectI(canvas, sx - 7f, sy - 1f, 4f, 3f, "#0c0a09")
+            drawRectI(canvas, sx - 2f, sy - 1f, 4f, 3f, "#0c0a09")
+            drawRectI(canvas, sx + 3f, sy - 1f, 4f, 3f, "#0c0a09")
+        }
+        NodeKind.TRAP_FLAME -> {
+            // Volcanic iron flame grate
+            drawRectI(canvas, sx - 13f, sy - 6f, 26f, 13f, "#292524")
+            drawRectI(canvas, sx - 11f, sy - 5f, 22f, 10f, "#0c0a09")
+            drawRectI(canvas, sx - 9f, sy - 5f, 2f, 10f, "#57534e")
+            drawRectI(canvas, sx - 3f, sy - 5f, 2f, 10f, "#57534e")
+            drawRectI(canvas, sx + 3f, sy - 5f, 2f, 10f, "#57534e")
+            drawRectI(canvas, sx + 8f, sy - 5f, 2f, 10f, "#57534e")
+        }
+        NodeKind.REST_BED -> {
+            val iid = node.interiorId.orEmpty()
+            val (blanketDark, blanketLight) = when {
+                iid.contains("woods") -> "#166534" to "#22c55e"
+                iid.contains("harbor") || iid.contains("coast") -> "#075985" to "#38bdf8"
+                iid.contains("ironcrag") -> "#991b1b" to "#ef4444"
+                iid.contains("caldera") -> "#9a3412" to "#f97316"
+                iid.contains("ruins") -> "#4c1d95" to "#8b5cf6"
+                else -> "#92400e" to "#d97706"
+            }
+            drawEllipseFill(canvas, sx, sy + 3f, 17f, 8f, Color.argb(90, 0, 0, 0))
+            // Timber bed frame & headboard posts
+            drawRectI(canvas, sx - 15f, sy - 18f, 4f, 19f, "#4a2b13")
+            drawRectI(canvas, sx + 11f, sy - 14f, 4f, 15f, "#4a2b13")
+            drawRectI(canvas, sx - 15f, sy - 15f, 30f, 12f, "#6b3e1e")
+            // Mattress & linen pillow
+            drawRectI(canvas, sx - 13f, sy - 14f, 26f, 9f, "#e2e8f0")
+            drawRectI(canvas, sx - 12f, sy - 15f, 8f, 6f, "#f8fafc")
+            drawRectI(canvas, sx - 11f, sy - 13f, 6f, 2f, "#cbd5e1")
+            // Regional woven blanket
+            drawRectI(canvas, sx - 4f, sy - 15f, 17f, 10f, blanketDark)
+            drawRectI(canvas, sx - 3f, sy - 15f, 15f, 4f, blanketLight)
+            drawRectI(canvas, sx - 4f, sy - 10f, 17f, 2f, "#fde68a")
+        }
     }
 }
 
@@ -423,6 +689,7 @@ fun drawWorldNodeDynamic(
     sy: Float,
     time: Float,
     darkness: Float = 0f,
+    worldTimeSec: Double = time.toDouble(),
 ) {
     if (node.respawnTimer > 0.0) return
 
@@ -441,7 +708,13 @@ fun drawWorldNodeDynamic(
             drawRectColorI(canvas, sx - 5f, sy - 24f, 10f, 14f, argbWithAlpha(parseHexColor("#60a5fa"), pulse))
         }
         node.kind == NodeKind.TREASURE_CHEST || node.kind == NodeKind.BANK_CHEST -> {
-            if (sin(time * 4f + node.x.toFloat()) > 0.5f) {
+            if (node.relicLootId != null) {
+                val pulse = 0.65f + 0.35f * sin(time * 5.2f)
+                drawRectColorI(canvas, sx - 3f, sy - 21f, 6f, 3f, argbWithAlpha(parseHexColor("#fde047"), pulse))
+                if (sin(time * 6f + node.x.toFloat()) > 0.2f) {
+                    drawRectI(canvas, sx + 5f, sy - 20f, 3f, 3f, "#7dd3fc")
+                }
+            } else if (sin(time * 4f + node.x.toFloat()) > 0.5f) {
                 drawRectI(
                     canvas,
                     sx + 4f,
@@ -461,7 +734,7 @@ fun drawWorldNodeDynamic(
             val pulse = 0.55f + 0.45f * sin(time * 2.8f + node.x.toFloat())
             drawRectColorI(canvas, sx - 2f, sy - 26f, 4f, 16f, argbWithAlpha(parseHexColor("#34d399"), pulse))
         }
-        node.kind == NodeKind.LANTERN && darkness > 0.08f -> {
+        node.kind == NodeKind.LANTERN && (darkness > 0.08f || node.interiorId != null) -> {
             val flicker = sin(time * 11f + node.x.toFloat() * 1.7f + node.y.toFloat()) * 1.5f
             drawRectI(canvas, sx - 4f, sy - 34f, 8f, 6f, "#ef4444")
             drawRectI(canvas, sx - 3f, sy - 36f - flicker * 0.4f, 6f, 6f, "#f59e0b")
@@ -473,6 +746,132 @@ fun drawWorldNodeDynamic(
             drawRectI(canvas, sx - 5f, sy - 15f - flicker * 0.4f, 6f, 6f, "#f59e0b")
             drawRectI(canvas, sx - 3f, sy - 14f - flicker * 0.7f, 3f, 4f, "#fde047")
         }
+        node.kind == NodeKind.COOKING_HEARTH -> {
+            val flicker = sin(time * 12f + node.x.toFloat()) * 1.4f
+            drawRectI(canvas, sx - 7f, sy - 7f, 14f, 5f, "#ef4444")
+            drawRectI(canvas, sx - 5f, sy - 9f - flicker * 0.3f, 10f, 4f, "#f59e0b")
+            drawRectI(canvas, sx - 2f, sy - 8f - flicker * 0.5f, 4f, 3f, "#fde047")
+            val steamY = ((time * 9f) % 8f).roundToInt().toFloat()
+            drawRectColorI(canvas, sx - 2f, sy - 15f - steamY, 3f, 3f, Color.argb(120, 226, 232, 240))
+        }
+        node.kind == NodeKind.ALCHEMY_TABLE -> {
+            val pulse = 0.5f + 0.5f * sin(time * 4.5f + node.x.toFloat())
+            drawRectColorI(canvas, sx - 1f, sy - 28f, 3f, 3f, argbWithAlpha(parseHexColor("#c084fc"), pulse))
+            if (sin(time * 6f) > 0.3f) {
+                drawRectI(canvas, sx - 8f, sy - 26f, 2f, 2f, "#7dd3fc")
+            }
+        }
+        node.kind == NodeKind.WATER_BASIN -> {
+            if (sin(time * 3.8f + node.y.toFloat()) > 0.25f) {
+                drawRectI(canvas, sx - 4f, sy - 15f, 3f, 2f, "#e0f2fe")
+            }
+        }
+        node.kind == NodeKind.LORE_LECTERN -> {
+            val pulse = 0.65f + 0.35f * sin(time * 8f)
+            drawRectColorI(canvas, sx + 6f, sy - 29f, 3f, 3f, argbWithAlpha(parseHexColor("#fde047"), pulse))
+        }
+        node.kind == NodeKind.SUPPLY_CHEST -> {
+            if (sin(time * 3.5f + node.x.toFloat()) > 0.55f) {
+                drawRectI(canvas, sx + 3f, sy - 16f, 2f, 2f, "#e2e8f0")
+            }
+        }
+        node.kind == NodeKind.DUNGEON_LEVER -> {
+            val pulse = 0.55f + 0.45f * sin(time * 6f + node.x.toFloat())
+            val col = if (node.triggered) "#34d399" else "#fbbf24"
+            val px = if (node.triggered) sx + 4f else sx - 7f
+            drawRectColorI(canvas, px, sy - 30f, 3f, 3f, argbWithAlpha(parseHexColor(col), pulse))
+        }
+        node.kind == NodeKind.PRESSURE_PLATE -> {
+            val pulse = 0.55f + 0.45f * sin(time * 5.5f)
+            if (node.triggered) {
+                drawRectColorI(canvas, sx - 6f, sy - 2f, 12f, 4f, argbWithAlpha(parseHexColor("#67e8f9"), pulse))
+            } else if (sin(time * 3.2f) > 0.3f) {
+                drawRectI(canvas, sx - 2f, sy - 5f, 4f, 2f, "#94a3b8")
+            }
+        }
+        node.kind == NodeKind.DUNGEON_GATE -> {
+            val pulse = 0.6f + 0.4f * sin(time * 5.5f)
+            if (node.unlocked) {
+                val flk = sin(time * 12f + node.x.toFloat()) * 1.2f
+                drawRectI(canvas, sx - 17f, sy - 38f - flk * 0.4f, 4f, 5f, "#f59e0b")
+                drawRectI(canvas, sx - 16f, sy - 39f - flk * 0.6f, 2f, 3f, "#fef08a")
+                drawRectI(canvas, sx + 13f, sy - 38f - flk * 0.4f, 4f, 5f, "#f59e0b")
+                drawRectI(canvas, sx + 14f, sy - 39f - flk * 0.6f, 2f, 3f, "#fef08a")
+            } else {
+                val sigilCol = if (node.requiresBossId != null) "#e879f9" else "#fbbf24"
+                drawRectColorI(canvas, sx - 3f, sy - 19f, 6f, 6f, argbWithAlpha(parseHexColor(sigilCol), pulse))
+            }
+        }
+        node.kind == NodeKind.CRACKED_WALL && !node.unlocked -> {
+            if (sin(time * 2.6f + node.x.toFloat() * 1.3f) > 0.65f) {
+                drawRectI(canvas, sx - 1f, sy - 20f, 2f, 4f, "#fef08a")
+                drawRectI(canvas, sx + 2f, sy - 14f, 2f, 2f, "#e2e8f0")
+            }
+        }
+        node.kind == NodeKind.TRAP_SPIKE -> {
+            when (getTrapPhase(node, worldTimeSec)) {
+                TrapPhase.IDLE -> Unit
+                TrapPhase.TELEGRAPH -> {
+                    val blink = 0.55f + 0.45f * sin(time * 22f)
+                    drawRectColorI(canvas, sx - 12f, sy - 6f, 24f, 2f, argbWithAlpha(parseHexColor("#f59e0b"), blink))
+                    drawRectColorI(canvas, sx - 12f, sy + 4f, 24f, 2f, argbWithAlpha(parseHexColor("#f59e0b"), blink))
+                    // Glinting tips emerging
+                    drawRectI(canvas, sx - 7f, sy - 6f, 2f, 4f, "#e2e8f0")
+                    drawRectI(canvas, sx + 5f, sy - 6f, 2f, 4f, "#e2e8f0")
+                    drawRectI(canvas, sx - 7f, sy - 2f, 2f, 4f, "#e2e8f0")
+                    drawRectI(canvas, sx + 5f, sy - 2f, 2f, 4f, "#e2e8f0")
+                }
+                TrapPhase.ACTIVE -> {
+                    val offsets = arrayOf(-7f to -2f, 5f to -2f, -7f to 2f, 5f to 2f)
+                    for ((ox, oy) in offsets) {
+                        drawRectI(canvas, sx + ox - 1f, sy + oy - 13f, 4f, 13f, "#94a3b8")
+                        drawRectI(canvas, sx + ox, sy + oy - 16f, 2f, 14f, "#f1f5f9")
+                        drawRectI(canvas, sx + ox, sy + oy - 17f, 2f, 3f, "#dc2626")
+                    }
+                }
+            }
+        }
+        node.kind == NodeKind.TRAP_DART -> {
+            when (getTrapPhase(node, worldTimeSec)) {
+                TrapPhase.IDLE -> Unit
+                TrapPhase.TELEGRAPH -> {
+                    val blink = 0.55f + 0.45f * sin(time * 20f)
+                    drawRectColorI(canvas, sx - 8f, sy - 2f, 16f, 4f, argbWithAlpha(parseHexColor("#84cc16"), blink))
+                    drawRectI(canvas, sx - 6f, sy - 1f, 2f, 2f, "#bef264")
+                    drawRectI(canvas, sx - 1f, sy - 1f, 2f, 2f, "#bef264")
+                    drawRectI(canvas, sx + 4f, sy - 1f, 2f, 2f, "#bef264")
+                }
+                TrapPhase.ACTIVE -> {
+                    val shift = ((time * 32f) % 14f).roundToInt().toFloat()
+                    drawRectColorI(canvas, sx - 11f, sy - 12f, 22f, 12f, Color.argb(125, 34, 197, 94))
+                    drawRectI(canvas, sx - 7f, sy - 5f - shift, 2f, 7f, "#bef264")
+                    drawRectI(canvas, sx - 1f, sy - 8f - (shift * 0.7f), 2f, 8f, "#4ade80")
+                    drawRectI(canvas, sx + 5f, sy - 4f - shift, 2f, 7f, "#bef264")
+                }
+            }
+        }
+        node.kind == NodeKind.TRAP_FLAME -> {
+            when (getTrapPhase(node, worldTimeSec)) {
+                TrapPhase.IDLE -> {
+                    drawRectColorI(canvas, sx - 8f, sy - 2f, 16f, 4f, Color.argb(90, 153, 27, 27))
+                }
+                TrapPhase.TELEGRAPH -> {
+                    val blink = 0.65f + 0.35f * sin(time * 24f)
+                    drawRectColorI(canvas, sx - 10f, sy - 4f, 20f, 8f, argbWithAlpha(parseHexColor("#ea580c"), blink))
+                    drawRectColorI(canvas, sx - 7f, sy - 3f, 14f, 5f, argbWithAlpha(parseHexColor("#fbbf24"), blink))
+                    val sparkY = ((time * 18f) % 10f).roundToInt().toFloat()
+                    drawRectI(canvas, sx - 4f, sy - 6f - sparkY, 2f, 2f, "#fef08a")
+                    drawRectI(canvas, sx + 3f, sy - 4f - sparkY * 0.8f, 2f, 2f, "#fb923c")
+                }
+                TrapPhase.ACTIVE -> {
+                    val flk = sin(time * 22f + node.x.toFloat()) * 2.5f
+                    drawRectI(canvas, sx - 10f, sy - 16f, 20f, 16f, "#dc2626")
+                    drawRectI(canvas, sx - 8f, sy - 22f - flk * 0.4f, 16f, 18f, "#f97316")
+                    drawRectI(canvas, sx - 5f, sy - 25f - flk * 0.6f, 10f, 16f, "#facc15")
+                    drawRectI(canvas, sx - 2f, sy - 20f - flk * 0.5f, 4f, 11f, "#fef9c3")
+                }
+            }
+        }
     }
 }
 
@@ -483,10 +882,11 @@ fun drawWorldNode(
     sy: Float,
     time: Float,
     darkness: Float = 0f,
+    worldTimeSec: Double = time.toDouble(),
 ) {
     if (node.respawnTimer > 0.0) return
-    drawWorldNodeStatic(canvas, node, sx, sy, darkness > 0.08f)
-    drawWorldNodeDynamic(canvas, node, sx, sy, time, darkness)
+    drawWorldNodeStatic(canvas, node, sx, sy, darkness > 0.08f || node.interiorId != null)
+    drawWorldNodeDynamic(canvas, node, sx, sy, time, darkness, worldTimeSec)
 }
 
 private data class BuildingTheme(
@@ -512,6 +912,9 @@ private val BUILDING_THEMES: Map<BuildingKind, BuildingTheme> = mapOf(
     BuildingKind.CAVE_GROTTO to BuildingTheme("#596159", "#3e453e", "#3d2e22", "#354a38", "#466149", "#293b2c", "#1c291e", "#34d399", "#6ee7b7"),
     BuildingKind.DUNGEON_CRYPT to BuildingTheme("#544f61", "#3b3745", "#231f2b", "#3a2f4d", "#4d3e66", "#2c233b", "#1c1626", "#a855f7", "#c084fc"),
     BuildingKind.SECRET_SANCTUM to BuildingTheme("#7e8e9c", "#596673", "#28323d", "#264d59", "#34697a", "#1d3c47", "#12262e", "#38bdf8", "#67e8f9"),
+    BuildingKind.TAVERN to BuildingTheme("#ccb693", "#9c8767", "#4d2f18", "#7c2d23", "#963b2f", "#612119", "#451510", "#f59e0b", "#fde047"),
+    BuildingKind.COTTAGE to BuildingTheme("#bfaf96", "#91836c", "#47301d", "#435946", "#56735a", "#334536", "#223024", "#d97706", "#fcd34d"),
+    BuildingKind.ANGLER_SHACK to BuildingTheme("#9a8b76", "#736655", "#3d2c1e", "#2f5763", "#3e7080", "#24434d", "#182f36", "#38bdf8", "#bae6fd"),
 )
 
 enum class BuildingDrawMode { STATIC, OVERLAY, FULL }
@@ -539,7 +942,7 @@ fun drawOverworldBuilding(
 
     if (mode == BuildingDrawMode.OVERLAY) {
         val ridgeZ = 41f + 24f
-        if (b.kind == BuildingKind.SMITHY || b.kind == BuildingKind.APOTHECARY || b.kind == BuildingKind.CALDERA_HUT) {
+        if (b.kind == BuildingKind.SMITHY || b.kind == BuildingKind.APOTHECARY || b.kind == BuildingKind.CALDERA_HUT || b.kind == BuildingKind.TAVERN || b.kind == BuildingKind.COTTAGE) {
             val chTopZ = ridgeZ + 12f
             val smokeRise = ((time * 12f) % 14f).roundToInt().toFloat()
             val smokeOrigin = isoPt(0.58, -0.35, chTopZ + 3f)
@@ -746,7 +1149,7 @@ fun drawOverworldBuilding(
     canvas.drawLine(ridgeW.first, ridgeW.second, ridgeE.first, ridgeE.second, PixelPaints.stroke)
 
     // Chimney / Spirelet
-    if (b.kind == BuildingKind.SMITHY || b.kind == BuildingKind.APOTHECARY || b.kind == BuildingKind.CALDERA_HUT) {
+    if (b.kind == BuildingKind.SMITHY || b.kind == BuildingKind.APOTHECARY || b.kind == BuildingKind.CALDERA_HUT || b.kind == BuildingKind.TAVERN || b.kind == BuildingKind.COTTAGE) {
         val chBaseZ = ridgeZ - 6f
         val chTopZ = ridgeZ + 12f
         val x0 = 0.42
@@ -1021,6 +1424,7 @@ fun getChunkObjectsBitmap(
             val n = chunkNodes[i]
             if (n.respawnTimer > 0.0) sb.append(i).append(',')
             if (n.unlocked) sb.append('u').append(i).append(',')
+            if (n.triggered) sb.append('t').append(i).append(',')
         }
     }
     if (activeBuilding == null && buildings.isNotEmpty()) {
@@ -1058,7 +1462,16 @@ fun getChunkObjectsBitmap(
             if (node.respawnTimer > 0.0 && !hasDepletedNodeGraphic(node.kind)) continue
             val pt = worldToIsoRot(node.x + 0.5, node.y + 0.5, rot)
             val (rx, ry) = rotateGrid(node.x + 0.5, node.y + 0.5, rot)
-            val depth = if (node.respawnTimer > 0.0) rx + ry - 0.15 else rx + ry
+            val isFloorProp = node.kind == NodeKind.PRESSURE_PLATE ||
+                node.kind == NodeKind.TRAP_SPIKE ||
+                node.kind == NodeKind.TRAP_DART ||
+                node.kind == NodeKind.TRAP_FLAME ||
+                (node.kind == NodeKind.CRACKED_WALL && node.unlocked)
+            val depth = when {
+                isFloorProp -> rx + ry - 0.35
+                node.respawnTimer > 0.0 -> rx + ry - 0.15
+                else -> rx + ry
+            }
             staticBakeQueue.add(
                 StaticBakeItem.NodeItem(depth, pt.ix.toFloat() - ox, pt.iy.toFloat() - oy, node),
             )

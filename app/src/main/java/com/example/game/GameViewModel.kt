@@ -43,6 +43,7 @@ enum class ActiveModal {
     MARKET,
     BANK,
     DIALOGUE,
+    LORE_BOOK,
     WORLD_MAP,
     SETTINGS,
     STORY_INTRO,
@@ -83,6 +84,8 @@ data class GameUiSnapshot(
     val activeMerchantNpc: NPC? = null,
     val activeDialogueNpc: NPC? = null,
     val dialogueNodeId: String = "root",
+    val activeLoreBookId: String? = null,
+    val activeHouseStation: HouseStationKind? = null,
     val trackedSkill: SkillId = SkillId.SWORDSMANSHIP,
     val hasSavedGame: Boolean = false,
     val proximity: ProximitySnapshot = ProximitySnapshot(),
@@ -133,6 +136,40 @@ data class GameUiSnapshot(
     val carryWeightLb: Double = 0.0,
     val maxCarryWeightLb: Int = 80,
     val encumbrance: EncumbranceInfo = getEncumbranceInfo(0.0, 80.0),
+    // Martial, Archery & Boss Combat Overhaul HUD state
+    val equippedWeaponArchetype: ItemArchetype? = null,
+    val isRangedWeapon: Boolean = false,
+    val combatStance: CombatStance = CombatStance.BALANCED,
+    val activeBladeOil: BladeOilKind = BladeOilKind.NONE,
+    val bladeOilRemainingSec: Double = 0.0,
+    val ownedOilCount: Int = 0,
+    val activeAmmoKind: SpecialAmmoKind = SpecialAmmoKind.STANDARD,
+    val activeAmmoCount: Int = 999,
+    val techniqueName: String = "Power Strike",
+    val techniqueShortLabel: String = "Strike",
+    val techniqueAccentHex: String = "#fbbf24",
+    val techniqueCooldown: Double = 0.0,
+    val techniqueMaxCooldown: Double = 5.0,
+    val dodgeCooldown: Double = 0.0,
+    val parryWindowSec: Double = 0.0,
+    val riposteReadySec: Double = 0.0,
+    val bowDrawing: Boolean = false,
+    val bowDrawSec: Double = 0.0,
+    val crossbowReloadSec: Double = 0.0,
+    val playerStatuses: List<CombatStatusEffect> = emptyList(),
+    val activeBoss: ActiveBossHudInfo? = null,
+    val dungeonDelve: DungeonDelveHudInfo? = null,
+)
+
+data class ActiveBossHudInfo(
+    val id: String,
+    val name: String,
+    val title: String?,
+    val hp: Double,
+    val maxHp: Double,
+    val bossPhase: Int,
+    val shieldGuardActive: Boolean,
+    val statuses: List<CombatStatusKind>,
 )
 
 class GameViewModel(application: Application) : AndroidViewModel(application) {
@@ -161,6 +198,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private var activeMerchantNpc: NPC? = null
     private var activeDialogueNpc: NPC? = null
     private var dialogueNodeId: String = "root"
+    private var activeLoreBookId: String? = null
+    private var activeHouseStation: HouseStationKind? = null
     private var trackedSkill: SkillId = SaveRepository.loadTrackedSkill(appContext)
     private var lastProximity: ProximitySnapshot = ProximitySnapshot()
     private var inputDx: Double = 0.0
@@ -205,6 +244,19 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             }
             characterTab = CharacterTab.QUESTS
             activeModal = ActiveModal.CHARACTER
+            emitUiNow()
+        }
+
+        override fun onOpenLoreBook(bookId: String) {
+            activeLoreBookId = bookId
+            activeModal = ActiveModal.LORE_BOOK
+            emitUiNow()
+        }
+
+        override fun onOpenHouseStation(station: HouseStationKind) {
+            activeHouseStation = station
+            forgeTab = ForgeTab.CRAFT
+            activeModal = ActiveModal.FORGE
             emitUiNow()
         }
 
@@ -523,6 +575,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         activeModal = ActiveModal.NONE
         activeDialogueNpc = null
         activeMerchantNpc = null
+        activeLoreBookId = null
+        activeHouseStation = null
         sfx.click()
         emitUiNow()
     }
@@ -618,11 +672,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             session.lockedEnemyId = tappedEnemy.id
             val dist = hypot(tappedEnemy.x - p.x, tappedEnemy.y - p.y)
             val wieldingFocus = hasEquippedArcaneFocus(p)
-            val isBow = p.equipment[EquipSlot.WEAPON]?.visuals?.archetype == ItemArchetype.BOW
+            val isRanged = isRangedWeaponArchetype(p.equipment[EquipSlot.WEAPON]?.visuals?.archetype)
             val range = when {
                 wieldingFocus -> 9.5
-                isBow -> 8.5
-                else -> 2.1
+                isRanged -> 9.0
+                p.equipment[EquipSlot.WEAPON]?.visuals?.archetype == ItemArchetype.SPEAR -> 2.7
+                else -> 2.15
             }
             if (dist <= range) {
                 p.facing = computeFacingToward(p.x, p.y, tappedEnemy.x, tappedEnemy.y)
@@ -694,18 +749,58 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     // --- Combat & World Actions ---
     fun attack(powerStrike: Boolean = false) {
-        performMeleeAttack(session, powerStrike, simCallbacks)
+        if (powerStrike) {
+            performWeaponTechnique(session, simCallbacks)
+        } else {
+            performMeleeAttack(session, false, simCallbacks)
+        }
         emitUiNow()
     }
 
     fun setHoldingAttack(holding: Boolean) {
+        val arch = session.player.equipment[EquipSlot.WEAPON]?.visuals?.archetype
+        if (arch == ItemArchetype.BOW) {
+            session.isHoldingAttack = holding
+            if (holding) {
+                startBowOrCrossbowHold(session, simCallbacks)
+            } else {
+                releaseBowOrCrossbowShot(session, simCallbacks)
+            }
+            emitUiNow()
+            return
+        }
         session.isHoldingAttack = holding
         if (holding) performMeleeAttack(session, false, simCallbacks)
         emitUiNow()
     }
 
     fun setBlocking(blocking: Boolean) {
-        session.player.blocking = blocking && !session.player.isDead
+        setPlayerBlockingWithParry(session, blocking)
+        emitUiNow()
+    }
+
+    fun dodgeRoll() {
+        performDodgeRoll(session, inputDx, inputDy, simCallbacks)
+        emitUiNow()
+    }
+
+    fun cycleStance() {
+        cycleCombatStance(session)
+        emitUiNow()
+    }
+
+    fun useWeaponTechnique() {
+        performWeaponTechnique(session, simCallbacks)
+        emitUiNow()
+    }
+
+    fun cycleAmmo() {
+        cycleSpecialAmmo(session)
+        emitUiNow()
+    }
+
+    fun quickApplyOil() {
+        quickApplyNextBladeOil(session)
         emitUiNow()
     }
 
@@ -861,7 +956,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun craftSupply(recipeId: String) {
-        handleCraftSupply(session, recipeId, lastProximity.nearAnvilOrBank, simCallbacks)
+        handleCraftSupply(session, recipeId, lastProximity.nearAnvilOrBank, simCallbacks, activeHouseStation)
         emitUiNow()
     }
 
@@ -987,6 +1082,23 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun clearCustomWaypoint() {
         session.player.customWaypoint = null
         sfx.click()
+        emitUiNow()
+    }
+
+    fun pinQuestWaypoint(quest: QuestProgress) {
+        val wp = getQuestStageWaypoint(quest)
+        if (wp != null) {
+            session.player.customWaypoint = wp
+            sfx.click()
+            setStatus(session, "Pinned quest waypoint: ${wp.label ?: quest.title} (${biomeName(wp.zoneId)}).")
+            emitUiNow()
+        }
+    }
+
+    fun openLoreBookById(bookId: String) {
+        handleReadLoreBook(session, bookId, simCallbacks)
+        activeLoreBookId = bookId
+        activeModal = ActiveModal.LORE_BOOK
         emitUiNow()
     }
 
@@ -1313,6 +1425,23 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val weight = getInventoryWeight(p.inventory)
         val maxCarry = getPlayerMaxCarryWeight(p)
         val enc = getEncumbranceInfo(weight, maxCarry.toDouble(), p.skills[SkillId.ATHLETICS] ?: 0.0)
+        val wepArch = p.equipment[EquipSlot.WEAPON]?.visuals?.archetype
+        val techSpec = getWeaponTechniqueSpec(wepArch)
+        val ownedOils = listOf("oil_fire", "oil_frost", "oil_venom", "oil_silver").sumOf { getInventoryResourceQty(p, it) }
+        val activeBoss = if (session.world.isNotEmpty()) {
+            findActiveEngagedBoss(session)?.let { b ->
+                ActiveBossHudInfo(
+                    id = b.id,
+                    name = b.name,
+                    title = b.eliteTitle ?: if (b.kind == EnemyKind.LICH_LORD) "Sovereign of the Pale Crown" else if (b.isBoss) "Realm Boss" else "Elite Quarry",
+                    hp = b.hp,
+                    maxHp = b.maxHp,
+                    bossPhase = b.bossPhase,
+                    shieldGuardActive = b.shieldGuardActive,
+                    statuses = b.statusEffects.filter { it.remainingSec > 0.0 }.map { it.kind }.distinct(),
+                )
+            }
+        } else null
         return GameUiSnapshot(
             revision = ++revisionCounter,
             screen = screen,
@@ -1323,6 +1452,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             activeMerchantNpc = activeMerchantNpc,
             activeDialogueNpc = activeDialogueNpc,
             dialogueNodeId = dialogueNodeId,
+            activeLoreBookId = activeLoreBookId,
+            activeHouseStation = activeHouseStation,
             trackedSkill = trackedSkill,
             hasSavedGame = hasSavedGame,
             proximity = lastProximity,
@@ -1373,6 +1504,28 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             carryWeightLb = weight,
             maxCarryWeightLb = maxCarry,
             encumbrance = enc,
+            equippedWeaponArchetype = wepArch,
+            isRangedWeapon = isRangedWeaponArchetype(wepArch),
+            combatStance = p.combatStance,
+            activeBladeOil = p.activeBladeOil,
+            bladeOilRemainingSec = p.bladeOilRemainingSec,
+            ownedOilCount = ownedOils,
+            activeAmmoKind = p.activeAmmoKind,
+            activeAmmoCount = getActiveAmmoCount(p, p.activeAmmoKind),
+            techniqueName = techSpec.name,
+            techniqueShortLabel = techSpec.shortLabel,
+            techniqueAccentHex = techSpec.accentHex,
+            techniqueCooldown = p.techniqueCooldown,
+            techniqueMaxCooldown = techSpec.cooldownSec,
+            dodgeCooldown = p.dodgeCooldown,
+            parryWindowSec = p.parryWindowSec,
+            riposteReadySec = p.riposteReadySec,
+            bowDrawing = p.bowDrawing,
+            bowDrawSec = p.bowDrawSec,
+            crossbowReloadSec = p.crossbowReloadSec,
+            playerStatuses = p.statusEffects.filter { it.remainingSec > 0.0 }.map { it.copy() },
+            activeBoss = activeBoss,
+            dungeonDelve = if (session.world.isNotEmpty()) computeDungeonDelveHudInfo(session) else null,
         )
     }
 

@@ -30,6 +30,12 @@ data class ProximitySnapshot(
     val nearWaystone: WorldNode? = null,
     val nearResourceNode: WorldNode? = null,
     val nearBrazier: WorldNode? = null,
+    val nearStation: WorldNode? = null,
+    val nearWaterBasin: WorldNode? = null,
+    val nearLoreBook: WorldNode? = null,
+    val nearSupplyChest: WorldNode? = null,
+    val nearDungeonMechanism: WorldNode? = null,
+    val nearRestBed: WorldNode? = null,
     val nearBuildingDoor: BuildingPortal? = null,
     val atExitDoor: Boolean = false,
     val nearPortal: ZonePortal? = null,
@@ -62,6 +68,7 @@ fun stepSimulation(
     val currentBuilding = session.getCurrentBuilding()
 
     session.statusAge += dt
+    session.worldTimeSec += dt
 
     // 1. Day/Night & Weather Clocks
     val prevTod = session.timeOfDay
@@ -100,7 +107,7 @@ fun stepSimulation(
     if (!p.isDead && session.currentInterior == null) {
         val hasCloak = p.equipment[EquipSlot.CLOAK] != null
         val nearFire = session.getActiveNodes().any {
-            (it.kind == NodeKind.LANTERN || it.kind == NodeKind.CAMPFIRE || it.kind == NodeKind.ANVIL_FORGE) &&
+            (it.kind == NodeKind.LANTERN || it.kind == NodeKind.CAMPFIRE || it.kind == NodeKind.ANVIL_FORGE || it.kind == NodeKind.COOKING_HEARTH) &&
                 hypot(it.x - p.x, it.y - p.y) <= 5.0
         }
         session.weatherHazardTick += dt
@@ -124,13 +131,16 @@ fun stepSimulation(
         }
     }
 
-    // 2. Cooldowns
+    // 2. Cooldowns & Martial Combat Timers / Statuses
     if (p.attackTimer > 0.0) p.attackTimer = max(0.0, p.attackTimer - dt)
     if (p.attackCooldown > 0.0) p.attackCooldown = max(0.0, p.attackCooldown - dt)
     if (p.dodgeTimer > 0.0) p.dodgeTimer = max(0.0, p.dodgeTimer - dt)
     if (p.dodgeCooldown > 0.0) p.dodgeCooldown = max(0.0, p.dodgeCooldown - dt)
     if (p.invulnTimer > 0.0) p.invulnTimer = max(0.0, p.invulnTimer - dt)
     if (p.hitFlash > 0.0) p.hitFlash = max(0.0, p.hitFlash - dt)
+    tickMartialCombatTimersAndStatuses(session, dt, buffs, callbacks)
+    tickGroundTelegraphs(session, dt, buffs, callbacks)
+    tickDungeonMechanismsAndTraps(session, dt, buffs, callbacks)
 
     // Fishing wait / bite loop
     if (session.fishingPhase == "waiting") {
@@ -203,7 +213,9 @@ fun stepSimulation(
     val baseSpeed = 4.6 + athleticsSkill * 0.022
     val dodgeMult = if (p.dodgeTimer > 0.0) 2.4 else 1.0
     val spiritMult = if (p.isDead) 1.25 else 1.0
-    val speed = baseSpeed * buffs.speedMult * encumbrance.moveMult * stormPenalty * dodgeMult * spiritMult
+    val staggerSlow = if (hasCombatStatus(p.statusEffects, CombatStatusKind.STAGGER)) 0.65 else 1.0
+    val drawSlow = if (p.bowDrawing) 0.72 else 1.0
+    val speed = baseSpeed * buffs.speedMult * encumbrance.moveMult * stormPenalty * dodgeMult * spiritMult * staggerSlow * drawSlow
 
     val moving = mag > 0.04 || p.dodgeTimer > 0.0
     if (moving) {
@@ -338,7 +350,7 @@ fun stepSimulation(
             } else {
                 session.autoGatherTargetNodeId = null
             }
-        } else if (session.bufferedAttack || session.isHoldingAttack) {
+        } else if (session.bufferedAttack || (session.isHoldingAttack && !p.bowDrawing && p.equipment[EquipSlot.WEAPON]?.visuals?.archetype != ItemArchetype.BOW)) {
             session.bufferedAttack = false
             performMeleeAttack(session, false, callbacks)
         }
@@ -364,7 +376,8 @@ fun stepSimulation(
         p.mp = min(p.maxMp, p.mp + (1.45 * buffs.mpRegenMult + activeCompBonus.mpRegenBonus + (p.skills[SkillId.MAGERY] ?: 0.0) * 0.025) * dt)
 
         val stamDrain = if (p.blocking) 5.5 else 0.0
-        val stamRegen = (if (p.blocking) 0.0 else (11.5 * buffs.stamRegenMult * survMult * encumbrance.stamRegenMult))
+        val poisonStamMult = if (hasCombatStatus(p.statusEffects, CombatStatusKind.POISON)) 0.70 else 1.0
+        val stamRegen = (if (p.blocking) 0.0 else (11.5 * buffs.stamRegenMult * survMult * encumbrance.stamRegenMult * poisonStamMult))
         p.stamina = (p.stamina + (stamRegen - stamDrain) * dt).coerceIn(0.0, p.maxStamina)
 
         if ((p.hunger < 12.0 || p.hydration < 12.0 || p.rest < 12.0) && nowMs - session.survivalWarnAt > 25000L) {
@@ -515,7 +528,7 @@ fun stepSimulation(
                 continue
             }
         }
-        if (n.respawnTimer > 0.0 && n.kind != NodeKind.TREASURE_CHEST) {
+        if (n.respawnTimer > 0.0 && n.kind != NodeKind.TREASURE_CHEST && n.kind != NodeKind.SUPPLY_CHEST) {
             n.respawnTimer -= dt
             if (n.respawnTimer <= 0.0) {
                 n.respawnTimer = 0.0
@@ -645,6 +658,11 @@ fun stepSimulation(
                 en.x = en.homeX
                 en.y = en.homeY
                 en.aiState = AiState.IDLE
+                en.bossPhase = 1
+                en.shieldGuardActive = false
+                en.shieldGuardCooldown = 0.0
+                en.specialCooldown = 3.2
+                en.statusEffects.clear()
             }
             continue
         }
@@ -678,17 +696,37 @@ fun stepSimulation(
 
         val aggressive = (en.disposition == CreatureDisposition.HOSTILE || en.provoked) && !p.isDead
         val slowMult = if (en.slowTimer > 0.0) 0.55 else 1.0
-        val effSpeed = en.speed * slowMult
+        val effSpeed = en.speed * slowMult * (if (en.bossPhase >= 3) 1.18 else if (en.bossPhase == 2) 1.08 else 1.0)
 
         if (aggressive && dist <= en.aggroRange + (if (en.provoked) 4.0 else 0.0)) {
             if (en.aiState != AiState.CHASE && dist <= en.aggroRange) {
                 en.aiState = AiState.CHASE
                 sfx.creatureSound(en.kind, CreatureAudioEvent.AGGRO, calcAudioPan(en.x, p.x))
             }
+            val handledSpecialMove = stepEnemyArchetypeAndBossAi(
+                session = session,
+                en = en,
+                dist = dist,
+                effSpeed = effSpeed,
+                slowMult = slowMult,
+                dt = dt,
+                buffs = buffs,
+                currentMap = currentMap,
+                zone = zone,
+                callbacks = callbacks,
+            )
+            if (handledSpecialMove) {
+                continue
+            }
             if (dist <= en.attackRange) {
                 en.facing = computeFacingToward(en.x, en.y, p.x, p.y)
                 if (en.attackCooldown <= 0.0) {
-                    en.attackCooldown = 1.25 / slowMult
+                    val phaseCdMult = when (en.bossPhase) {
+                        3 -> 0.78
+                        2 -> 0.88
+                        else -> 1.0
+                    }
+                    en.attackCooldown = (1.25 * phaseCdMult) / slowMult
                     val isRanged = en.attackRange > 2.2
                     if (isRanged) {
                         val dx = (p.x - en.x) / max(0.1, dist)
@@ -707,7 +745,7 @@ fun stepSimulation(
                         )
                     } else {
                         val isElem = en.kind in setOf(EnemyKind.EMBER_SALAMANDER, EnemyKind.ASH_WYVERN, EnemyKind.LICH_LORD, EnemyKind.TIDE_DRAKE)
-                        applyDamageToPlayer(session, en.damage, en.name, isElem, buffs, callbacks)
+                        applyDamageToPlayer(session, en.damage, en.name, isElem, buffs, callbacks, attackerEnemy = en)
                     }
                 }
             } else {
@@ -776,14 +814,58 @@ fun stepSimulation(
             }
 
             if (pr.fromPlayer) {
-                val hitEn = session.getActiveEnemies().firstOrNull { !it.dead && hypot(it.x - pr.x, it.y - pr.y) <= (pr.radius + 0.55) }
+                if (tryDamageCrackedWallAtPoint(session, pr.x, pr.y, pr.damage)) {
+                    if (!pr.piercing) {
+                        pIter.remove()
+                        continue
+                    }
+                }
+                val hitEn = session.getActiveEnemies().firstOrNull {
+                    !it.dead && it.id !in pr.hitEnemyIds && hypot(it.x - pr.x, it.y - pr.y) <= (pr.radius + 0.55)
+                }
                 if (hitEn != null) {
+                    pr.hitEnemyIds += hitEn.id
+                    fun computeProjDmgFor(target: Enemy): Double {
+                        var d = pr.damage
+                        if (pr.ammoKind == SpecialAmmoKind.SILVER && isUndeadOrSpectral(target.kind)) {
+                            d *= pr.ammoKind.undeadBonusMult
+                        }
+                        if (hasCombatStatus(target.statusEffects, CombatStatusKind.SUNDER)) d *= 1.25
+                        if (hasCombatStatus(target.statusEffects, CombatStatusKind.STAGGER)) d *= 1.25
+                        if (target.shieldGuardActive) {
+                            if (pr.piercing || pr.isWeakSpot) {
+                                target.shieldGuardActive = false
+                                target.shieldGuardCooldown = 5.5
+                                spawnFloatingText(session, target.x, target.y - 1.5, "GUARD PIERCED!", "#fde047", 1.2)
+                            } else {
+                                d *= 0.5
+                                spawnFloatingText(session, target.x, target.y - 1.3, "GUARDED", "#93c5fd", 0.9)
+                            }
+                        }
+                        return d
+                    }
+                    fun applyProjStatusTo(target: Enemy) {
+                        if (target.dead) return
+                        val sk = pr.statusKind ?: return
+                        if (pr.statusDuration <= 0.0) return
+                        val dot = when (sk) {
+                            CombatStatusKind.POISON, CombatStatusKind.BLEED -> max(3.0, pr.damage * 0.16)
+                            else -> 0.0
+                        }
+                        if (sk == CombatStatusKind.STAGGER && pr.ammoKind == SpecialAmmoKind.SILVER && !isUndeadOrSpectral(target.kind) && !pr.piercing) {
+                            return
+                        }
+                        applyCombatStatusToEnemy(session, target, sk, pr.statusDuration, dot, pr.ammoKind.label)
+                    }
+
                     if (pr.aoeRadius != null) {
                         var totalAoeDmg = 0.0
                         for (other in session.getActiveEnemies()) {
                             if (!other.dead && other.disposition != CreatureDisposition.FRIENDLY && hypot(other.x - pr.x, other.y - pr.y) <= pr.aoeRadius) {
-                                damageEnemy(session, other, pr.damage, pr.isCrit, pr.knockback > 0.0, pr.slowDuration ?: 0.0, callbacks)
-                                totalAoeDmg += pr.damage
+                                val effD = computeProjDmgFor(other)
+                                damageEnemy(session, other, effD, pr.isCrit, pr.knockback > 0.0, pr.slowDuration ?: 0.0, callbacks)
+                                applyProjStatusTo(other)
+                                totalAoeDmg += effD
                             }
                         }
                         if (pr.lifeStealRatio != null && pr.lifeStealRatio > 0.0 && totalAoeDmg > 0.0) {
@@ -793,14 +875,19 @@ fun stepSimulation(
                         }
                         spawnParticles(session, pr.x, pr.y, pr.color, 16, 3.0)
                     } else {
-                        damageEnemy(session, hitEn, pr.damage, pr.isCrit, pr.knockback > 0.0, pr.slowDuration ?: 0.0, callbacks)
-                        if (pr.knockback > 0.0) {
+                        val effD = computeProjDmgFor(hitEn)
+                        if (pr.isWeakSpot) {
+                            spawnFloatingText(session, hitEn.x, hitEn.y - 1.45, "WEAK SPOT!", "#fde047", 1.15)
+                        }
+                        damageEnemy(session, hitEn, effD, pr.isCrit, pr.knockback > 0.0, pr.slowDuration ?: 0.0, callbacks)
+                        applyProjStatusTo(hitEn)
+                        if (pr.knockback > 0.0 && !hitEn.dead) {
                             val len = max(0.1, hypot(pr.vx, pr.vy))
                             hitEn.knockbackVx = (pr.vx / len) * pr.knockback
                             hitEn.knockbackVy = (pr.vy / len) * pr.knockback
                         }
                         if (pr.lifeStealRatio != null && pr.lifeStealRatio > 0.0) {
-                            val leech = (pr.damage * pr.lifeStealRatio).roundToInt().coerceAtLeast(1)
+                            val leech = (effD * pr.lifeStealRatio).roundToInt().coerceAtLeast(1)
                             p.hp = min(p.maxHp, p.hp + leech)
                             spawnFloatingText(session, p.x, p.y - 1.1, "+$leech HP", "#f43f5e", 0.9)
                         }
@@ -810,7 +897,7 @@ fun stepSimulation(
                             for (other in session.getActiveEnemies()) {
                                 if (chained >= pr.chainTargets) break
                                 if (!other.dead && other.id != hitEn.id && other.disposition != CreatureDisposition.FRIENDLY && hypot(other.x - hitEn.x, other.y - hitEn.y) <= chainRange) {
-                                    damageEnemy(session, other, pr.damage * 0.72, false, false, 0.0, callbacks)
+                                    damageEnemy(session, other, effD * 0.72, false, false, 0.0, callbacks)
                                     spawnParticles(session, other.x, other.y, pr.color, 8, 2.2)
                                     chained++
                                 }
@@ -820,7 +907,9 @@ fun stepSimulation(
                     if (pr.isArrow) {
                         gainSkill(session, SkillId.ARCHERY, 0.22, null, callbacks)
                     }
-                    pIter.remove()
+                    if (!pr.piercing) {
+                        pIter.remove()
+                    }
                 }
             } else {
                 if (!p.isDead && hypot(p.x - pr.x, p.y - pr.y) <= pr.radius + 0.5) {
@@ -949,7 +1038,7 @@ fun stepSimulation(
             if (zId == session.currentZone) continue
             val oz = session.world.getValue(zId)
             for (n in oz.nodes) {
-                if (n.respawnTimer > 0.0 && n.kind != NodeKind.TREASURE_CHEST) {
+                if (n.respawnTimer > 0.0 && n.kind != NodeKind.TREASURE_CHEST && n.kind != NodeKind.SUPPLY_CHEST) {
                     n.respawnTimer = max(0.0, n.respawnTimer - elapsed)
                     if (n.respawnTimer <= 0.0) n.hp = n.maxHp
                 }
@@ -984,6 +1073,18 @@ fun stepSimulation(
     val nearBankChest = findClosestNodeInRange(session, 2.8) { it.kind == NodeKind.BANK_CHEST }
     val nearBountyBoard = findClosestNodeInRange(session, 2.8) { it.kind == NodeKind.BOUNTY_BOARD }
     val nearChest = findClosestNodeInRange(session, 2.5) { it.kind == NodeKind.TREASURE_CHEST }
+    val nearSupplyChest = findClosestNodeInRange(session, 2.5) { it.kind == NodeKind.SUPPLY_CHEST }
+    val nearStation = findClosestNodeInRange(session, 2.7) {
+        it.kind == NodeKind.COOKING_HEARTH || it.kind == NodeKind.ALCHEMY_TABLE || it.kind == NodeKind.CRAFTING_BENCH
+    }
+    val nearWaterBasin = findClosestNodeInRange(session, 2.5) { it.kind == NodeKind.WATER_BASIN }
+    val nearLoreBook = findClosestNodeInRange(session, 2.5) { it.kind == NodeKind.BOOKSHELF || it.kind == NodeKind.LORE_LECTERN }
+    val nearDungeonMech = findClosestNodeInRange(session, 2.5) {
+        (it.kind == NodeKind.DUNGEON_LEVER && !it.triggered) ||
+            (it.kind == NodeKind.CRACKED_WALL && !it.unlocked) ||
+            (it.kind == NodeKind.DUNGEON_GATE && !it.unlocked)
+    }
+    val nearRestBed = findClosestNodeInRange(session, 2.5) { it.kind == NodeKind.REST_BED }
     val nearShrine = findClosestNodeInRange(session, 2.6) { it.kind == NodeKind.SHRINE }
     val nearWaystone = findClosestNodeInRange(session, 2.7) { it.kind == NodeKind.WAYSTONE }
     val nearBrazier = findClosestNodeInRange(session, 2.5) { it.kind == NodeKind.LANTERN }
@@ -1008,11 +1109,25 @@ fun stepSimulation(
         nearBldg != null -> "Enter ${nearBldg.name}"
         nearPortal != null -> "Travel -> ${biomeName(nearPortal.toZone)}"
         nearNpc != null -> "Talk: ${nearNpc.name}"
+        nearDungeonMech != null -> when (nearDungeonMech.kind) {
+            NodeKind.DUNGEON_LEVER -> "Pull ${nearDungeonMech.name}"
+            NodeKind.CRACKED_WALL -> "Break ${nearDungeonMech.name}"
+            else -> "Inspect ${nearDungeonMech.name}"
+        }
         nearBankChest != null -> "Open Bank Vault"
         nearBountyBoard != null -> "Guild Bounties"
         nearWaystone != null -> if (p.isDead) "Resurrect at Waystone" else "Attune Waystone"
         nearShrine != null -> "Examine Shrine"
-        nearChest != null -> if (nearChest.lockDifficulty != null && !nearChest.unlocked) "Unlock Chest" else "Open Chest"
+        nearLoreBook != null -> "Read: ${nearLoreBook.name}"
+        nearRestBed != null -> "Rest: ${nearRestBed.name}"
+        nearWaterBasin != null -> "Drink Basin"
+        nearStation != null -> when (nearStation.kind) {
+            NodeKind.COOKING_HEARTH -> "Cook Hearth (+15%)"
+            NodeKind.ALCHEMY_TABLE -> "Brew Table (+15%)"
+            else -> "Craft Bench (+15%)"
+        }
+        nearSupplyChest != null -> "Open ${nearSupplyChest.name}"
+        nearChest != null -> if ((nearChest.lockDifficulty ?: 0) > 0 && !nearChest.unlocked) "Unlock ${nearChest.name}" else "Open Chest"
         nearAnvilOrCamp != null -> "Open Forge"
         nearFriendly != null -> "Pet ${nearFriendly.name}"
         nearWater && p.hydration < 88.0 -> "Drink Water"
@@ -1023,12 +1138,18 @@ fun stepSimulation(
     return ProximitySnapshot(
         nearNpc = nearNpc,
         nearForge = nearAnvilOrCamp != null || nearNpc?.opensForge == true,
-        nearAnvilOrBank = nearAnvilOrCamp != null || nearBankChest != null || nearNpc?.opensMarket != null || nearNpc?.opensForge == true,
+        nearAnvilOrBank = nearAnvilOrCamp != null || nearBankChest != null || nearStation != null || nearNpc?.opensMarket != null || nearNpc?.opensForge == true,
         nearChest = nearChest,
         nearShrine = nearShrine,
         nearWaystone = nearWaystone,
         nearResourceNode = nearResource,
         nearBrazier = nearBrazier,
+        nearStation = nearStation,
+        nearWaterBasin = nearWaterBasin,
+        nearLoreBook = nearLoreBook,
+        nearSupplyChest = nearSupplyChest,
+        nearDungeonMechanism = nearDungeonMech,
+        nearRestBed = nearRestBed,
         nearBuildingDoor = nearBldg,
         atExitDoor = atExit,
         nearPortal = nearPortal,
@@ -1050,13 +1171,23 @@ fun applyDamageToPlayer(
     isElemental: Boolean,
     buffs: EffectiveBuffModifiers,
     callbacks: SimulationCallbacks? = null,
+    attackerEnemy: Enemy? = null,
 ) {
     val p = session.player
-    if (p.isDead || p.invulnTimer > 0.0) return
+    if (p.isDead) return
 
-    val totalArmor = p.equipment.values.sumOf { ((it.armor ?: 0) * getItemEffectiveMultiplier(it)).roundToInt() } +
+    // Perfect Parry check takes priority over regular damage when timing window is active!
+    if (p.parryWindowSec > 0.0) {
+        triggerPerfectParry(session, attackerEnemy, sourceName, callbacks)
+        return
+    }
+
+    if (p.invulnTimer > 0.0 || p.dodgeTimer > 0.0) return
+
+    val baseArmor = p.equipment.values.sumOf { ((it.armor ?: 0) * getItemEffectiveMultiplier(it)).roundToInt() } +
         buffs.armorBonus +
         getCombinedCompanionPlayerBonuses(getActiveCompanions(p)).armorBonus
+    val totalArmor = if (hasCombatStatus(p.statusEffects, CombatStatusKind.SUNDER)) (baseArmor * 0.65) else baseArmor.toDouble()
     var dmg = rawDmg * (100.0 / (100.0 + totalArmor * 2.2))
 
     if (isElemental) {
@@ -1066,7 +1197,8 @@ fun applyDamageToPlayer(
     if (p.blocking && p.stamina >= 8.0) {
         p.stamina -= 8.0
         val parrySkill = p.skills[SkillId.PARRYING] ?: 0.0
-        val mitigation = min(0.82, 0.48 + parrySkill * 0.0034)
+        val stanceGuardBonus = if (p.combatStance == CombatStance.DEFENSIVE) 0.10 else 0.0
+        val mitigation = min(0.86, 0.48 + parrySkill * 0.0034 + stanceGuardBonus)
         dmg *= (1.0 - mitigation)
         gainSkill(session, SkillId.PARRYING, 0.3, null, callbacks)
         sfx.parry(0f)

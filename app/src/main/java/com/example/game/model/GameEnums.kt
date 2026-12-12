@@ -192,6 +192,9 @@ enum class ItemArchetype(val wire: String, val isWeapon: Boolean) {
     ARCANE_ORB("arcane_orb", true),
     SCEPTER("scepter", true),
     BOW("bow", true),
+    SPEAR("spear", true),
+    WARHAMMER("warhammer", true),
+    CROSSBOW("crossbow", true),
 
     // Armor & Gear
     TUNIC("tunic", false),
@@ -468,7 +471,22 @@ enum class NodeKind(val wire: String) {
     LANTERN("lantern"),
     BOUNTY_BOARD("bounty_board"),
     BANK_CHEST("bank_chest"),
-    CAMPFIRE("campfire");
+    CAMPFIRE("campfire"),
+    COOKING_HEARTH("cooking_hearth"),
+    ALCHEMY_TABLE("alchemy_table"),
+    CRAFTING_BENCH("crafting_bench"),
+    WATER_BASIN("water_basin"),
+    BOOKSHELF("bookshelf"),
+    LORE_LECTERN("lore_lectern"),
+    SUPPLY_CHEST("supply_chest"),
+    DUNGEON_LEVER("dungeon_lever"),
+    PRESSURE_PLATE("pressure_plate"),
+    DUNGEON_GATE("dungeon_gate"),
+    CRACKED_WALL("cracked_wall"),
+    TRAP_SPIKE("trap_spike"),
+    TRAP_DART("trap_dart"),
+    TRAP_FLAME("trap_flame"),
+    REST_BED("rest_bed");
 
     companion object {
         fun fromWire(v: String?): NodeKind? =
@@ -644,7 +662,11 @@ enum class NpcRole(val wire: String) {
     HEALER("Healer"),
     HERALD("Herald"),
     SCHOLAR("Scholar"),
-    SCOUT("Scout");
+    SCOUT("Scout"),
+    INNKEEPER("Innkeeper"),
+    ARTISAN("Artisan"),
+    ANGLER("Angler"),
+    GUARD("Guard");
 
     companion object {
         fun fromWire(v: String?): NpcRole =
@@ -655,7 +677,10 @@ enum class NpcRole(val wire: String) {
 enum class MarketKind(val wire: String) {
     SMITH_SUPPLY("smith_supply"),
     ARMORY("armory"),
-    ALCHEMIST("alchemist");
+    ALCHEMIST("alchemist"),
+    TAVERN_PROVISIONS("tavern_provisions"),
+    TANNERY_GOODS("tannery_goods"),
+    ANGLER_TACKLE("angler_tackle");
 
     companion object {
         fun fromWire(v: String?): MarketKind? =
@@ -673,12 +698,31 @@ enum class BuildingKind(val wire: String) {
     DUNGEON_CRYPT("dungeon_crypt"),
     WATCHTOWER("watchtower"),
     CAVE_GROTTO("cave_grotto"),
-    SECRET_SANCTUM("secret_sanctum");
+    SECRET_SANCTUM("secret_sanctum"),
+    TAVERN("tavern"),
+    COTTAGE("cottage"),
+    ANGLER_SHACK("angler_shack");
 
     companion object {
         fun fromWire(v: String?): BuildingKind =
             entries.firstOrNull { it.wire == v } ?: SMITHY
     }
+}
+
+enum class QuestCategory(val wire: String, val label: String) {
+    MAIN_STORY("main_story", "Main Saga"),
+    SIDE_QUEST("side_quest", "Side Quest");
+
+    companion object {
+        fun fromWire(v: String?): QuestCategory =
+            entries.firstOrNull { it.wire == v } ?: SIDE_QUEST
+    }
+}
+
+enum class HouseStationKind(val wire: String, val label: String, val craftTab: String, val bonusLabel: String) {
+    COOKING_HEARTH("cooking_hearth", "Cooking Hearth", "cooking", "+15% Hearth Mastery XP"),
+    ALCHEMY_TABLE("alchemy_table", "Alchemy Table", "alchemy", "+15% Lab XP & Reagent Save"),
+    CRAFTING_BENCH("crafting_bench", "Workshop Bench", "tailoring", "+15% Workshop Craft XP");
 }
 
 enum class PortalDirection(val wire: String) {
@@ -764,3 +808,100 @@ enum class UiTextTone(val wire: String, val label: String) {
             entries.firstOrNull { it.wire == v }
     }
 }
+
+enum class CombatStance(
+    val wire: String,
+    val label: String,
+    val shortTag: String,
+    val colorHex: String,
+    val summary: String,
+) {
+    BALANCED("balanced", "Vanguard", "VAN", "#fbbf24", "Balanced strikes, steady stamina & speed."),
+    AGGRESSIVE("aggressive", "Fury", "FURY", "#f87171", "+32% DMG, heavy stagger & armor break (+25% Stam)."),
+    DEFENSIVE("defensive", "Guard", "GRD", "#38bdf8", "Faster swings, +18% combat speed & wider Parry window.");
+
+    fun next(): CombatStance = when (this) {
+        BALANCED -> AGGRESSIVE
+        AGGRESSIVE -> DEFENSIVE
+        DEFENSIVE -> BALANCED
+    }
+
+    companion object {
+        fun fromWire(v: String?): CombatStance =
+            entries.firstOrNull { it.wire == v } ?: BALANCED
+    }
+}
+
+enum class BladeOilKind(
+    val wire: String,
+    val label: String,
+    val shortLabel: String,
+    val templateId: String?,
+    val colorHex: String,
+    val bonusDamage: Double,
+    val undeadBonusMult: Double = 1.0,
+) {
+    NONE("none", "No Oil", "None", null, "#94a3b8", 0.0),
+    FIRE("fire", "Ember Oil", "Fire", "oil_fire", "#fb923c", 7.0),
+    FROST("frost", "Rime Oil", "Frost", "oil_frost", "#38bdf8", 6.0),
+    VENOM("venom", "Viper Oil", "Venom", "oil_venom", "#4ade80", 5.0),
+    SILVER("silver", "Argent Silver Oil", "Silver", "oil_silver", "#e2e8f0", 5.0, undeadBonusMult = 1.45);
+
+    companion object {
+        fun fromWire(v: String?): BladeOilKind =
+            entries.firstOrNull { it.wire == v } ?: NONE
+
+        fun fromTemplateId(tid: String): BladeOilKind? =
+            entries.firstOrNull { it.templateId == tid }
+    }
+}
+
+enum class SpecialAmmoKind(
+    val wire: String,
+    val label: String,
+    val shortLabel: String,
+    val templateId: String?,
+    val colorHex: String,
+    val bonusDamage: Double,
+    val undeadBonusMult: Double = 1.0,
+) {
+    STANDARD("standard", "Iron Arrows", "Std", null, "#fde68a", 0.0),
+    FIRE("fire", "Fire Arrows", "Fire", "arrow_fire", "#fb923c", 7.0),
+    FROST("frost", "Frost Arrows", "Frost", "arrow_frost", "#38bdf8", 6.0),
+    VENOM("venom", "Venom Arrows", "Venom", "arrow_venom", "#4ade80", 5.0),
+    SILVER("silver", "Silver Arrows", "Silver", "arrow_silver", "#e2e8f0", 6.0, undeadBonusMult = 1.45);
+
+    fun next(): SpecialAmmoKind = entries[(ordinal + 1) % entries.size]
+
+    companion object {
+        fun fromWire(v: String?): SpecialAmmoKind =
+            entries.firstOrNull { it.wire == v } ?: STANDARD
+    }
+}
+
+enum class CombatStatusKind(
+    val wire: String,
+    val label: String,
+    val shortTag: String,
+    val colorHex: String,
+) {
+    BLEED("bleed", "Bleeding", "BLD", "#ef4444"),
+    SUNDER("sunder", "Sundered", "SND", "#f59e0b"),
+    STAGGER("stagger", "Staggered", "STG", "#fde047"),
+    POISON("poison", "Poisoned", "PSN", "#4ade80");
+}
+
+enum class EnemyCombatArchetype(val label: String) {
+    BRUISER("Bruiser"),
+    FLANKER("Flanker"),
+    SHIELD_BEARER("Shield-Bearer"),
+    RANGED_CASTER("Ranged"),
+    BOSS("Boss");
+}
+
+enum class TelegraphShape {
+    CIRCLE,
+    CONE,
+    LINE,
+}
+

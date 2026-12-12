@@ -278,6 +278,56 @@ data class PlayerState(
     val pinnedSpells: MutableList<SpellId> = mutableListOf(),
     var customWaypoint: CustomWaypoint? = null,
     val defeatedElites: MutableList<String> = mutableListOf(),
+    val readLoreBooks: MutableList<String> = mutableListOf(),
+    val unlockedMechanisms: MutableList<String> = mutableListOf(),
+    val claimedRelicChests: MutableList<String> = mutableListOf(),
+    // Martial & Archery combat state
+    var combatStance: CombatStance = CombatStance.BALANCED,
+    var activeBladeOil: BladeOilKind = BladeOilKind.NONE,
+    var bladeOilRemainingSec: Double = 0.0,
+    var activeAmmoKind: SpecialAmmoKind = SpecialAmmoKind.STANDARD,
+    var techniqueCooldown: Double = 0.0,
+    var parryWindowSec: Double = 0.0,
+    var riposteReadySec: Double = 0.0,
+    var dodgeDirX: Double = 0.0,
+    var dodgeDirY: Double = 0.0,
+    var bowDrawing: Boolean = false,
+    var bowDrawSec: Double = 0.0,
+    var crossbowReloadSec: Double = 0.0,
+    val statusEffects: MutableList<CombatStatusEffect> = mutableListOf(),
+)
+
+data class CombatStatusEffect(
+    val kind: CombatStatusKind,
+    var remainingSec: Double,
+    val durationSec: Double,
+    val dps: Double = 0.0,
+    val sourceName: String = "",
+    var tickAccumulator: Double = 0.0,
+)
+
+data class GroundTelegraph(
+    val id: String,
+    val x: Double,
+    val y: Double,
+    val targetX: Double,
+    val targetY: Double,
+    val radius: Double,
+    val angle: Double = 0.0,
+    val arcWidth: Double = 1.2,
+    val shape: TelegraphShape = TelegraphShape.CIRCLE,
+    var elapsed: Double = 0.0,
+    val duration: Double = 1.0,
+    val colorHex: String = "#ef4444",
+    val damage: Double = 14.0,
+    val statusKind: CombatStatusKind? = null,
+    val statusDuration: Double = 0.0,
+    val sourceEnemyId: String = "",
+    val sourceName: String = "",
+    val isElemental: Boolean = false,
+    val zoneId: BiomeId = BiomeId.VALENFORD,
+    val interiorId: String? = null,
+    var resolved: Boolean = false,
 )
 
 data class PlayerCorpse(
@@ -313,11 +363,23 @@ data class WorldNode(
     val maxHp: Double,
     var respawnTimer: Double = 0.0,
     val biome: BiomeId,
-    val blocksMovement: Boolean,
+    var blocksMovement: Boolean,
     val interiorId: String? = null,
     val lockDifficulty: Int? = null, // 1, 2, or 3
     var unlocked: Boolean = false,
     var ttl: Double? = null,
+    val loreBookId: String? = null,
+    val stationDiscipline: String? = null,
+    val isTownOwned: Boolean = false,
+    // Interactive dungeon mechanisms, traps, secrets & relic vaults
+    val mechanismGroupId: String? = null,
+    val requiresBossId: String? = null,
+    var triggered: Boolean = false,
+    val trapCycleSec: Double = 3.2,
+    val trapOffsetSec: Double = 0.0,
+    val trapDamage: Double = 14.0,
+    var trapCooldownSec: Double = 0.0,
+    val relicLootId: String? = null,
 )
 
 data class Enemy(
@@ -362,6 +424,13 @@ data class Enemy(
     var slowTimer: Double = 0.0,
     var knockbackVx: Double = 0.0,
     var knockbackVy: Double = 0.0,
+    // Expanded combat AI & status state
+    var shieldGuardActive: Boolean = false,
+    var shieldGuardCooldown: Double = 0.0,
+    var bossPhase: Int = 1,
+    var specialCooldown: Double = 3.2,
+    var flankDir: Double = 1.0,
+    val statusEffects: MutableList<CombatStatusEffect> = mutableListOf(),
 )
 
 data class SkillRequirement(
@@ -491,6 +560,12 @@ data class Projectile(
     val manaLeechRatio: Double? = null,
     val slowDuration: Double? = null,
     val knockback: Double = 0.0,
+    val ammoKind: SpecialAmmoKind = SpecialAmmoKind.STANDARD,
+    val piercing: Boolean = false,
+    val isWeakSpot: Boolean = false,
+    val hitEnemyIds: MutableSet<String> = mutableSetOf(),
+    val statusKind: CombatStatusKind? = null,
+    val statusDuration: Double = 0.0,
 )
 
 data class FloatingText(
@@ -570,6 +645,10 @@ data class DialogueEffect(
     val unlockRumorId: String? = null,
     val unlockChronicleId: String? = null,
     val unlockRealmId: BiomeId? = null,
+    val giveFame: Int? = null,
+    val giveReputation: Int? = null,
+    val giveSkillXp: Pair<SkillId, Double>? = null,
+    val pinWaypoint: CustomWaypoint? = null,
 )
 
 data class DialogueChoice(
@@ -592,7 +671,14 @@ data class DialogueContext(
     val reputation: Int = 0,
     val fame: Int = 0,
     val dayPhase: DayPhase = DayPhase.DAY,
+    val weather: WeatherKind = WeatherKind.CLEAR,
     val knownRumors: List<String> = emptyList(),
+    val readLoreBooks: List<String> = emptyList(),
+    val defeatedElites: List<String> = emptyList(),
+    val attunedWaystones: List<String> = emptyList(),
+    val discoveredStructures: List<String> = emptyList(),
+    val companionCount: Int = 0,
+    val fishSpeciesCount: Int = 0,
 )
 
 data class QuestProgress(
@@ -603,6 +689,23 @@ data class QuestProgress(
     var branch: String? = null,
     val summary: String,
     val objectives: Map<Int, String>,
+    val category: QuestCategory = QuestCategory.SIDE_QUEST,
+    val region: BiomeId? = null,
+    val actLabels: Map<Int, String> = emptyMap(),
+    var subProgress: Int = 0,
+    val subGoal: Int = 0,
+)
+
+data class LoreBookEntry(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val author: String,
+    val location: String,
+    val pages: List<String>,
+    val unlocksChronicleId: String? = null,
+    val unlocksRumorId: String? = null,
+    val insightSkill: SkillId = SkillId.CARTOGRAPHY,
 )
 
 data class MarketEvent(

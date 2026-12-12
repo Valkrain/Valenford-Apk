@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.sp
 import com.example.game.GameUiSnapshot
 import com.example.game.GameViewModel
 import com.example.game.data.*
+import com.example.game.model.QuestCategory
 import com.example.game.world.BIOME_META
 import com.example.ui.canvas.CompendiumFishIllustrationCanvas
 import com.example.ui.theme.*
@@ -27,10 +28,15 @@ fun QuestsAndBountiesTab(
 ) {
     val t = LocalUiTokens.current
     val player = viewModel.session.player
-    val discoveredQuests = viewModel.session.quests.filter { it.stage > 0 }
+    val allQuests = viewModel.session.quests
+    val mainSaga = allQuests.firstOrNull { it.category == QuestCategory.MAIN_STORY }
+    val discoveredSideQuests = allQuests.filter { it.category == QuestCategory.SIDE_QUEST && it.stage > 0 }
+    val activeSideQuests = discoveredSideQuests.filter { it.stage in 1..98 }
+    val completedSideQuests = discoveredSideQuests.filter { it.stage >= 99 }
     val knownElites = ELITE_QUARRY_DEFS.filter {
         it.id in player.defeatedElites || it.kind in player.encounteredCreatures
     }
+    var filterTab by remember { mutableStateOf("all") }
 
     Column(
         modifier = Modifier
@@ -38,116 +44,262 @@ fun QuestsAndBountiesTab(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // Discovered Story Quests only
-        Text(
-            text = t.formatTitle("Quests (${discoveredQuests.size})"),
-            style = MaterialTheme.typography.titleSmall,
-            color = t.textTitle,
-        )
-        if (discoveredQuests.isEmpty()) {
-            RpgPanelCard(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = "No quests acquired yet. Speak with townsfolk and watchers around Valenford to uncover leads and tasks.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = t.textMuted,
-                )
+        // Filter Pills
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            RpgTabPill("All", filterTab == "all", { filterTab = "all" }, modifier = Modifier.testTag("quests_filter_all"))
+            RpgTabPill("Main & Side (${discoveredSideQuests.size + if ((mainSaga?.stage ?: 0) > 0) 1 else 0})", filterTab == "quests", { filterTab = "quests" }, modifier = Modifier.testTag("quests_filter_story"))
+            RpgTabPill("Bounties (${player.contracts.size})", filterTab == "bounties", { filterTab = "bounties" }, modifier = Modifier.testTag("quests_filter_bounties"))
+            if (knownElites.isNotEmpty()) {
+                RpgTabPill("Elites (${player.defeatedElites.size}/${knownElites.size})", filterTab == "elites", { filterTab = "elites" }, modifier = Modifier.testTag("quests_filter_elites"))
             }
-        } else {
-            discoveredQuests.forEach { q ->
-                val hint = QUEST_LOCATION_HINTS[q.id]
-                val statusColor = if (q.stage >= 99) RpgColors.EmeraldLight else RpgColors.Gold
-                val statusLabel = if (q.stage >= 99) "Completed" else "Active (Stage ${q.stage})"
-                RpgPanelCard(modifier = Modifier.fillMaxWidth(), accentBorder = q.stage in 1..98) {
+        }
+
+        // Dedicated Main Saga Banner (The Reforged Accord)
+        if ((filterTab == "all" || filterTab == "quests") && mainSaga != null) {
+            val sagaStarted = mainSaga.stage > 0
+            val sagaDone = mainSaga.stage >= 99
+            val actNum = if (sagaDone) 9 else mainSaga.stage.coerceIn(0, 9)
+            val actTitle = mainSaga.actLabels[mainSaga.stage] ?: if (sagaDone) "Epilogue: Accord Reforged" else "Speak with Mayor Aldric"
+            val hint = QUEST_LOCATION_HINTS[mainSaga.id]
+            val stageWaypoint = if (sagaStarted && !sagaDone) getQuestStageWaypoint(mainSaga) else null
+
+            RpgPanelCard(
+                modifier = Modifier.fillMaxWidth(),
+                elevated = true,
+                accentBorder = true,
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "MAIN SAGA · ${mainSaga.title.uppercase()}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = RpgColors.Gold,
+                        )
+                        Text(
+                            text = actTitle,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = t.textTitle,
+                        )
+                    }
+                    RpgChipBadge(
+                        text = when {
+                            sagaDone -> "Complete"
+                            !sagaStarted -> "Prologue"
+                            else -> "Act $actNum / 9"
+                        },
+                        color = if (sagaDone) RpgColors.EmeraldLight else RpgColors.Gold,
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                RpgProgressBar(
+                    progress = (actNum.toFloat() / 9f).coerceIn(0f, 1f),
+                    color = if (sagaDone) RpgColors.Emerald else RpgColors.Gold,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = if (sagaStarted) (mainSaga.objectives[mainSaga.stage] ?: mainSaga.summary)
+                    else "Visit Mayor Aldric inside Valenford Town Hall to begin the 9-Act saga spanning all six realms.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = t.textSecondary,
+                )
+                if (mainSaga.branch != null) {
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = "Guild Alliance: ${mainSaga.branch}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = RpgColors.Cyan,
+                    )
+                }
+                if (!sagaDone) {
+                    Spacer(Modifier.height(6.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(q.title, style = MaterialTheme.typography.titleSmall, color = t.textPrimary)
-                        RpgChipBadge(statusLabel, color = statusColor)
-                    }
-                    Text(
-                        text = "Patron: ${q.giver}${q.branch?.let { " · Branch: $it" } ?: ""}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = t.textMuted,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(q.objectives[q.stage] ?: q.summary, style = MaterialTheme.typography.bodySmall, color = t.textSecondary)
-                    if (hint != null && q.stage < 99) {
-                        Spacer(Modifier.height(4.dp))
-                        Text("Location: ${hint.destinationHint}", style = MaterialTheme.typography.bodySmall, color = t.accentText)
+                        Text(
+                            text = if (stageWaypoint != null) {
+                                "Next: ${stageWaypoint.label ?: BIOME_META[stageWaypoint.zoneId]?.shortName ?: ""}"
+                            } else {
+                                hint?.destinationHint ?: "Valenford Town Hall"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = t.accentText,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (stageWaypoint != null) {
+                            RpgOutlineButton(
+                                text = "Pin on Map",
+                                compact = true,
+                                onClick = { viewModel.pinQuestWaypoint(mainSaga) },
+                                modifier = Modifier.testTag("pin_main_saga_button"),
+                            )
+                        }
                     }
                 }
             }
         }
 
-        // Guild Bounty Board Contracts (only populated once acquired from Bounty Board)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        // Discovered Side Quests
+        if (filterTab == "all" || filterTab == "quests") {
             Text(
-                text = t.formatTitle("Guild Bounties (${player.contracts.size})"),
+                text = t.formatTitle("Lore Quests (${activeSideQuests.size} Active · ${completedSideQuests.size} Done)"),
                 style = MaterialTheme.typography.titleSmall,
                 color = t.textTitle,
             )
-            if (player.contracts.isNotEmpty()) {
-                RpgOutlineButton(
-                    text = "Refresh Board",
-                    compact = true,
-                    onClick = { viewModel.refreshContracts() },
-                    modifier = Modifier.testTag("refresh_bounties_button"),
-                )
-            }
-        }
-        if (player.contracts.isEmpty()) {
-            RpgPanelCard(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = "No guild bounties accepted yet. Visit a Guild Bounty Board in town to pick up contracts.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = t.textMuted,
-                )
-            }
-        } else {
-            player.contracts.forEach { c ->
-                RpgPanelCard(modifier = Modifier.fillMaxWidth(), accentBorder = c.completed && !c.claimed) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(c.title, style = MaterialTheme.typography.titleSmall, color = t.textPrimary)
-                            Text("${c.targetLabel}: ${c.progress}/${c.goal}", style = MaterialTheme.typography.bodySmall, color = t.textSecondary)
-                            Text(
-                                text = "Reward: ${c.rewardGold}g · +${c.rewardFame} Fame · +${c.rewardXp} ${getSkillDisplayName(c.rewardSkill)}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = RpgColors.Gold,
+            if (discoveredSideQuests.isEmpty()) {
+                RpgPanelCard(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "No side quests acquired yet. Speak with townsfolk in Valenford — Torin, Lyra, Aldric, Bramwell, Fenna, Old Barnaby, Merrick — and realm wardens to uncover tasks.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = t.textMuted,
+                    )
+                }
+            } else {
+                val sortedSide = activeSideQuests + completedSideQuests
+                sortedSide.forEach { q ->
+                    val hint = QUEST_LOCATION_HINTS[q.id]
+                    val wp = if (q.stage in 1..98) getQuestStageWaypoint(q) else null
+                    val statusColor = if (q.stage >= 99) RpgColors.EmeraldLight else RpgColors.Gold
+                    val statusLabel = if (q.stage >= 99) "Completed" else "Stage ${q.stage}"
+                    RpgPanelCard(modifier = Modifier.fillMaxWidth(), accentBorder = q.stage in 1..98) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(q.title, style = MaterialTheme.typography.titleSmall, color = t.textPrimary)
+                                Text(
+                                    text = "Patron: ${q.giver}${q.region?.let { r -> " · ${BIOME_META[r]?.shortName ?: r.wire}" } ?: ""}${q.branch?.let { " · $it" } ?: ""}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = t.textMuted,
+                                )
+                            }
+                            RpgChipBadge(statusLabel, color = statusColor)
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(q.objectives[q.stage] ?: q.summary, style = MaterialTheme.typography.bodySmall, color = t.textSecondary)
+                        if (q.stage in 1..98 && q.subGoal > 1 && q.stage == 1) {
+                            Spacer(Modifier.height(4.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text("Progress", style = MaterialTheme.typography.labelSmall, color = t.textMuted)
+                                Text("${q.subProgress}/${q.subGoal}", style = MaterialTheme.typography.labelSmall, color = RpgColors.Gold)
+                            }
+                            RpgProgressBar(
+                                progress = (q.subProgress.toFloat() / q.subGoal.coerceAtLeast(1)).coerceIn(0f, 1f),
+                                color = RpgColors.Emerald,
                             )
                         }
-                        when {
-                            c.claimed -> RpgChipBadge("Claimed", color = t.textDim)
-                            c.completed -> RpgPrimaryButton(
-                                text = "Claim",
-                                compact = true,
-                                accentColor = RpgColors.Emerald,
-                                onClick = { viewModel.claimContract(c.id) },
-                            )
-                            else -> RpgChipBadge("${((c.progress.toFloat() / c.goal.coerceAtLeast(1)) * 100).roundToInt()}%", color = t.accentText)
+                        if (q.stage < 99 && (hint != null || wp != null)) {
+                            Spacer(Modifier.height(5.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = hint?.destinationHint ?: wp?.label ?: "",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = t.accentText,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (wp != null) {
+                                    RpgOutlineButton(
+                                        text = "Pin",
+                                        compact = true,
+                                        onClick = { viewModel.pinQuestWaypoint(q) },
+                                        modifier = Modifier.testTag("pin_quest_${q.id}"),
+                                    )
+                                }
+                            }
                         }
                     }
-                    Spacer(Modifier.height(6.dp))
-                    RpgProgressBar(
-                        progress = (c.progress.toFloat() / c.goal.coerceAtLeast(1)),
-                        color = if (c.completed) RpgColors.Emerald else t.accent,
-                    )
                 }
             }
         }
 
-        // Elite Quarries (only displayed once encountered or defeated)
-        if (knownElites.isNotEmpty()) {
+        // Guild Bounty Board Contracts
+        if (filterTab == "all" || filterTab == "bounties") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = t.formatTitle("Guild Bounties (${player.contracts.size})"),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = t.textTitle,
+                )
+                if (player.contracts.isNotEmpty()) {
+                    RpgOutlineButton(
+                        text = "Refresh Board",
+                        compact = true,
+                        onClick = { viewModel.refreshContracts() },
+                        modifier = Modifier.testTag("refresh_bounties_button"),
+                    )
+                }
+            }
+            if (player.contracts.isEmpty()) {
+                RpgPanelCard(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "No guild bounties accepted yet. Visit the Guild Bounty Board in Valenford Square to pick up contracts.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = t.textMuted,
+                    )
+                }
+            } else {
+                player.contracts.forEach { c ->
+                    RpgPanelCard(modifier = Modifier.fillMaxWidth(), accentBorder = c.completed && !c.claimed) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(c.title, style = MaterialTheme.typography.titleSmall, color = t.textPrimary)
+                                Text("${c.targetLabel}: ${c.progress}/${c.goal}", style = MaterialTheme.typography.bodySmall, color = t.textSecondary)
+                                Text(
+                                    text = "Reward: ${c.rewardGold}g · +${c.rewardFame} Fame · +${c.rewardXp} ${getSkillDisplayName(c.rewardSkill)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = RpgColors.Gold,
+                                )
+                            }
+                            when {
+                                c.claimed -> RpgChipBadge("Claimed", color = t.textDim)
+                                c.completed -> RpgPrimaryButton(
+                                    text = "Claim",
+                                    compact = true,
+                                    accentColor = RpgColors.Emerald,
+                                    onClick = { viewModel.claimContract(c.id) },
+                                )
+                                else -> RpgChipBadge("${((c.progress.toFloat() / c.goal.coerceAtLeast(1)) * 100).roundToInt()}%", color = t.accentText)
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        RpgProgressBar(
+                            progress = (c.progress.toFloat() / c.goal.coerceAtLeast(1)),
+                            color = if (c.completed) RpgColors.Emerald else t.accent,
+                        )
+                    }
+                }
+            }
+        }
+
+        // Elite Quarries
+        if ((filterTab == "all" || filterTab == "elites") && knownElites.isNotEmpty()) {
             Text(
                 text = t.formatTitle("Elite Quarries (${player.defeatedElites.size} Slain)"),
                 style = MaterialTheme.typography.titleSmall,
@@ -186,11 +338,13 @@ fun LoreAndCompendiumTab(
 
     val discoveredChronicles = WORLD_CHRONICLE_ENTRIES.filter { it.id in player.knownChronicles }
     val knownRumors = RUMOR_ENTRIES.filter { it.id in player.knownRumors }
+    val readBooks = LORE_BOOKS.values.filter { it.id in player.readLoreBooks }
     val metPeople = NPC_DIRECTORY.filter { it.id in player.metNpcs }
     val knownRealms = REALM_LORE_ENTRIES.filter { it.id in player.discoveredRealms }
 
     val subTabs = listOf(
         "chronicles" to "Chronicles (${1 + discoveredChronicles.size})",
+        "books" to "Books (${readBooks.size}/${LORE_BOOKS.size})",
         "rumors" to "Rumors (${knownRumors.size})",
         "angler" to "Angler (${player.fishingStats.species.size})",
         "npcs" to "People (${metPeople.size})",
@@ -247,6 +401,39 @@ fun LoreAndCompendiumTab(
                                 ch.paragraphs.forEach { p ->
                                     Text(p, style = MaterialTheme.typography.bodySmall, color = t.textSecondary)
                                     Spacer(Modifier.height(4.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+
+                "books" -> {
+                    if (readBooks.isEmpty()) {
+                        RpgPanelCard(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = "No town books or records read yet. Inspect bookshelves and lore lecterns inside Valenford's guildhalls, tavern, and cottages to archive them here.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = t.textMuted,
+                            )
+                        }
+                    } else {
+                        readBooks.forEach { bk ->
+                            RpgPanelCard(modifier = Modifier.fillMaxWidth(), accentBorder = true) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(bk.title, style = MaterialTheme.typography.titleSmall, color = t.textPrimary)
+                                        Text("By ${bk.author} · ${bk.location}", style = MaterialTheme.typography.labelSmall, color = t.accentText)
+                                    }
+                                    RpgOutlineButton(
+                                        text = "Read",
+                                        compact = true,
+                                        onClick = { viewModel.openLoreBookById(bk.id) },
+                                        modifier = Modifier.testTag("reread_book_${bk.id}"),
+                                    )
                                 }
                             }
                         }

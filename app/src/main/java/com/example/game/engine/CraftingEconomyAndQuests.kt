@@ -82,7 +82,13 @@ fun handleSmelt(session: GameWorldSession, recipeId: String, nearAnvilOrBank: Bo
     return true
 }
 
-fun handleCraftSupply(session: GameWorldSession, recipeId: String, nearAnvilOrBank: Boolean, callbacks: SimulationCallbacks? = null): Boolean {
+fun handleCraftSupply(
+    session: GameWorldSession,
+    recipeId: String,
+    nearAnvilOrBank: Boolean,
+    callbacks: SimulationCallbacks? = null,
+    activeStation: HouseStationKind? = null,
+): Boolean {
     val p = session.player
     val rec = FIELD_CRAFT_RECIPES.firstOrNull { it.id == recipeId } ?: return false
     val sk = p.skills[rec.skillUsed] ?: 0.0
@@ -96,7 +102,19 @@ fun handleCraftSupply(session: GameWorldSession, recipeId: String, nearAnvilOrBa
             return false
         }
     }
-    for ((tid, _, qty) in rec.inputs) {
+    val stationMatches = when (activeStation) {
+        HouseStationKind.COOKING_HEARTH -> rec.skillUsed == SkillId.COOKING || rec.skillUsed == SkillId.SURVIVAL || rec.categoryLabel.contains("Food", true) || rec.categoryLabel.contains("Camp", true)
+        HouseStationKind.ALCHEMY_TABLE -> rec.skillUsed == SkillId.ALCHEMY || rec.skillUsed == SkillId.MAGERY || rec.skillUsed == SkillId.RUNECRAFT
+        HouseStationKind.CRAFTING_BENCH -> rec.skillUsed in setOf(SkillId.TAILORING, SkillId.LUMBERJACKING, SkillId.TINKERING, SkillId.BLACKSMITHING, SkillId.SURVIVAL)
+        null -> false
+    }
+    var savedReagentName: String? = null
+    for ((idx, inp) in rec.inputs.withIndex()) {
+        val (tid, name, qty) = inp
+        if (activeStation == HouseStationKind.ALCHEMY_TABLE && stationMatches && idx == 0 && qty == 1 && Random.nextDouble() < 0.20) {
+            savedReagentName = name
+            continue
+        }
         consumeCraftingResourceQty(p, tid, qty, nearAnvilOrBank)
     }
     val out = createItemFromTemplate(rec.outputId, rec.outputQty)
@@ -104,10 +122,15 @@ fun handleCraftSupply(session: GameWorldSession, recipeId: String, nearAnvilOrBa
     if (rec.categoryLabel == "Trash Salvage") {
         p.fishingStats.trashSalvaged += 1
     }
-    gainSkill(session, rec.skillUsed, rec.xpGain, rec.minSkill, callbacks)
+    val finalXp = if (stationMatches) rec.xpGain * 1.15 else rec.xpGain
+    gainSkill(session, rec.skillUsed, finalXp, rec.minSkill, callbacks)
     advanceBountyProgress(session, ContractKind.CRAFT, "consumable", 1)
     if (rec.skillUsed == SkillId.ALCHEMY || rec.skillUsed == SkillId.MAGERY) sfx.alchemy() else sfx.forge()
-    setStatus(session, if (rec.categoryLabel == "Trash Salvage") "Salvaged ${rec.outputQty}x ${out.name}!" else "Crafted ${rec.outputQty}x ${out.name}!")
+    val bonusSuffix = buildString {
+        if (stationMatches) append(" (+15% Station XP)")
+        if (savedReagentName != null) append(" · Saved $savedReagentName!")
+    }
+    setStatus(session, (if (rec.categoryLabel == "Trash Salvage") "Salvaged ${rec.outputQty}x ${out.name}!" else "Crafted ${rec.outputQty}x ${out.name}!") + bonusSuffix)
     return true
 }
 
@@ -260,6 +283,12 @@ fun handleUseItemFromPack(session: GameWorldSession, item: GameItem, callbacks: 
     }
     if (p.isDead) {
         setStatus(session, "Spirits cannot use pack items — resurrect first.")
+        return
+    }
+
+    // Blade Oils — coat equipped melee weapon for 3 minutes
+    BladeOilKind.fromTemplateId(item.templateId)?.let { oilKind ->
+        applyBladeOilFromPack(session, oilKind)
         return
     }
 
@@ -770,7 +799,41 @@ fun handleRefreshContracts(session: GameWorldSession) {
     p.contracts.clear()
     p.contracts.addAll(rollBountyContracts(existing))
     sfx.click()
-    setStatus(session, "Posted 3 fresh Valenford Guild Contracts!")
+    setStatus(session, "Posted ${p.contracts.size} fresh Valenford Guild Contracts!")
+}
+
+fun handleReadLoreBook(
+    session: GameWorldSession,
+    bookId: String,
+    callbacks: SimulationCallbacks? = null,
+) {
+    val p = session.player
+    val book = LORE_BOOKS[bookId] ?: return
+    val firstRead = bookId !in p.readLoreBooks
+    if (firstRead) {
+        p.readLoreBooks += bookId
+        gainSkill(session, book.insightSkill, 0.65, null, callbacks)
+        book.unlocksChronicleId?.let { unlockChronicle(session, it) }
+        book.unlocksRumorId?.let { rid ->
+            if (rid !in p.knownRumors) {
+                p.knownRumors += rid
+            }
+        }
+        spawnFloatingText(session, p.x, p.y - 1.25, "Read: ${book.title}", "#fde68a", 1.6)
+        setStatus(session, "Studied '${book.title}' (+${getSkillDisplayName(book.insightSkill)} insight).")
+    } else {
+        setStatus(session, "Opened '${book.title}'.")
+    }
+    // Check quests unlocked or advanced by town records
+    if (bookId == "book_town_toll_ledger") {
+        val bellQ = session.quests.firstOrNull { it.id == "bell_of_silverwind" }
+        if (bellQ != null && bellQ.stage == 2) {
+            bellQ.stage = 3
+            sfx.skillUp()
+            spawnFloatingText(session, p.x, p.y - 1.5, "Quest Updated: Toll Bell!", "#fbbf24", 1.8)
+            setStatus(session, "The Toll Ledger confirms Master Torin's grandfather cast the bell! Return to Old Barnaby.")
+        }
+    }
 }
 
 fun handleDialogueChoice(
@@ -785,6 +848,13 @@ fun handleDialogueChoice(
     eff.takeGold?.let { p.gold = max(0, p.gold - it) }
     eff.giveItem?.let { addInventoryItem(session, createItemFromTemplate(it.templateId, it.quantity)) }
     eff.takeItem?.let { consumeInventoryQty(p, it.templateId, it.quantity) }
+    eff.giveFame?.let { awardFame(session, it, "deeds in Valenford") }
+    eff.giveReputation?.let { p.reputation += it }
+    eff.giveSkillXp?.let { (sk, xp) -> gainSkill(session, sk, xp, null, callbacks) }
+    eff.pinWaypoint?.let { wp ->
+        p.customWaypoint = wp
+        setStatus(session, "Pinned waypoint: ${wp.label ?: biomeName(wp.zoneId)} in ${biomeName(wp.zoneId)}.")
+    }
     eff.unlockRumorId?.let { rid ->
         if (rid !in p.knownRumors) {
             p.knownRumors += rid
@@ -800,12 +870,18 @@ fun handleDialogueChoice(
     if (eff.questId != null) {
         val q = session.quests.firstOrNull { it.id == eff.questId }
         if (q != null) {
-            eff.setQuestStage?.let { q.stage = it }
+            eff.setQuestStage?.let {
+                q.stage = it
+                q.subProgress = 0
+                if (it in 1..98) {
+                    getQuestStageWaypoint(q)?.let { wp -> p.customWaypoint = wp }
+                }
+            }
             eff.branchChoice?.let { q.branch = it }
             if (eff.completeQuest) {
                 q.stage = 99
-                awardFame(session, 35, "completing ${q.title}")
-                p.reputation += if (q.branch == "bandit_pact" || q.branch == "harvested" || q.branch == "sold_to_mira") -10 else 15
+                awardFame(session, if (q.category == QuestCategory.MAIN_STORY) 120 else 35, "completing ${q.title}")
+                p.reputation += if (q.branch == "bandit_pact" || q.branch == "harvested" || q.branch == "sold_to_mira" || q.branch == "shadow_broker") -10 else 15
                 sfx.skillUp()
                 setStatus(session, "Quest Complete: ${q.title}!")
             }

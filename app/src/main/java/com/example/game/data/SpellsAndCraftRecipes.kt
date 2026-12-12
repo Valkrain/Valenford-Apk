@@ -351,7 +351,47 @@ val FIELD_CRAFT_RECIPES: List<FieldCraftRecipeDef> = listOf(
     FieldCraftRecipeDef(
         "craft_mithril_arrows", "Mithril Broadheads", "Archery", "mithril_arrow", 15, SkillId.ARCHERY, 50.0, 1.2,
         listOf(Triple("yew_timber", "Yew Heartwood", 1), Triple("mithril_ingot", "Mithril Ingot", 1)),
-        "Fletch 15 razor-winged mithril arrows (+14 Bow DMG & +5% Ranged Crit).",
+        "Fletch 15 razor-winged mithril arrows (+14 Bow/Crossbow DMG & +5% Ranged Crit).",
+    ),
+    FieldCraftRecipeDef(
+        "craft_arrow_fire", "Ember-Tipped Arrows", "Archery", "arrow_fire", 12, SkillId.ARCHERY, 10.0, 0.7,
+        listOf(Triple("oak_timber", "Oak Timber", 1), Triple("coal", "Forge Coal", 1), Triple("copper_ingot", "Copper Ingot", 1)),
+        "Fletch 12 pitch-ember arrows (+10 DMG & fiery splash burst on impact).",
+    ),
+    FieldCraftRecipeDef(
+        "craft_arrow_frost", "Rime-Tipped Arrows", "Archery", "arrow_frost", 12, SkillId.ARCHERY, 15.0, 0.75,
+        listOf(Triple("oak_timber", "Oak Timber", 1), Triple("arcane_herb", "Moonleaf Herb", 1), Triple("iron_ore", "Iron Ore", 1)),
+        "Fletch 12 frosted arrowheads (+9 DMG, chills foes & inflicts Armor Sunder).",
+    ),
+    FieldCraftRecipeDef(
+        "craft_arrow_venom", "Venom-Tipped Arrows", "Archery", "arrow_venom", 12, SkillId.ARCHERY, 20.0, 0.85,
+        listOf(Triple("oak_timber", "Oak Timber", 1), Triple("spider_venom", "Venomous Fang Sac", 1)),
+        "Fletch 12 grooved toxin arrows (+9 DMG & inflicts stacking Poison DoT).",
+    ),
+    FieldCraftRecipeDef(
+        "craft_arrow_silver", "Silvered Bane Arrows", "Archery", "arrow_silver", 12, SkillId.ARCHERY, 30.0, 1.0,
+        listOf(Triple("yew_timber", "Yew Heartwood", 1), Triple("fey_dust", "Luminous Fey-Pollen", 1), Triple("iron_ingot", "Iron Ingot", 1)),
+        "Fletch 12 sanctified silver arrows (+11 DMG, +45% vs Undead & Spectral foes).",
+    ),
+    FieldCraftRecipeDef(
+        "craft_oil_fire", "Cinder-Flame Blade Oil", "Blade Oils", "oil_fire", 2, SkillId.ALCHEMY, 5.0, 0.7,
+        listOf(Triple("coal", "Forge Coal", 1), Triple("arcane_herb", "Moonleaf Herb", 1)),
+        "Distill 2 phials of fiery blade oil (+18% melee DMG & ember bursts for 3m).",
+    ),
+    FieldCraftRecipeDef(
+        "craft_oil_frost", "Rime-Frost Blade Oil", "Blade Oils", "oil_frost", 2, SkillId.ALCHEMY, 12.0, 0.8,
+        listOf(Triple("arcane_herb", "Moonleaf Herb", 1), Triple("iron_ore", "Iron Ore", 1)),
+        "Distill 2 phials of rime oil (+14% melee DMG, chill slow & Armor Sunder for 3m).",
+    ),
+    FieldCraftRecipeDef(
+        "craft_oil_venom", "Viper-Venom Blade Oil", "Blade Oils", "oil_venom", 2, SkillId.ALCHEMY, 18.0, 0.85,
+        listOf(Triple("spider_venom", "Venomous Fang Sac", 1), Triple("arcane_herb", "Moonleaf Herb", 1)),
+        "Distill 2 phials of toxin oil (+12% melee DMG & stacking Poison DoT for 3m).",
+    ),
+    FieldCraftRecipeDef(
+        "craft_oil_silver", "Silvered Bane Oil", "Blade Oils", "oil_silver", 2, SkillId.ALCHEMY, 25.0, 1.0,
+        listOf(Triple("fey_dust", "Luminous Fey-Pollen", 1), Triple("iron_ingot", "Iron Ingot", 1)),
+        "Distill 2 phials of sanctified silver oil (+15% DMG; +45% vs Undead & Spectral foes for 3m).",
     ),
     FieldCraftRecipeDef(
         "craft_lockpicks", "Tempered Lockpicks", "Tinkering", "lockpick", 4, SkillId.TINKERING, 0.0, 0.55,

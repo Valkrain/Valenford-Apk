@@ -402,6 +402,36 @@ private fun FieldCraftTab(
     }
 
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        uiState.activeHouseStation?.let { station ->
+            val (title, perk, badgeCol) = when (station) {
+                HouseStationKind.COOKING_HEARTH -> Triple(
+                    "Cooking Hearth Active",
+                    "+15% XP on Cooking, Food & Camp recipes · Warm hearth restores Rest",
+                    RpgColors.Orange,
+                )
+                HouseStationKind.ALCHEMY_TABLE -> Triple(
+                    "Alchemy Table Active",
+                    "+15% XP on Alchemy & Arcane recipes · 20% chance to preserve a reagent",
+                    RpgColors.Violet,
+                )
+                HouseStationKind.CRAFTING_BENCH -> Triple(
+                    "Workshop Bench Active",
+                    "+15% XP on Tailoring, Woodcraft, Tinkering & Smithing supplies",
+                    RpgColors.Gold,
+                )
+            }
+            RpgPanelCard(elevated = true, accentBorder = true, contentPadding = PaddingValues(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(title, color = badgeCol, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    RpgChipBadge("+15% Mastery", badgeCol)
+                }
+                Text(perk, color = t.textSecondary, fontSize = 10.5.sp)
+            }
+        }
         Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             categories.forEach { cat ->
                 RpgTabPill(label = cat, selected = selectedCat == cat, onClick = { selectedCat = cat })

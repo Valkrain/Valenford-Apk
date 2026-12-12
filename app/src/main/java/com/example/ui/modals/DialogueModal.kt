@@ -56,6 +56,13 @@ fun DialogueModal(
                 fame = player.fame,
                 dayPhase = dayPhase,
                 knownRumors = player.knownRumors,
+                weather = uiState.weather,
+                readLoreBooks = player.readLoreBooks,
+                defeatedElites = player.defeatedElites,
+                attunedWaystones = player.attunedWaystones,
+                discoveredStructures = player.discoveredStructures,
+                companionCount = player.companions.size,
+                fishSpeciesCount = player.fishingStats.species.size,
             ),
         )
     }
@@ -198,6 +205,8 @@ fun DialogueModal(
                         com.example.game.model.NpcRole.SCOUT,
                         com.example.game.model.NpcRole.MERCHANT,
                         com.example.game.model.NpcRole.HERALD,
+                        com.example.game.model.NpcRole.INNKEEPER,
+                        com.example.game.model.NpcRole.ANGLER,
                     )
                     val secretLessons = SECRET_TUTOR_SPELLS.filter { spec ->
                         npc.role in spec.allowedRoles && spec.spellId !in uiState.knownSpells

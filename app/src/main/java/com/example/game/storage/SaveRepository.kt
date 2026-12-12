@@ -310,6 +310,7 @@ object SaveRepository {
                     if (target != null) {
                         target.stage = o.optInt("stage", 0)
                         target.branch = if (o.isNull("branch")) null else o.optString("branch", "").ifEmpty { null }
+                        target.subProgress = o.optInt("subProgress", 0)
                     }
                 }
             }
@@ -453,6 +454,13 @@ object SaveRepository {
             }
         })
         put("discoveredStructures", JSONArray().apply { p.discoveredStructures.forEach { put(it) } })
+        put("readLoreBooks", JSONArray().apply { p.readLoreBooks.forEach { put(it) } })
+        put("unlockedMechanisms", JSONArray().apply { p.unlockedMechanisms.forEach { put(it) } })
+        put("claimedRelicChests", JSONArray().apply { p.claimedRelicChests.forEach { put(it) } })
+        put("combatStance", p.combatStance.wire)
+        put("activeBladeOil", p.activeBladeOil.wire)
+        put("bladeOilRemainingSec", p.bladeOilRemainingSec)
+        put("activeAmmoKind", p.activeAmmoKind.wire)
     }
 
     private fun decodePlayer(o: JSONObject): PlayerState {
@@ -648,6 +656,28 @@ object SaveRepository {
             }
         }
 
+        val readLoreBooks = mutableListOf<String>()
+        o.optJSONArray("readLoreBooks")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val id = arr.optString(i)
+                if (id.isNotEmpty() && id !in readLoreBooks) readLoreBooks += id
+            }
+        }
+        val unlockedMechanisms = mutableListOf<String>()
+        o.optJSONArray("unlockedMechanisms")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val id = arr.optString(i)
+                if (id.isNotEmpty() && id !in unlockedMechanisms) unlockedMechanisms += id
+            }
+        }
+        val claimedRelicChests = mutableListOf<String>()
+        o.optJSONArray("claimedRelicChests")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val id = arr.optString(i)
+                if (id.isNotEmpty() && id !in claimedRelicChests) claimedRelicChests += id
+            }
+        }
+
         val tacticsStam = 100.0 + ((skills[SkillId.TACTICS] ?: 0.0) * 0.6).toInt()
         val maxStam = max(o.optDouble("maxStamina", 100.0), tacticsStam)
         val maxHp = o.optDouble("maxHp", 100.0)
@@ -703,6 +733,13 @@ object SaveRepository {
             hintedSpells = hintedSpells,
             customWaypoint = customWp,
             defeatedElites = defeatedElites,
+            readLoreBooks = readLoreBooks,
+            unlockedMechanisms = unlockedMechanisms,
+            claimedRelicChests = claimedRelicChests,
+            combatStance = CombatStance.fromWire(o.optString("combatStance", "balanced")),
+            activeBladeOil = BladeOilKind.fromWire(o.optString("activeBladeOil", "none")),
+            bladeOilRemainingSec = o.optDouble("bladeOilRemainingSec", 0.0).coerceAtLeast(0.0),
+            activeAmmoKind = SpecialAmmoKind.fromWire(o.optString("activeAmmoKind", "standard")),
         )
         normalizePlayerEquipment(player)
         return player
@@ -1082,6 +1119,7 @@ object SaveRepository {
         put("id", q.id)
         put("stage", q.stage)
         if (q.branch != null) put("branch", q.branch) else put("branch", JSONObject.NULL)
+        put("subProgress", q.subProgress)
     }
 
     private fun encodeEconomy(e: EconomyState): JSONObject = JSONObject().apply {

@@ -22,12 +22,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
+import com.example.game.engine.TrapPhase
 import com.example.game.engine.getDayPhaseInfo
+import com.example.game.engine.getTrapPhase
 import com.example.game.model.GameSettings
 import com.example.game.engine.GameWorldSession
 import com.example.game.engine.isoToWorldRot
 import com.example.game.engine.rotateGrid
 import com.example.game.engine.worldToIsoRot
+import com.example.game.model.BladeOilKind
 import com.example.game.model.BuffKind
 import com.example.game.model.BuildingPortal
 import com.example.game.model.CharacterAppearance
@@ -47,7 +50,9 @@ import com.example.game.model.NodeKind
 import com.example.game.model.NpcRole
 import com.example.game.model.PlayerCorpse
 import com.example.game.model.SkillId
+import com.example.game.model.SpecialAmmoKind
 import com.example.game.model.TamedCompanion
+import com.example.game.model.TelegraphShape
 import com.example.game.model.TileType
 import com.example.game.model.VisualStyle
 import com.example.game.model.WeatherKind
@@ -539,7 +544,15 @@ fun WorldSceneCanvas(
 
             for (nIdx in visibleNodes.indices) {
                 val node = visibleNodes[nIdx]
-                if (node.respawnTimer > 0.0 || node.kind == NodeKind.HERB_PATCH) continue
+                if (node.respawnTimer > 0.0 ||
+                    node.kind == NodeKind.HERB_PATCH ||
+                    node.kind == NodeKind.PRESSURE_PLATE ||
+                    node.kind == NodeKind.TRAP_SPIKE ||
+                    node.kind == NodeKind.TRAP_DART ||
+                    node.kind == NodeKind.TRAP_FLAME ||
+                    (node.kind == NodeKind.CRACKED_WALL && node.unlocked) ||
+                    (node.kind == NodeKind.DUNGEON_GATE && node.unlocked)
+                ) continue
                 val nDepth = rotDepth(node.x, node.y)
                 var occludesAny = false
                 var computed = false
@@ -572,7 +585,9 @@ fun WorldSceneCanvas(
                     if (occluderKeysScratch.contains(20_000_000 + bIdx)) continue
                     val hasSmoke = b.kind == com.example.game.model.BuildingKind.SMITHY ||
                         b.kind == com.example.game.model.BuildingKind.APOTHECARY ||
-                        b.kind == com.example.game.model.BuildingKind.CALDERA_HUT
+                        b.kind == com.example.game.model.BuildingKind.CALDERA_HUT ||
+                        b.kind == com.example.game.model.BuildingKind.TAVERN ||
+                        b.kind == com.example.game.model.BuildingKind.COTTAGE
                     if (!hasSmoke && questMarkers[b.id] != true) continue
                     val (bx, by) = entityIsoF(b.overworldX.toDouble(), b.overworldY.toDouble())
                     renderQueue.add(RenderItem.BuildingOverlay(rotDepth(b.overworldX.toDouble(), b.overworldY.toDouble()) + 0.06, bx, by, b))
@@ -587,13 +602,127 @@ fun WorldSceneCanvas(
                 if (node.kind == NodeKind.TREE_OAK ||
                     node.kind == NodeKind.TREE_YEW ||
                     node.kind == NodeKind.HERB_PATCH ||
-                    (node.kind == NodeKind.LANTERN && darkness <= 0.08f)
+                    node.kind == NodeKind.REST_BED ||
+                    (node.kind == NodeKind.LANTERN && darkness <= 0.08f && node.interiorId == null) ||
+                    (node.kind == NodeKind.CRACKED_WALL && node.unlocked)
                 ) continue
                 val (nx, ny) = entityIsoF(node.x, node.y)
                 val dx = nx - camIsoX
                 val dy = ny - camIsoY
                 if (dx < -cullW - 24f || dx > cullW + 24f || dy < -cullTop - 40f || dy > cullBot + 72f) continue
-                renderQueue.add(RenderItem.NodeOverlay(rotDepth(node.x, node.y) + 0.002, nx, ny, node))
+                val overlayDepthOffset = when (node.kind) {
+                    NodeKind.PRESSURE_PLATE -> -0.25
+                    NodeKind.TRAP_SPIKE, NodeKind.TRAP_DART, NodeKind.TRAP_FLAME ->
+                        if (getTrapPhase(node, session.worldTimeSec) == TrapPhase.ACTIVE) 0.04 else -0.22
+                    else -> 0.002
+                }
+                renderQueue.add(RenderItem.NodeOverlay(rotDepth(node.x, node.y) + overlayDepthOffset, nx, ny, node))
+            }
+
+            // Ground-Telegraphed Heavy Attacks & Boss AoE Zones (underneath entities)
+            for (tg in session.groundTelegraphs) {
+                if (tg.resolved || tg.zoneId != session.currentZone || tg.interiorId != session.currentInterior) continue
+                val prog = (tg.elapsed / tg.duration.coerceAtLeast(0.05)).toFloat().coerceIn(0f, 1f)
+                val baseColor = parseHexColor(tg.colorHex)
+                val borderAlpha = 0.65f + 0.3f * sin(time * 16f)
+                val fillPaint = PixelPaints.fill
+                val strokePaint = PixelPaints.stroke
+                val pth = PixelPaints.path
+
+                when (tg.shape) {
+                    TelegraphShape.CIRCLE -> {
+                        val steps = 20
+                        pth.reset()
+                        for (s in 0..steps) {
+                            val ang = (s.toDouble() / steps) * (PI * 2.0)
+                            val (vx, vy) = entityIsoF(tg.x + cos(ang) * tg.radius, tg.y + sin(ang) * tg.radius)
+                            if (s == 0) pth.moveTo(vx, vy + 2f) else pth.lineTo(vx, vy + 2f)
+                        }
+                        pth.close()
+                        fillPaint.color = argbWithAlpha(baseColor, 0.17f)
+                        canvas.drawPath(pth, fillPaint)
+                        strokePaint.color = argbWithAlpha(baseColor, borderAlpha)
+                        strokePaint.strokeWidth = 2.0f
+                        canvas.drawPath(pth, strokePaint)
+
+                        // Progress-filling inner circle
+                        val innerR = tg.radius * prog.toDouble().coerceAtLeast(0.06)
+                        pth.reset()
+                        for (s in 0..steps) {
+                            val ang = (s.toDouble() / steps) * (PI * 2.0)
+                            val (vx, vy) = entityIsoF(tg.x + cos(ang) * innerR, tg.y + sin(ang) * innerR)
+                            if (s == 0) pth.moveTo(vx, vy + 2f) else pth.lineTo(vx, vy + 2f)
+                        }
+                        pth.close()
+                        fillPaint.color = argbWithAlpha(baseColor, 0.24f + prog * 0.28f)
+                        canvas.drawPath(pth, fillPaint)
+                    }
+                    TelegraphShape.CONE -> {
+                        val halfArc = tg.arcWidth * 0.5
+                        val segs = 12
+                        val (oxIso, oyIso) = entityIsoF(tg.x, tg.y)
+                        pth.reset()
+                        pth.moveTo(oxIso, oyIso + 2f)
+                        for (s in 0..segs) {
+                            val ang = tg.angle - halfArc + (s.toDouble() / segs) * tg.arcWidth
+                            val (vx, vy) = entityIsoF(tg.x + cos(ang) * tg.radius, tg.y + sin(ang) * tg.radius)
+                            pth.lineTo(vx, vy + 2f)
+                        }
+                        pth.close()
+                        fillPaint.color = argbWithAlpha(baseColor, 0.16f)
+                        canvas.drawPath(pth, fillPaint)
+                        strokePaint.color = argbWithAlpha(baseColor, borderAlpha)
+                        strokePaint.strokeWidth = 2.0f
+                        canvas.drawPath(pth, strokePaint)
+
+                        val innerR = tg.radius * prog.toDouble().coerceAtLeast(0.08)
+                        pth.reset()
+                        pth.moveTo(oxIso, oyIso + 2f)
+                        for (s in 0..segs) {
+                            val ang = tg.angle - halfArc + (s.toDouble() / segs) * tg.arcWidth
+                            val (vx, vy) = entityIsoF(tg.x + cos(ang) * innerR, tg.y + sin(ang) * innerR)
+                            pth.lineTo(vx, vy + 2f)
+                        }
+                        pth.close()
+                        fillPaint.color = argbWithAlpha(baseColor, 0.24f + prog * 0.30f)
+                        canvas.drawPath(pth, fillPaint)
+                    }
+                    TelegraphShape.LINE -> {
+                        val ldx = tg.targetX - tg.x
+                        val ldy = tg.targetY - tg.y
+                        val len = hypot(ldx, ldy).coerceAtLeast(0.2)
+                        val nx = -ldy / len * tg.radius
+                        val ny = ldx / len * tg.radius
+                        val (a1x, a1y) = entityIsoF(tg.x + nx, tg.y + ny)
+                        val (a2x, a2y) = entityIsoF(tg.x - nx, tg.y - ny)
+                        val (b2x, b2y) = entityIsoF(tg.targetX - nx, tg.targetY - ny)
+                        val (b1x, b1y) = entityIsoF(tg.targetX + nx, tg.targetY + ny)
+                        pth.reset()
+                        pth.moveTo(a1x, a1y + 2f)
+                        pth.lineTo(a2x, a2y + 2f)
+                        pth.lineTo(b2x, b2y + 2f)
+                        pth.lineTo(b1x, b1y + 2f)
+                        pth.close()
+                        fillPaint.color = argbWithAlpha(baseColor, 0.16f)
+                        canvas.drawPath(pth, fillPaint)
+                        strokePaint.color = argbWithAlpha(baseColor, borderAlpha)
+                        strokePaint.strokeWidth = 2.0f
+                        canvas.drawPath(pth, strokePaint)
+
+                        val fillEndX = tg.x + ldx * prog.toDouble()
+                        val fillEndY = tg.y + ldy * prog.toDouble()
+                        val (f2x, f2y) = entityIsoF(fillEndX - nx, fillEndY - ny)
+                        val (f1x, f1y) = entityIsoF(fillEndX + nx, fillEndY + ny)
+                        pth.reset()
+                        pth.moveTo(a1x, a1y + 2f)
+                        pth.lineTo(a2x, a2y + 2f)
+                        pth.lineTo(f2x, f2y + 2f)
+                        pth.lineTo(f1x, f1y + 2f)
+                        pth.close()
+                        fillPaint.color = argbWithAlpha(baseColor, 0.25f + prog * 0.30f)
+                        canvas.drawPath(pth, fillPaint)
+                    }
+                }
             }
 
             // Target Lock Ring
@@ -614,8 +743,8 @@ fun WorldSceneCanvas(
             for (r in renderQueue) {
                 when (r) {
                     is RenderItem.Wall -> drawWallBlock(canvas, r.sx, r.sy)
-                    is RenderItem.NodeFull -> drawWorldNode(canvas, r.node, r.sx, r.sy, time, darkness)
-                    is RenderItem.NodeOverlay -> drawWorldNodeDynamic(canvas, r.node, r.sx, r.sy, time, darkness)
+                    is RenderItem.NodeFull -> drawWorldNode(canvas, r.node, r.sx, r.sy, time, darkness, session.worldTimeSec)
+                    is RenderItem.NodeOverlay -> drawWorldNodeDynamic(canvas, r.node, r.sx, r.sy, time, darkness, session.worldTimeSec)
                     is RenderItem.Exit -> drawInteriorExitMat(canvas, r.sx, r.sy, time)
                     is RenderItem.Portal -> drawZonePortal(canvas, r.portal, r.sx, r.sy, time)
                     is RenderItem.BuildingFull -> drawOverworldBuilding(canvas, r.building, r.sx, r.sy, darkness, time, questMarkers[r.building.id] == true, rot, BuildingDrawMode.FULL)
@@ -654,6 +783,22 @@ fun WorldSceneCanvas(
                             canvas.restore()
                         } else {
                             val actDur = p.actionDuration ?: 0.25
+                            // Parry Window & Counter-Riposte ground aura rings
+                            if (p.parryWindowSec > 0.0) {
+                                val st = PixelPaints.stroke
+                                st.color = Color.argb(235, 125, 211, 252)
+                                st.strokeWidth = 2.6f
+                                PixelPaints.rectF.set(r.sx - 20f, r.sy + 2f - 10f, r.sx + 20f, r.sy + 2f + 10f)
+                                canvas.drawOval(PixelPaints.rectF, st)
+                            }
+                            if (p.riposteReadySec > 0.0) {
+                                val pulse = 1f + sin(time * 18f) * 0.1f
+                                val st = PixelPaints.stroke
+                                st.color = Color.argb(245, 251, 191, 36)
+                                st.strokeWidth = 2.6f
+                                PixelPaints.rectF.set(r.sx - 22f * pulse, r.sy + 2f - 11f * pulse, r.sx + 22f * pulse, r.sy + 2f + 11f * pulse)
+                                canvas.drawOval(PixelPaints.rectF, st)
+                            }
                             drawPixelCharacter(
                                 canvas,
                                 r.sx,
@@ -667,12 +812,46 @@ fun WorldSceneCanvas(
                                     moveBlend = p.moveBlend.toFloat(),
                                     attackProgress = if (p.attackTimer > 0.0) (1.0 - p.attackTimer / actDur).toFloat() else 0f,
                                     actionKind = p.actionKind ?: com.example.game.model.ActionKind.MELEE,
-                                    dodgeProgress = if (p.dodgeTimer > 0.0) (1.0 - p.dodgeTimer / 0.22).toFloat() else 0f,
+                                    dodgeProgress = if (p.dodgeTimer > 0.0) (1.0 - p.dodgeTimer / 0.28).toFloat() else 0f,
                                     blocking = p.blocking,
                                     facingLeft = playerFacingLeft,
                                     hitFlash = p.hitFlash > 0.0,
                                 ),
                             )
+                            // Active Blade Oil elemental shimmer specks around weapon side
+                            if (p.activeBladeOil != BladeOilKind.NONE && p.bladeOilRemainingSec > 0.0) {
+                                val oilColor = parseHexColor(p.activeBladeOil.colorHex)
+                                val handSign = if (playerFacingLeft) -1f else 1f
+                                for (k in 0..2) {
+                                    val ang = time * 5.2f + k * 2.1f
+                                    val ox = r.sx + handSign * 11f + cos(ang) * 4.5f
+                                    val oy = r.sy - 18f + sin(ang * 1.3f) * 5.5f
+                                    PixelPaints.fill.color = argbWithAlpha(oilColor, 0.85f)
+                                    canvas.drawRect(ox - 1.3f, oy - 1.3f, ox + 1.3f, oy + 1.3f, PixelPaints.fill)
+                                }
+                            }
+                            // Bow Draw-Charge gauge with Sweet-Spot highlight (0.50s..0.96s)
+                            if (p.bowDrawing) {
+                                val maxDraw = 1.20f
+                                val drawFrac = (p.bowDrawSec.toFloat() / maxDraw).coerceIn(0f, 1f)
+                                val inSweetSpot = p.bowDrawSec in 0.50..0.96
+                                val barW = 36f
+                                val bx = (r.sx - barW * 0.5f).roundToInt().toFloat()
+                                val by = (r.sy - 48f).roundToInt().toFloat()
+                                PixelPaints.fill.color = Color.argb(225, 14, 17, 23)
+                                canvas.drawRect(bx - 1.5f, by - 1.5f, bx + barW + 1.5f, by + 5.5f, PixelPaints.fill)
+                                // Sweet-spot zone backdrop
+                                val sStart = bx + (0.50f / maxDraw) * barW
+                                val sEnd = bx + (0.96f / maxDraw) * barW
+                                PixelPaints.fill.color = Color.argb(120, 251, 191, 36)
+                                canvas.drawRect(sStart, by, sEnd, by + 4f, PixelPaints.fill)
+                                // Current draw fill
+                                PixelPaints.fill.color = parseHexColor(if (inSweetSpot) "#fde047" else "#e2e8f0")
+                                canvas.drawRect(bx, by, bx + barW * drawFrac, by + 4f, PixelPaints.fill)
+                                if (inSweetSpot) {
+                                    drawCachedLabel(canvas, "★", r.sx, by - 3f, "#fde047", 10f, true)
+                                }
+                            }
                         }
                     }
                 }
@@ -685,15 +864,21 @@ fun WorldSceneCanvas(
                 if (proj.isArrow) {
                     val (tx, ty) = entityIsoF(proj.x + proj.vx * 0.06, proj.y + proj.vy * 0.06)
                     val angDeg = (atan2((ty - pyP).toDouble(), (tx - pxP).toDouble()) * (180.0 / PI)).toFloat()
+                    val ammoCol = if (proj.ammoKind != SpecialAmmoKind.STANDARD) proj.ammoKind.colorHex else proj.color.ifBlank { "#f8fafc" }
+                    val heavyBolt = proj.piercing || proj.isWeakSpot
                     canvas.save()
                     canvas.translate(pxP, pyP - 14f)
                     canvas.rotate(angDeg)
-                    PixelPaints.fill.color = parseHexColor("#d6d3d1")
-                    canvas.drawRect(-7f, -1f, 5f, 1f, PixelPaints.fill)
-                    PixelPaints.fill.color = parseHexColor(if (proj.isCrit) "#fbbf24" else "#f87171")
-                    canvas.drawRect(-9f, -2f, -6f, 2f, PixelPaints.fill)
-                    PixelPaints.fill.color = parseHexColor(proj.color.ifBlank { "#f8fafc" })
-                    canvas.drawRect(4f, -2f, 8f, 2f, PixelPaints.fill)
+                    if (heavyBolt || proj.ammoKind != SpecialAmmoKind.STANDARD) {
+                        PixelPaints.fill.color = argbWithAlpha(parseHexColor(ammoCol), if (heavyBolt) 0.52f else 0.35f)
+                        canvas.drawRect(-14f, -2.5f, 8f, 2.5f, PixelPaints.fill)
+                    }
+                    PixelPaints.fill.color = parseHexColor(if (heavyBolt) "#fef08a" else "#d6d3d1")
+                    canvas.drawRect(if (heavyBolt) -9f else -7f, -1.1f, 5f, 1.1f, PixelPaints.fill)
+                    PixelPaints.fill.color = parseHexColor(if (proj.isWeakSpot || proj.isCrit) "#fbbf24" else if (proj.ammoKind != SpecialAmmoKind.STANDARD) ammoCol else "#f87171")
+                    canvas.drawRect(-10f, -2.3f, -6f, 2.3f, PixelPaints.fill)
+                    PixelPaints.fill.color = parseHexColor(ammoCol)
+                    canvas.drawRect(4f, -2.2f, if (heavyBolt) 9.5f else 8f, 2.2f, PixelPaints.fill)
                     canvas.restore()
                 } else {
                     val colInt = parseHexColor(proj.color.ifBlank { "#38bdf8" })
@@ -834,10 +1019,31 @@ fun WorldSceneCanvas(
                     if (node.respawnTimer > 0.0) continue
                     if (node.x < minX - 4 || node.x > maxX + 4 || node.y < minY - 4 || node.y > maxY + 4) continue
                     when (node.kind) {
-                        NodeKind.LANTERN -> if (darkness > 0.05f) drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -26f), (120f + darkness * 40f) * haloScale, 255, 176, 88, 0.18f + darkness * 0.28f)
+                        NodeKind.LANTERN -> if (darkness > 0.05f || activeBuilding != null) drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -26f), (120f + darkness * 40f) * haloScale, 255, 176, 88, 0.18f + darkness * 0.28f)
                         NodeKind.ANVIL_FORGE -> drawRadialLight(canvas, toScreenX(node.x, node.y) - 8f * zoom, toScreenY(node.x, node.y, -20f), (125f + darkness * 30f) * haloScale, 255, 138, 62, 0.2f + darkness * 0.24f)
                         NodeKind.WAYSTONE, NodeKind.SHRINE -> drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -20f), 100f * haloScale, if (node.kind == NodeKind.WAYSTONE) 52 else 96, if (node.kind == NodeKind.WAYSTONE) 211 else 165, if (node.kind == NodeKind.WAYSTONE) 153 else 250, 0.18f + darkness * 0.22f)
                         NodeKind.CAMPFIRE -> drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -12f), (135f + darkness * 38f) * haloScale, 255, 164, 76, 0.22f + darkness * 0.3f)
+                        NodeKind.COOKING_HEARTH -> drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -14f), (130f + darkness * 32f) * haloScale, 255, 152, 68, 0.22f + darkness * 0.26f)
+                        NodeKind.ALCHEMY_TABLE -> drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -20f), 85f * haloScale, 168, 85, 247, 0.16f + darkness * 0.18f)
+                        NodeKind.LORE_LECTERN -> drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -24f), 72f * haloScale, 253, 224, 71, 0.14f + darkness * 0.18f)
+                        NodeKind.DUNGEON_LEVER -> drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -16f), 68f * haloScale, if (node.triggered) 52 else 251, if (node.triggered) 211 else 191, if (node.triggered) 153 else 36, 0.16f + darkness * 0.18f)
+                        NodeKind.PRESSURE_PLATE -> if (node.triggered) drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -2f), 74f * haloScale, 34, 211, 238, 0.22f + darkness * 0.20f)
+                        NodeKind.DUNGEON_GATE -> {
+                            val (r, g, b) = when {
+                                node.unlocked -> Triple(255, 196, 88)
+                                node.requiresBossId != null -> Triple(192, 132, 252)
+                                else -> Triple(251, 146, 60)
+                            }
+                            drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -22f), 96f * haloScale, r, g, b, 0.18f + darkness * 0.22f)
+                        }
+                        NodeKind.TRAP_FLAME -> {
+                            when (getTrapPhase(node, session.worldTimeSec)) {
+                                TrapPhase.TELEGRAPH -> drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -6f), 78f * haloScale, 249, 115, 22, 0.24f)
+                                TrapPhase.ACTIVE -> drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -14f), 118f * haloScale, 255, 145, 48, 0.34f + darkness * 0.22f)
+                                TrapPhase.IDLE -> Unit
+                            }
+                        }
+                        NodeKind.TREASURE_CHEST -> if (node.relicLootId != null) drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -14f), 88f * haloScale, 253, 224, 71, 0.24f + darkness * 0.20f)
                         else -> {}
                     }
                 }
@@ -906,7 +1112,7 @@ fun WorldSceneCanvas(
                     val nx = toLightX(node.x, node.y)
                     val ny = toLightY(node.x, node.y, -20f)
                     when (node.kind) {
-                        NodeKind.LANTERN -> if (darkness > 0.05f) {
+                        NodeKind.LANTERN -> if (darkness > 0.05f || activeBuilding != null) {
                             val flk = 1f + sin(time * 9.5f + node.x.toFloat() * 1.9f + node.y.toFloat()) * 0.055f
                             drawRadialLight(lCanvas, nx, ny - 6f * lightScale, (130f + darkness * 48f) * lightScale * flk, 255, 176, 88, 0.3f + darkness * 0.65f)
                         }
@@ -922,13 +1128,66 @@ fun WorldSceneCanvas(
                             val pulse = 0.75f + 0.25f * sin(time * 3f)
                             drawRadialLight(lCanvas, nx, ny, (115f + darkness * 40f) * lightScale, 96, 165, 250, (0.3f + darkness * 0.58f) * pulse)
                         }
-                        NodeKind.TREASURE_CHEST -> if (darkness > 0.15f) drawRadialLight(lCanvas, nx, ny + 8f * lightScale, 55f * lightScale, 250, 204, 85, 0.35f * darkness)
+                        NodeKind.TREASURE_CHEST -> {
+                            if (node.relicLootId != null) {
+                                val pulse = 0.8f + 0.2f * sin(time * 4.5f)
+                                drawRadialLight(lCanvas, nx, ny + 4f * lightScale, 95f * lightScale * pulse, 253, 224, 71, 0.48f + darkness * 0.36f)
+                            } else if (darkness > 0.15f) {
+                                drawRadialLight(lCanvas, nx, ny + 8f * lightScale, 55f * lightScale, 250, 204, 85, 0.35f * darkness)
+                            }
+                        }
                         NodeKind.ORE_MITHRIL -> if (darkness > 0.12f) drawRadialLight(lCanvas, nx, ny + 6f * lightScale, 58f * lightScale, 94, 194, 230, 0.42f * darkness)
                         NodeKind.ORE_OBSIDIAN -> if (darkness > 0.12f) drawRadialLight(lCanvas, nx, ny + 6f * lightScale, 58f * lightScale, 155, 108, 246, 0.45f * darkness)
                         NodeKind.HERB_PATCH -> if (darkness > 0.2f) drawRadialLight(lCanvas, nx, ny + 10f * lightScale, 42f * lightScale, 158, 232, 255, 0.28f * darkness)
                         NodeKind.CAMPFIRE -> {
                             val flk = 1f + sin(time * 11.5f + node.x.toFloat()) * 0.06f
                             drawRadialLight(lCanvas, nx, ny + 6f * lightScale, (138f + darkness * 42f) * lightScale * flk, 255, 162, 74, 0.42f + darkness * 0.55f)
+                        }
+                        NodeKind.COOKING_HEARTH -> {
+                            val flk = 1f + sin(time * 10.5f + node.x.toFloat()) * 0.05f
+                            drawRadialLight(lCanvas, nx, ny + 5f * lightScale, (135f + darkness * 36f) * lightScale * flk, 255, 152, 68, 0.46f + darkness * 0.48f)
+                        }
+                        NodeKind.ALCHEMY_TABLE -> {
+                            val pulse = 0.8f + 0.2f * sin(time * 4.2f)
+                            drawRadialLight(lCanvas, nx, ny, 88f * lightScale * pulse, 168, 85, 247, 0.28f + darkness * 0.32f)
+                        }
+                        NodeKind.LORE_LECTERN -> {
+                            drawRadialLight(lCanvas, nx, ny - 4f * lightScale, 74f * lightScale, 253, 224, 71, 0.25f + darkness * 0.35f)
+                        }
+                        NodeKind.DUNGEON_LEVER -> {
+                            val pulse = 0.8f + 0.2f * sin(time * 5.2f)
+                            val (r, g, b) = if (node.triggered) Triple(52, 211, 153) else Triple(251, 191, 36)
+                            drawRadialLight(lCanvas, nx, ny + 4f * lightScale, 72f * lightScale * pulse, r, g, b, 0.32f + darkness * 0.34f)
+                        }
+                        NodeKind.PRESSURE_PLATE -> {
+                            if (node.triggered) {
+                                val pulse = 0.82f + 0.18f * sin(time * 5.0f)
+                                drawRadialLight(lCanvas, nx, ny + 18f * lightScale, 80f * lightScale * pulse, 34, 211, 238, 0.42f + darkness * 0.32f)
+                            }
+                        }
+                        NodeKind.DUNGEON_GATE -> {
+                            val pulse = 0.85f + 0.15f * sin(time * 6f)
+                            val (r, g, b) = when {
+                                node.unlocked -> Triple(255, 196, 88)
+                                node.requiresBossId != null -> Triple(192, 132, 252)
+                                else -> Triple(251, 146, 60)
+                            }
+                            drawRadialLight(lCanvas, nx, ny - 2f * lightScale, 108f * lightScale * pulse, r, g, b, 0.38f + darkness * 0.38f)
+                        }
+                        NodeKind.TRAP_FLAME -> {
+                            when (getTrapPhase(node, session.worldTimeSec)) {
+                                TrapPhase.TELEGRAPH -> drawRadialLight(lCanvas, nx, ny + 14f * lightScale, 82f * lightScale, 249, 115, 22, 0.48f)
+                                TrapPhase.ACTIVE -> {
+                                    val flk = 1f + sin(time * 18f + node.x.toFloat()) * 0.08f
+                                    drawRadialLight(lCanvas, nx, ny + 6f * lightScale, 128f * lightScale * flk, 255, 145, 48, 0.72f + darkness * 0.25f)
+                                }
+                                TrapPhase.IDLE -> Unit
+                            }
+                        }
+                        NodeKind.TRAP_DART -> {
+                            if (getTrapPhase(node, session.worldTimeSec) == TrapPhase.ACTIVE) {
+                                drawRadialLight(lCanvas, nx, ny + 12f * lightScale, 68f * lightScale, 74, 222, 128, 0.46f)
+                            }
                         }
                         else -> {}
                     }
@@ -1007,11 +1266,23 @@ fun WorldSceneCanvas(
                 for (node in visibleNodes) {
                     if (node.respawnTimer > 0.0) continue
                     if (node.x < minX - 2 || node.x > maxX + 2 || node.y < minY - 2 || node.y > maxY + 2) continue
-                    if (node.kind == NodeKind.LANTERN || node.kind == NodeKind.ANVIL_FORGE) {
+                    val isFlameActive = node.kind == NodeKind.TRAP_FLAME && getTrapPhase(node, session.worldTimeSec) == TrapPhase.ACTIVE
+                    val isOpenGateBeacon = node.kind == NodeKind.DUNGEON_GATE && node.unlocked
+                    if (node.kind == NodeKind.LANTERN || node.kind == NodeKind.ANVIL_FORGE || node.kind == NodeKind.COOKING_HEARTH || isFlameActive || isOpenGateBeacon) {
                         val (nx, ny) = entityIsoF(node.x, node.y)
                         val lx = if (node.kind == NodeKind.ANVIL_FORGE) nx - 10f else nx
-                        val ly = ny - (if (node.kind == NodeKind.ANVIL_FORGE) 18f else 33f)
-                        val r = if (node.kind == NodeKind.LANTERN) 38f else 42f
+                        val ly = ny - (when (node.kind) {
+                            NodeKind.ANVIL_FORGE -> 18f
+                            NodeKind.COOKING_HEARTH -> 12f
+                            NodeKind.TRAP_FLAME -> 16f
+                            NodeKind.DUNGEON_GATE -> 35f
+                            else -> 33f
+                        })
+                        val r = when {
+                            isFlameActive -> 46f
+                            node.kind == NodeKind.LANTERN -> 38f
+                            else -> 42f
+                        }
                         PixelPaints.tmpRectF.set(lx - r, ly - r, lx + r, ly + r)
                         canvas.drawBitmap(warmBloom, null, PixelPaints.tmpRectF, lightAdditivePaint)
                     }

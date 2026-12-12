@@ -28,11 +28,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.game.ActiveBossHudInfo
 import com.example.game.ActiveModal
 import com.example.game.CharacterTab
 import com.example.game.GameUiSnapshot
 import com.example.game.GameViewModel
 import com.example.game.data.*
+import com.example.game.engine.DungeonDelveHudInfo
 import com.example.game.engine.getDayPhaseInfo
 import com.example.game.model.*
 import com.example.game.world.BIOME_META
@@ -435,6 +437,31 @@ fun GameHudScreen(
                             .padding(bottom = 4.dp),
                     )
                 }
+
+                // 9. Top-Center Dungeon Delve Strip, Boss / Elite Health & Phase Bar + Active Player Combat Status Strip
+                if (uiState.dungeonDelve != null || uiState.activeBoss != null || uiState.playerStatuses.isNotEmpty() || uiState.riposteReadySec > 0.0) {
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .widthIn(max = 360.dp)
+                            .padding(top = 2.dp, start = 8.dp, end = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        uiState.dungeonDelve?.let { delve ->
+                            DungeonDelveStrip(delve = delve)
+                        }
+                        uiState.activeBoss?.let { boss ->
+                            BossHealthPhaseBanner(boss = boss)
+                        }
+                        if (uiState.playerStatuses.isNotEmpty() || uiState.riposteReadySec > 0.0) {
+                            PlayerCombatStatusStrip(
+                                statuses = uiState.playerStatuses,
+                                riposteReadySec = uiState.riposteReadySec,
+                            )
+                        }
+                    }
+                }
             }
 
             // C. BOTTOM CONTROLS STACK (Strictly ordered vertically so nothing ever collides!)
@@ -472,13 +499,33 @@ fun GameHudScreen(
                         canTame = uiState.proximity.canTameTarget != null,
                         isDead = uiState.isDead,
                         beltExpanded = layoutController.combatBeltExpanded,
+                        equippedWeaponArchetype = uiState.equippedWeaponArchetype,
+                        isRangedWeapon = uiState.isRangedWeapon,
+                        combatStance = uiState.combatStance,
+                        activeBladeOil = uiState.activeBladeOil,
+                        bladeOilRemainingSec = uiState.bladeOilRemainingSec,
+                        ownedOilCount = uiState.ownedOilCount,
+                        activeAmmoKind = uiState.activeAmmoKind,
+                        activeAmmoCount = uiState.activeAmmoCount,
+                        techniqueShortLabel = uiState.techniqueShortLabel,
+                        techniqueAccentHex = uiState.techniqueAccentHex,
+                        techniqueCooldown = uiState.techniqueCooldown,
+                        dodgeCooldown = uiState.dodgeCooldown,
+                        parryWindowSec = uiState.parryWindowSec,
+                        riposteReadySec = uiState.riposteReadySec,
+                        bowDrawing = uiState.bowDrawing,
+                        bowDrawSec = uiState.bowDrawSec,
+                        crossbowReloadSec = uiState.crossbowReloadSec,
                         onToggleBelt = { layoutController.toggleCombatBelt() },
                         onHoldAttack = { viewModel.setHoldingAttack(it) },
-                        onPowerAttack = { viewModel.attack(powerStrike = true) },
+                        onUseTechnique = { viewModel.useWeaponTechnique() },
+                        onCycleStance = { viewModel.cycleStance() },
+                        onCycleAmmo = { viewModel.cycleAmmo() },
+                        onQuickApplyOil = { viewModel.quickApplyOil() },
                         onCastQuickSlot = { slotIdx -> viewModel.castQuickSpellSlot(slotIdx) },
                         onAssignQuickSlot = { slotIdx, spId -> viewModel.assignQuickSpell(slotIdx, spId) },
                         onHoldBlock = { viewModel.setBlocking(it) },
-                        onDodge = { viewModel.dodge() },
+                        onDodge = { viewModel.dodgeRoll() },
                         onQuickHeal = { viewModel.quickUse("heal") },
                         onQuickMana = { viewModel.quickUse("mana") },
                         onSwapLoadout = { viewModel.swapLoadout() },
@@ -1266,3 +1313,264 @@ private fun DockBtn(
         }
     }
 }
+
+@Composable
+private fun BossHealthPhaseBanner(
+    boss: ActiveBossHudInfo,
+) {
+    val t = LocalUiTokens.current
+    val hpFrac = (boss.hp / boss.maxHp.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f)
+    val phaseBorder = when {
+        boss.bossPhase >= 3 -> RpgColors.HpBright
+        boss.bossPhase == 2 -> RpgColors.Orange
+        else -> RpgColors.Gold
+    }
+    val barColor = when {
+        boss.bossPhase >= 3 -> Color(0xFFEF4444)
+        boss.bossPhase == 2 -> Color(0xFFF97316)
+        else -> RpgColors.HpRed
+    }
+    val phaseRoman = when (boss.bossPhase) {
+        3 -> "PHASE III"
+        2 -> "PHASE II"
+        else -> "PHASE I"
+    }
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("boss_health_banner"),
+        shape = RoundedCornerShape(t.radiusMd),
+        color = t.bgHud.copy(alpha = 0.94f),
+        border = BorderStroke(1.5.dp, phaseBorder.copy(alpha = 0.85f)),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Whatshot,
+                        contentDescription = null,
+                        tint = phaseBorder,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Column {
+                        Text(
+                            text = t.formatTitle(boss.name),
+                            color = t.textTitle,
+                            fontFamily = t.displayFontFamily(),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (!boss.title.isNullOrBlank()) {
+                            Text(
+                                text = boss.title,
+                                color = t.textMuted,
+                                fontFamily = JakartaFamily,
+                                fontSize = 10.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    if (boss.shieldGuardActive) {
+                        RpgChipBadge("GUARD", RpgColors.Cyan, fontSize = 9.5.sp)
+                    }
+                    RpgChipBadge(phaseRoman, phaseBorder, fontSize = 9.5.sp)
+                }
+            }
+
+            // Segmented Boss HP Bar with Phase Threshold Notches (30% & 62%)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(10.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(Color(0xFF15171E))
+                    .border(1.dp, phaseBorder.copy(alpha = 0.55f), RoundedCornerShape(4.dp)),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth(hpFrac)
+                        .background(barColor),
+                )
+                // Phase threshold markers at 30% and 62%
+                Row(modifier = Modifier.fillMaxSize()) {
+                    Spacer(modifier = Modifier.weight(0.30f))
+                    Box(modifier = Modifier.width(1.5.dp).fillMaxHeight().background(Color(0xCC0B0D12)))
+                    Spacer(modifier = Modifier.weight(0.32f))
+                    Box(modifier = Modifier.width(1.5.dp).fillMaxHeight().background(Color(0xCC0B0D12)))
+                    Spacer(modifier = Modifier.weight(0.38f))
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "${boss.hp.roundToInt()} / ${boss.maxHp.roundToInt()} HP",
+                    color = t.textSecondary,
+                    fontFamily = JetBrainsMonoFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 10.5.sp,
+                )
+                if (boss.statuses.isNotEmpty()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        boss.statuses.take(4).forEach { stKind ->
+                            RpgChipBadge(
+                                text = stKind.shortTag,
+                                color = parseComposeColor(stKind.colorHex, RpgColors.Orange),
+                                fontSize = 9.5.sp,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayerCombatStatusStrip(
+    statuses: List<CombatStatusEffect>,
+    riposteReadySec: Double,
+) {
+    Row(
+        modifier = Modifier
+            .horizontalScroll(rememberScrollState())
+            .testTag("player_combat_status_strip"),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (riposteReadySec > 0.0) {
+            RpgChipBadge(
+                text = "★ RIPOSTE READY (${String.format("%.1fs", riposteReadySec)})",
+                color = RpgColors.Gold,
+                fontSize = 10.5.sp,
+            )
+        }
+        statuses.distinctBy { it.kind }.take(4).forEach { st ->
+            RpgChipBadge(
+                text = "${st.kind.shortTag} ${st.remainingSec.roundToInt()}s",
+                color = parseComposeColor(st.kind.colorHex, RpgColors.HpBright),
+                fontSize = 10.5.sp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DungeonDelveStrip(
+    delve: DungeonDelveHudInfo,
+) {
+    val t = LocalUiTokens.current
+    val sealColor = if (delve.bossVaultOpen) Color(0xFF34D399) else RpgColors.Gold
+    val secretColor = if (delve.secretsTotal > 0 && delve.secretsFound >= delve.secretsTotal) Color(0xFF38BDF8) else t.textMuted
+    val sanctumColor = if (delve.sanctumOpen) Color(0xFFFDE047) else Color(0xFFC084FC)
+    val borderColor = when {
+        delve.sanctumOpen -> RpgColors.Gold.copy(alpha = 0.85f)
+        delve.bossVaultOpen -> Color(0xFF34D399).copy(alpha = 0.7f)
+        else -> t.borderDefault
+    }
+
+    Surface(
+        modifier = Modifier.testTag("dungeon_delve_strip"),
+        shape = RoundedCornerShape(10.dp),
+        color = t.bgHud.copy(alpha = 0.90f),
+        border = BorderStroke(1.dp, borderColor),
+    ) {
+        Row(
+            modifier = Modifier
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (delve.sealsTotal > 0) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Icon(
+                        imageVector = if (delve.bossVaultOpen) Icons.Default.LockOpen else Icons.Default.Key,
+                        contentDescription = "Dungeon Seals",
+                        tint = sealColor,
+                        modifier = Modifier.size(13.dp),
+                    )
+                    Text(
+                        text = if (delve.bossVaultOpen) "Vault Open" else "Seals ${delve.sealsActivated}/${delve.sealsTotal}",
+                        color = sealColor,
+                        fontFamily = JakartaFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                    )
+                }
+            }
+
+            if (delve.secretsTotal > 0) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.AutoAwesome,
+                        contentDescription = "Hidden Secrets",
+                        tint = secretColor,
+                        modifier = Modifier.size(13.dp),
+                    )
+                    Text(
+                        text = "Secrets ${delve.secretsFound}/${delve.secretsTotal}",
+                        color = secretColor,
+                        fontFamily = JakartaFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                    )
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Icon(
+                    imageVector = if (delve.sanctumOpen) Icons.Default.EmojiEvents else Icons.Default.Lock,
+                    contentDescription = "Inner Sanctum",
+                    tint = sanctumColor,
+                    modifier = Modifier.size(13.dp),
+                )
+                Text(
+                    text = if (delve.sanctumOpen) "Sanctum OPEN" else "Sanctum Sealed",
+                    color = sanctumColor,
+                    fontFamily = JakartaFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+

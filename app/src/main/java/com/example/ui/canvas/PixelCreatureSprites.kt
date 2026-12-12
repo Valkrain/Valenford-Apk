@@ -415,6 +415,17 @@ fun drawEnemy(
         canvas.drawOval(PixelPaints.rectF, stroke)
     }
 
+    if (!companionMode && enemy.shieldGuardActive) {
+        val guardPulse = 0.62f + 0.28f * sin(time * 8f)
+        val st = PixelPaints.stroke
+        st.color = Color.argb((guardPulse * 235f).roundToInt().coerceIn(0, 255), 56, 189, 248)
+        st.strokeWidth = 2.2f
+        val rx = if (enemy.isBoss) 32f else 19f
+        val ry = if (enemy.isBoss) 16f else 9.5f
+        PixelPaints.rectF.set(sx - rx, sy + 2f - ry, sx + rx, sy + 2f + ry)
+        canvas.drawOval(PixelPaints.rectF, st)
+    }
+
     if (companionMode) {
         val bw = if (enemy.isBoss) 48 else 34
         val bx = (sx - bw * 0.5f).roundToInt().toFloat()
@@ -425,13 +436,14 @@ fun drawEnemy(
         val frac = (enemy.hp / enemy.maxHp.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f)
         PixelPaints.fill.color = parseHexColor("#10b981")
         canvas.drawRect(bx, by, bx + (frac * bw).roundToInt(), by + 3f, PixelPaints.fill)
-    } else if (enemy.hp < enemy.maxHp || enemy.provoked || enemy.isBoss || enemy.isElite) {
+    } else if (enemy.hp < enemy.maxHp || enemy.provoked || enemy.isBoss || enemy.isElite || enemy.shieldGuardActive || enemy.statusEffects.isNotEmpty()) {
         val bw = if (enemy.isBoss) 54 else if (enemy.isElite) 46 else 34
         val bx = (sx - bw * 0.5f).roundToInt().toFloat()
         val by = (sy - (if (enemy.isBoss) 56f else if (enemy.isElite) 48f else 42f) + hoverY * 0.4f).roundToInt().toFloat()
         PixelPaints.fill.color = Color.argb(217, 15, 17, 21)
         canvas.drawRect(bx - 1f, by - 1f, bx + bw + 1f, by + 5f, PixelPaints.fill)
         val barHex = when {
+            enemy.isBoss && enemy.bossPhase >= 3 -> "#ef4444"
             enemy.isElite -> "#f59e0b"
             disp == CreatureDisposition.NEUTRAL && !enemy.provoked -> "#eab308"
             else -> "#dc2626"
@@ -439,13 +451,54 @@ fun drawEnemy(
         val frac = (enemy.hp / enemy.maxHp.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f)
         PixelPaints.fill.color = parseHexColor(barHex)
         canvas.drawRect(bx, by, bx + (frac * bw).roundToInt(), by + 4f, PixelPaints.fill)
+
+        // Shield-Guard pixel crest right of HP bar
+        if (enemy.shieldGuardActive) {
+            val gx = bx + bw + 4f
+            val gy = by - 2f
+            PixelPaints.fill.color = parseHexColor("#0f172a")
+            canvas.drawRect(gx - 1f, gy - 1f, gx + 7f, gy + 8f, PixelPaints.fill)
+            PixelPaints.fill.color = parseHexColor("#38bdf8")
+            canvas.drawRect(gx, gy, gx + 6f, gy + 5f, PixelPaints.fill)
+            canvas.drawRect(gx + 1f, gy + 5f, gx + 5f, gy + 6.5f, PixelPaints.fill)
+            canvas.drawRect(gx + 2f, gy + 6.5f, gx + 4f, gy + 7.5f, PixelPaints.fill)
+            PixelPaints.fill.color = parseHexColor("#e0f2fe")
+            canvas.drawRect(gx + 1f, gy + 1f, gx + 2.5f, gy + 4f, PixelPaints.fill)
+        }
+
+        // Compact combat status pips (Bleed, Sunder, Stagger, Poison) beneath HP bar
+        if (enemy.statusEffects.isNotEmpty()) {
+            val activeStatuses = enemy.statusEffects.distinctBy { it.kind }.take(4)
+            val pipW = 11f
+            val gap = 2f
+            val totalW = activeStatuses.size * pipW + (activeStatuses.size - 1) * gap
+            var pxStart = sx - totalW * 0.5f
+            val pyStatus = by + 7f
+            for (st in activeStatuses) {
+                PixelPaints.fill.color = Color.argb(225, 12, 14, 18)
+                canvas.drawRect(pxStart - 0.5f, pyStatus - 0.5f, pxStart + pipW + 0.5f, pyStatus + 5.5f, PixelPaints.fill)
+                PixelPaints.fill.color = parseHexColor(st.kind.colorHex)
+                canvas.drawRect(pxStart, pyStatus, pxStart + pipW, pyStatus + 4.5f, PixelPaints.fill)
+                pxStart += pipW + gap
+            }
+        }
+
         if (enemy.isBoss || enemy.isElite) {
+            val phaseTag = when (enemy.bossPhase) {
+                2 -> " [II]"
+                3 -> " [III]"
+                else -> ""
+            }
             drawCachedLabel(
                 canvas,
-                if (enemy.isElite) "♛ ${enemy.name}" else enemy.name,
+                (if (enemy.isElite) "♛ ${enemy.name}" else enemy.name) + phaseTag,
                 sx,
                 by - 4f,
-                if (enemy.isElite) "#fde68a" else "#f5e6c4",
+                when {
+                    enemy.bossPhase >= 3 -> "#fca5a5"
+                    enemy.isElite -> "#fde68a"
+                    else -> "#f5e6c4"
+                },
                 10f,
                 true,
             )
