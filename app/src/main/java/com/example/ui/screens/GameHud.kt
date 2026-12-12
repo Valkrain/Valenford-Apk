@@ -438,8 +438,12 @@ fun GameHudScreen(
                     )
                 }
 
-                // 9. Top-Center Dungeon Delve Strip, Boss / Elite Health & Phase Bar + Active Player Combat Status Strip
-                if (uiState.dungeonDelve != null || uiState.activeBoss != null || uiState.playerStatuses.isNotEmpty() || uiState.riposteReadySec > 0.0) {
+                // 9. Top-Center Dungeon Delve Strip, Boss / Elite Health & Phase Bar, Exposure & Gathering Streak Strip
+                val showExposureOrStreak = uiState.exposureWet >= 35.0 ||
+                    uiState.exposureCold >= 35.0 ||
+                    uiState.exposureHeat >= 35.0 ||
+                    (uiState.gatherStreak >= 2 && uiState.gatherStreakTimer > 0.0)
+                if (uiState.dungeonDelve != null || uiState.activeBoss != null || uiState.playerStatuses.isNotEmpty() || uiState.riposteReadySec > 0.0 || showExposureOrStreak) {
                     Column(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
@@ -458,6 +462,15 @@ fun GameHudScreen(
                             PlayerCombatStatusStrip(
                                 statuses = uiState.playerStatuses,
                                 riposteReadySec = uiState.riposteReadySec,
+                            )
+                        }
+                        if (showExposureOrStreak) {
+                            SurvivalExposureAndStreakStrip(
+                                wet = uiState.exposureWet,
+                                cold = uiState.exposureCold,
+                                heat = uiState.exposureHeat,
+                                streak = uiState.gatherStreak,
+                                streakTimer = uiState.gatherStreakTimer,
                             )
                         }
                     }
@@ -505,6 +518,9 @@ fun GameHudScreen(
                         activeBladeOil = uiState.activeBladeOil,
                         bladeOilRemainingSec = uiState.bladeOilRemainingSec,
                         ownedOilCount = uiState.ownedOilCount,
+                        ownedBombCount = uiState.ownedBombCount,
+                        primaryBombName = uiState.primaryBombName,
+                        primaryBombColorHex = uiState.primaryBombColorHex,
                         activeAmmoKind = uiState.activeAmmoKind,
                         activeAmmoCount = uiState.activeAmmoCount,
                         techniqueShortLabel = uiState.techniqueShortLabel,
@@ -522,6 +538,7 @@ fun GameHudScreen(
                         onCycleStance = { viewModel.cycleStance() },
                         onCycleAmmo = { viewModel.cycleAmmo() },
                         onQuickApplyOil = { viewModel.quickApplyOil() },
+                        onThrowBomb = { viewModel.throwActiveBomb() },
                         onCastQuickSlot = { slotIdx -> viewModel.castQuickSpellSlot(slotIdx) },
                         onAssignQuickSlot = { slotIdx, spId -> viewModel.assignQuickSpell(slotIdx, spId) },
                         onHoldBlock = { viewModel.setBlocking(it) },
@@ -1480,97 +1497,144 @@ private fun PlayerCombatStatusStrip(
 }
 
 @Composable
-private fun DungeonDelveStrip(
-    delve: DungeonDelveHudInfo,
+private fun SurvivalExposureAndStreakStrip(
+    wet: Double,
+    cold: Double,
+    heat: Double,
+    streak: Int,
+    streakTimer: Double,
 ) {
     val t = LocalUiTokens.current
-    val sealColor = if (delve.bossVaultOpen) Color(0xFF34D399) else RpgColors.Gold
-    val secretColor = if (delve.secretsTotal > 0 && delve.secretsFound >= delve.secretsTotal) Color(0xFF38BDF8) else t.textMuted
-    val sanctumColor = if (delve.sanctumOpen) Color(0xFFFDE047) else Color(0xFFC084FC)
-    val borderColor = when {
-        delve.sanctumOpen -> RpgColors.Gold.copy(alpha = 0.85f)
-        delve.bossVaultOpen -> Color(0xFF34D399).copy(alpha = 0.7f)
-        else -> t.borderDefault
+    Row(
+        modifier = Modifier
+            .horizontalScroll(rememberScrollState())
+            .testTag("survival_exposure_streak_strip"),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (wet >= 35.0) {
+            HudStatusChip(
+                icon = Icons.Default.WaterDrop,
+                label = "Soaked ${wet.roundToInt()}%",
+                color = Color(0xFF38BDF8),
+                bg = t.bgHud.copy(alpha = 0.90f),
+            )
+        }
+        if (cold >= 35.0) {
+            HudStatusChip(
+                icon = Icons.Default.AcUnit,
+                label = "Chilled ${cold.roundToInt()}%",
+                color = Color(0xFF93C5FD),
+                bg = t.bgHud.copy(alpha = 0.90f),
+            )
+        }
+        if (heat >= 35.0) {
+            HudStatusChip(
+                icon = Icons.Default.Whatshot,
+                label = "Overheated ${heat.roundToInt()}%",
+                color = Color(0xFFFB923C),
+                bg = t.bgHud.copy(alpha = 0.90f),
+            )
+        }
+        if (streak >= 2 && streakTimer > 0.0) {
+            val streakColor = if (streak >= 4) Color(0xFFFDE047) else Color(0xFF34D399)
+            HudStatusChip(
+                icon = Icons.Default.AutoAwesome,
+                label = "Gather x$streak · ${streakTimer.roundToInt()}s",
+                color = streakColor,
+                bg = t.bgHud.copy(alpha = 0.92f),
+            )
+        }
     }
+}
 
+@Composable
+private fun HudStatusChip(
+    icon: ImageVector,
+    label: String,
+    color: Color,
+    bg: Color,
+) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = bg,
+        border = BorderStroke(1.dp, color.copy(alpha = 0.65f)),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.5.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = color,
+                modifier = Modifier.size(13.dp),
+            )
+            Text(
+                text = label,
+                color = color,
+                fontFamily = JetBrainsMonoFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 10.5.sp,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DungeonDelveStrip(delve: DungeonDelveHudInfo) {
+    val t = LocalUiTokens.current
     Surface(
         modifier = Modifier.testTag("dungeon_delve_strip"),
         shape = RoundedCornerShape(10.dp),
         color = t.bgHud.copy(alpha = 0.90f),
-        border = BorderStroke(1.dp, borderColor),
+        border = BorderStroke(1.dp, RpgColors.Gold.copy(alpha = 0.55f)),
     ) {
         Row(
             modifier = Modifier
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+                .padding(horizontal = 9.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Text(
+                text = delve.dungeonName,
+                color = RpgColors.Gold,
+                fontFamily = CinzelFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.sp,
+                maxLines = 1,
+            )
             if (delve.sealsTotal > 0) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    Icon(
-                        imageVector = if (delve.bossVaultOpen) Icons.Default.LockOpen else Icons.Default.Key,
-                        contentDescription = "Dungeon Seals",
-                        tint = sealColor,
-                        modifier = Modifier.size(13.dp),
-                    )
-                    Text(
-                        text = if (delve.bossVaultOpen) "Vault Open" else "Seals ${delve.sealsActivated}/${delve.sealsTotal}",
-                        color = sealColor,
-                        fontFamily = JakartaFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp,
-                        maxLines = 1,
-                    )
-                }
-            }
-
-            if (delve.secretsTotal > 0) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.AutoAwesome,
-                        contentDescription = "Hidden Secrets",
-                        tint = secretColor,
-                        modifier = Modifier.size(13.dp),
-                    )
-                    Text(
-                        text = "Secrets ${delve.secretsFound}/${delve.secretsTotal}",
-                        color = secretColor,
-                        fontFamily = JakartaFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 11.sp,
-                        maxLines = 1,
-                    )
-                }
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                Icon(
-                    imageVector = if (delve.sanctumOpen) Icons.Default.EmojiEvents else Icons.Default.Lock,
-                    contentDescription = "Inner Sanctum",
-                    tint = sanctumColor,
-                    modifier = Modifier.size(13.dp),
-                )
                 Text(
-                    text = if (delve.sanctumOpen) "Sanctum OPEN" else "Sanctum Sealed",
-                    color = sanctumColor,
-                    fontFamily = JakartaFamily,
+                    text = "Seals ${delve.sealsActivated}/${delve.sealsTotal}",
+                    color = if (delve.sealsActivated >= delve.sealsTotal) RpgColors.EmeraldLight else t.textSecondary,
+                    fontFamily = JetBrainsMonoFamily,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                )
+            }
+            if (delve.secretsTotal > 0) {
+                Text(
+                    text = "Secrets ${delve.secretsFound}/${delve.secretsTotal}",
+                    color = if (delve.secretsFound >= delve.secretsTotal) RpgColors.Cyan else t.textMuted,
+                    fontFamily = JetBrainsMonoFamily,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                )
+            }
+            if (delve.bossVaultOpen || delve.sanctumOpen) {
+                Text(
+                    text = if (delve.sanctumOpen) "Sanctum Open" else "Vault Open",
+                    color = RpgColors.EmeraldLight,
+                    fontFamily = JetBrainsMonoFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     maxLines = 1,
                 )
             }
         }
     }
 }
-
-

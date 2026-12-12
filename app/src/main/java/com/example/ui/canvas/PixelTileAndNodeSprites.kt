@@ -17,6 +17,7 @@ import com.example.game.model.ZonePortal
 import java.util.LinkedHashMap
 import java.util.WeakHashMap
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -679,6 +680,38 @@ fun drawWorldNodeStatic(
             drawRectI(canvas, sx - 3f, sy - 15f, 15f, 4f, blanketLight)
             drawRectI(canvas, sx - 4f, sy - 10f, 17f, 2f, "#fde68a")
         }
+        NodeKind.CAMP_TENT -> {
+            // 2.5D Pitched Waxed Canvas Expedition Tent
+            drawEllipseFill(canvas, sx, sy + 4f, 22f, 10f, Color.argb(95, 0, 0, 0))
+            // Guy-ropes & timber stakes
+            drawRectI(canvas, sx - 21f, sy + 2f, 2f, 5f, "#5c3a21")
+            drawRectI(canvas, sx + 19f, sy + 2f, 2f, 5f, "#5c3a21")
+            drawRectI(canvas, sx - 19f, sy - 3f, 2f, 6f, "#a8a29e")
+            drawRectI(canvas, sx + 17f, sy - 3f, 2f, 6f, "#a8a29e")
+            // Back shaded tent flank & timber poles
+            drawRectI(canvas, sx - 17f, sy - 12f, 34f, 16f, "#4a4f2d")
+            drawRectI(canvas, sx - 15f, sy - 18f, 30f, 9f, "#5f653a")
+            drawRectI(canvas, sx - 12f, sy - 23f, 24f, 7f, "#737a47")
+            drawRectI(canvas, sx - 9f, sy - 27f, 18f, 5f, "#889155")
+            // Sunlit canvas slope highlight & stitched wax seams
+            drawRectI(canvas, sx - 13f, sy - 18f, 12f, 14f, "#7d854e")
+            drawRectI(canvas, sx - 10f, sy - 24f, 10f, 8f, "#99a363")
+            drawRectI(canvas, sx - 1f, sy - 29f, 2f, 32f, "#5c3a21")
+            drawRectI(canvas, sx - 9f, sy - 28f, 18f, 3f, "#6b4423")
+            // Open triangular flap & dark sheltered interior
+            drawRectI(canvas, sx - 7f, sy - 14f, 14f, 18f, "#1c1510")
+            drawRectI(canvas, sx - 5f, sy - 19f, 10f, 6f, "#291f17")
+            // Rolled wool bedroll & small lantern tucked inside
+            drawRectI(canvas, sx - 5f, sy - 4f, 10f, 6f, "#92400e")
+            drawRectI(canvas, sx - 4f, sy - 4f, 8f, 3f, "#d97706")
+            drawRectI(canvas, sx + 2f, sy - 10f, 3f, 4f, "#fbbf24")
+            // Tied-back flap canvas folds
+            drawRectI(canvas, sx - 10f, sy - 13f, 3f, 16f, "#a3ad6b")
+            drawRectI(canvas, sx + 7f, sy - 13f, 3f, 16f, "#575d35")
+            // Hem trim
+            drawRectI(canvas, sx - 17f, sy + 2f, 10f, 2f, "#3b3f24")
+            drawRectI(canvas, sx + 7f, sy + 2f, 10f, 2f, "#3b3f24")
+        }
     }
 }
 
@@ -872,6 +905,41 @@ fun drawWorldNodeDynamic(
                 }
             }
         }
+        node.kind == NodeKind.CAMP_TENT -> {
+            val flk = 0.65f + 0.35f * sin(time * 9.5f + node.x.toFloat())
+            drawRectColorI(canvas, sx + 1f, sy - 11f, 5f, 5f, argbWithAlpha(parseHexColor("#fbbf24"), flk))
+            drawRectColorI(canvas, sx + 2f, sy - 10f, 3f, 3f, argbWithAlpha(parseHexColor("#fef08a"), flk))
+        }
+    }
+
+    // Pristine Resource Node Shimmering Pixel Sparkles (2x yield + rare gems/curios)
+    if (node.isPristine) {
+        val phase = node.x.toFloat() * 1.9f + node.y.toFloat() * 1.3f
+        val baseH = when (node.kind) {
+            NodeKind.TREE_OAK, NodeKind.TREE_YEW -> 34f
+            NodeKind.HERB_PATCH -> 12f
+            else -> 18f
+        }
+        val primaryCol = when (node.kind) {
+            NodeKind.HERB_PATCH, NodeKind.ORE_MITHRIL -> "#38bdf8"
+            NodeKind.ORE_OBSIDIAN -> "#c084fc"
+            else -> "#fde047"
+        }
+        val rise1 = ((time * 12f + phase * 3f) % 16f)
+        val rise2 = ((time * 10f + phase * 5f + 7f) % 16f)
+        val pulse1 = 0.45f + 0.55f * sin(time * 6.5f + phase)
+        val pulse2 = 0.45f + 0.55f * sin(time * 5.2f + phase + 2.1f)
+        val sx1 = sx - 7f + sin(time * 2.4f + phase) * 3f
+        val sy1 = sy - baseH * 0.5f - rise1
+        val sx2 = sx + 6f + cos(time * 2.1f + phase) * 3f
+        val sy2 = sy - baseH * 0.4f - rise2
+        // Cross pixel star glint 1
+        drawRectColorI(canvas, sx1 - 1f, sy1 - 3f, 2f, 6f, argbWithAlpha(parseHexColor(primaryCol), pulse1))
+        drawRectColorI(canvas, sx1 - 3f, sy1 - 1f, 6f, 2f, argbWithAlpha(parseHexColor(primaryCol), pulse1))
+        drawRectColorI(canvas, sx1 - 1f, sy1 - 1f, 2f, 2f, argbWithAlpha(Color.WHITE, pulse1))
+        // Diamond glint 2
+        drawRectColorI(canvas, sx2 - 1f, sy2 - 2f, 2f, 4f, argbWithAlpha(parseHexColor("#fef9c3"), pulse2))
+        drawRectColorI(canvas, sx2 - 2f, sy2 - 1f, 4f, 2f, argbWithAlpha(parseHexColor("#fef9c3"), pulse2))
     }
 }
 
@@ -1425,6 +1493,7 @@ fun getChunkObjectsBitmap(
             if (n.respawnTimer > 0.0) sb.append(i).append(',')
             if (n.unlocked) sb.append('u').append(i).append(',')
             if (n.triggered) sb.append('t').append(i).append(',')
+            if (n.isPristine) sb.append('p').append(i).append(',')
         }
     }
     if (activeBuilding == null && buildings.isNotEmpty()) {

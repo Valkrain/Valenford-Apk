@@ -87,6 +87,8 @@ data class ItemEnchantment(
     val critBonus: Double = 0.0,
     val speedBonus: Double = 0.0,
     val durabilityBonus: Int = 0,
+    val procId: String? = null,
+    val procSummary: String? = null,
 )
 
 data class ItemStatRollInfo(
@@ -148,7 +150,21 @@ data class GameItem(
     val buffLabel: String? = null,
     val buffSummary: String? = null,
     val buffColor: String? = null,
+    val setId: String? = null,
     var locked: Boolean = false,
+)
+
+data class ActiveSetBonusInfo(
+    val setId: String,
+    val setName: String,
+    val realmLabel: String,
+    val accentHex: String,
+    val equippedCount: Int,
+    val totalPieces: Int = 4,
+    val twoPieceSummary: String,
+    val fourPieceSummary: String,
+    val twoPieceActive: Boolean,
+    val fourPieceActive: Boolean,
 )
 
 data class CharacterAppearance(
@@ -262,6 +278,10 @@ data class PlayerState(
     var hunger: Double = 100.0,
     var hydration: Double = 100.0,
     var rest: Double = 100.0,
+    // Weather exposure meters (0.0 .. 100.0)
+    var exposureWet: Double = 0.0,
+    var exposureCold: Double = 0.0,
+    var exposureHeat: Double = 0.0,
     val companions: MutableList<TamedCompanion> = mutableListOf(),
     val encounteredCreatures: MutableList<EnemyKind> = mutableListOf(),
     val knownRumors: MutableList<String> = mutableListOf(),
@@ -295,6 +315,35 @@ data class PlayerState(
     var bowDrawSec: Double = 0.0,
     var crossbowReloadSec: Double = 0.0,
     val statusEffects: MutableList<CombatStatusEffect> = mutableListOf(),
+)
+
+data class GearInsulationProfile(
+    val coldPct: Int = 0,
+    val heatPct: Int = 0,
+    val rainPct: Int = 0,
+    val hasBedroll: Boolean = false,
+    val hasTent: Boolean = false,
+    val hasBrazierKit: Boolean = false,
+)
+
+data class LockpickSessionState(
+    val nodeId: String,
+    val chestName: String,
+    val tier: Int,
+    val chambersTotal: Int,
+    val chambersUnlocked: Int = 0,
+    val sweetSpotAngle: Float,
+    val sweetSpotWidth: Float,
+    val pickAngle: Float = 0f,
+    val cylinderTurn: Float = 0f,
+    val pickStress: Float = 0f,
+    val lockpicksOwned: Int = 0,
+    val tinkeringLevel: Int = 0,
+    val forcePryOddsPct: Int = 35,
+    val isTownOwned: Boolean = false,
+    val feedbackText: String = "Slide the pick around the dial and tap Turn Cylinder to feel for the sweet spot.",
+    val feedbackColorHex: String = "#cbd5e1",
+    val lastResultKind: String = "idle", // idle, warm, close, click, bind, snapped
 )
 
 data class CombatStatusEffect(
@@ -380,6 +429,8 @@ data class WorldNode(
     val trapDamage: Double = 14.0,
     var trapCooldownSec: Double = 0.0,
     val relicLootId: String? = null,
+    // Rare pristine glowing resource node flag
+    var isPristine: Boolean = false,
 )
 
 data class Enemy(

@@ -29,6 +29,7 @@ import com.example.game.GameUiSnapshot
 import com.example.game.GameViewModel
 import com.example.game.data.*
 import com.example.game.engine.SMELT_RECIPES
+import com.example.game.engine.countFilletableFish
 import com.example.game.engine.getAvailableResourceQty
 import com.example.game.model.*
 import com.example.ui.canvas.FishingItemSpriteCanvas
@@ -123,6 +124,7 @@ private fun CustomForgeTab(
 ) {
     val t = LocalUiTokens.current
     val player = viewModel.session.player
+    var forgeSubMode by remember { mutableStateOf("custom") } // "custom" | "boss_sets"
     var selectedBpIdx by remember { mutableIntStateOf(2) } // Broadsword default
     val bp = FORGE_BLUEPRINTS[selectedBpIdx.coerceIn(FORGE_BLUEPRINTS.indices)]
     var selectedMat by remember(bp.archetype) { mutableStateOf(bp.allowedMaterials.first()) }
@@ -131,6 +133,30 @@ private fun CustomForgeTab(
     var selectedDye by remember { mutableStateOf(DYE_PALETTE.first().hex) }
     var customName by remember { mutableStateOf("") }
     var lastForged by remember { mutableStateOf<GameItem?>(null) }
+
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Sub-mode toggle: Custom Forge vs Boss Trophy Legendary Sets
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            RpgTabPill(
+                label = "Custom Forge",
+                selected = forgeSubMode == "custom",
+                onClick = { forgeSubMode = "custom" },
+                modifier = Modifier.testTag("forge_submode_custom"),
+            )
+            val totalTrophies = BOSS_LEGENDARY_SETS.sumOf { getAvailableResourceQty(player, it.trophyId, nearBank) }
+            RpgTabPill(
+                label = "Boss Sets (${BOSS_LEGENDARY_SETS.size})",
+                selected = forgeSubMode == "boss_sets",
+                onClick = { forgeSubMode = "boss_sets" },
+                badge = if (totalTrophies > 0) "${totalTrophies}★" else null,
+                modifier = Modifier.testTag("forge_submode_boss_sets"),
+            )
+        }
+
+        if (forgeSubMode == "boss_sets") {
+            BossSetsForgeView(viewModel, uiState, nearBank)
+            return
+        }
 
     val matDef = MATERIALS.getValue(selectedMat)
     val mainResId = MATERIAL_TO_RESOURCE_ID[selectedMat] ?: "copper_ingot"
@@ -155,7 +181,7 @@ private fun CustomForgeTab(
         }
     }
 
-    LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Live Preview + Mastery Odds
         item {
             RpgPanelCard(elevated = true, accentBorder = true) {
@@ -333,6 +359,135 @@ private fun CustomForgeTab(
             }
         }
     }
+    }
+}
+
+@Composable
+private fun BossSetsForgeView(
+    viewModel: GameViewModel,
+    uiState: GameUiSnapshot,
+    nearBank: Boolean,
+) {
+    val t = LocalUiTokens.current
+    val player = viewModel.session.player
+    var selectedSetId by remember { mutableStateOf(BOSS_LEGENDARY_SETS.first().setId) }
+    val activeSet = BOSS_SET_BY_ID[selectedSetId] ?: BOSS_LEGENDARY_SETS.first()
+    val accent = parseComposeColor(activeSet.accentHex, t.accent)
+    val trophyQty = getAvailableResourceQty(player, activeSet.trophyId, nearBank)
+    val equippedCount = player.equipment.values.count { it.setId == activeSet.setId }
+
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Realm Set selector pills
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            BOSS_LEGENDARY_SETS.forEach { setDef ->
+                val tCount = getAvailableResourceQty(player, setDef.trophyId, nearBank)
+                RpgTabPill(
+                    label = setDef.name,
+                    selected = setDef.setId == activeSet.setId,
+                    onClick = { selectedSetId = setDef.setId },
+                    badge = if (tCount > 0) "${tCount}★" else null,
+                    modifier = Modifier.testTag("boss_set_pill_${setDef.setId}"),
+                )
+            }
+        }
+
+        LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item {
+                RpgPanelCard(elevated = true, accentBorder = true) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(activeSet.name, color = accent, fontFamily = CinzelFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text("${activeSet.realmLabel} · Equipped $equippedCount/${activeSet.pieces.size}", color = t.textMuted, fontFamily = JetBrainsMonoFamily, fontSize = 10.5.sp)
+                        }
+                        RpgChipBadge(
+                            text = "${activeSet.trophyName}: $trophyQty",
+                            color = if (trophyQty > 0) RpgColors.Gold else RpgColors.HpBright,
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text("Trophy Drop: ${activeSet.trophySource}", color = t.textMuted, fontSize = 10.5.sp)
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "2-Piece: ${activeSet.twoPieceSummary}",
+                        color = if (equippedCount >= 2) RpgColors.EmeraldLight else t.textSecondary,
+                        fontFamily = JetBrainsMonoFamily,
+                        fontSize = 10.5.sp,
+                        fontWeight = if (equippedCount >= 2) FontWeight.Bold else FontWeight.Normal,
+                    )
+                    Text(
+                        text = "4-Piece: ${activeSet.fourPieceSummary}",
+                        color = if (equippedCount >= 4) RpgColors.Gold else t.textSecondary,
+                        fontFamily = JetBrainsMonoFamily,
+                        fontSize = 10.5.sp,
+                        fontWeight = if (equippedCount >= 4) FontWeight.Bold else FontWeight.Normal,
+                    )
+                }
+            }
+
+            items(activeSet.pieces, key = { it.id }) { piece ->
+                val sk = player.skills[piece.craftSkill] ?: 0.0
+                val hasTrophy = trophyQty >= 1
+                val hasExtras = piece.extraMaterials.all { (mid, _, qty) -> getAvailableResourceQty(player, mid, nearBank) >= qty }
+                val canForge = sk >= piece.minSkill && hasTrophy && hasExtras
+                val vis = ItemVisuals(piece.archetype, piece.material, VisualStyle.RUNED, piece.trim, piece.dyeColor)
+                val statSummary = buildList {
+                    piece.damage?.let { add("DMG $it") }
+                    piece.armor?.let { add("DEF $it") }
+                    piece.magicBonus?.let { add("ARC +$it") }
+                    piece.critBonus?.let { add("CRIT +${(it * 100).roundToInt()}%") }
+                }.joinToString(" · ")
+
+                RpgPanelCard {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(t.radiusSm))
+                                .background(t.bgCanvas)
+                                .border(1.dp, accent.copy(alpha = 0.65f), RoundedCornerShape(t.radiusSm)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            ItemSpriteCanvas(visuals = vis, modifier = Modifier.size(38.dp))
+                        }
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(piece.name, color = RpgColors.Gold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                RpgChipBadge(piece.slot.wire.uppercase(), accent)
+                            }
+                            Text(statSummary, color = RpgColors.Cyan, fontFamily = JetBrainsMonoFamily, fontSize = 10.5.sp)
+                            Text(piece.description, color = t.textMuted, fontSize = 10.5.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            val reqLine = buildString {
+                                append("${getSkillDisplayName(piece.craftSkill)} ${piece.minSkill.toInt()}+ · 1x Trophy ($trophyQty)")
+                                piece.extraMaterials.forEach { (mid, label, q) ->
+                                    append(" + ${q}x $label (${getAvailableResourceQty(player, mid, nearBank)})")
+                                }
+                            }
+                            Text(
+                                text = reqLine,
+                                color = if (canForge) RpgColors.EmeraldLight else RpgColors.HpBright,
+                                fontFamily = JetBrainsMonoFamily,
+                                fontSize = 10.sp,
+                            )
+                        }
+                        RpgPrimaryButton(
+                            text = "Forge",
+                            enabled = canForge,
+                            compact = true,
+                            onClick = { viewModel.forgeBossSetPiece(piece.id) },
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("forge_boss_${piece.id}"),
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -396,22 +551,31 @@ private fun FieldCraftTab(
     val t = LocalUiTokens.current
     val player = viewModel.session.player
     val categories = remember { listOf("All") + FIELD_CRAFT_RECIPES.map { it.categoryLabel }.distinct() }
-    var selectedCat by remember { mutableStateOf("All") }
+    val defaultCat = remember(uiState.activeHouseStation) {
+        when (uiState.activeHouseStation) {
+            HouseStationKind.COOKING_HEARTH -> if ("Cooking" in categories) "Cooking" else "All"
+            HouseStationKind.ALCHEMY_TABLE -> if ("Alchemy" in categories) "Alchemy" else "All"
+            else -> "All"
+        }
+    }
+    var selectedCat by remember(defaultCat) { mutableStateOf(defaultCat) }
     val filtered = remember(selectedCat) {
         if (selectedCat == "All") FIELD_CRAFT_RECIPES else FIELD_CRAFT_RECIPES.filter { it.categoryLabel == selectedCat }
     }
+    val filletableCount = remember(uiState.revision) { countFilletableFish(player) }
+    val showFilletStation = filletableCount > 0 && selectedCat in setOf("All", "Cooking", "Grand Feasts", "Regional Fare")
 
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         uiState.activeHouseStation?.let { station ->
             val (title, perk, badgeCol) = when (station) {
                 HouseStationKind.COOKING_HEARTH -> Triple(
                     "Cooking Hearth Active",
-                    "+15% XP on Cooking, Food & Camp recipes · Warm hearth restores Rest",
+                    "+15% XP on Cooking, Fish & Feast recipes · Meals stack with Rested & Elixirs",
                     RpgColors.Orange,
                 )
                 HouseStationKind.ALCHEMY_TABLE -> Triple(
                     "Alchemy Table Active",
-                    "+15% XP on Alchemy & Arcane recipes · 20% chance to preserve a reagent",
+                    "+15% XP on Alchemy, Oils & Bombs · 20% chance to preserve a reagent",
                     RpgColors.Violet,
                 )
                 HouseStationKind.CRAFTING_BENCH -> Triple(
@@ -435,6 +599,39 @@ private fun FieldCraftTab(
         Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             categories.forEach { cat ->
                 RpgTabPill(label = cat, selected = selectedCat == cat, onClick = { selectedCat = cat })
+            }
+        }
+        if (showFilletStation) {
+            val freshQty = getAvailableResourceQty(player, "fillet_fresh", nearBank)
+            val choiceQty = getAvailableResourceQty(player, "fillet_choice", nearBank)
+            val apexQty = getAvailableResourceQty(player, "fillet_apex", nearBank)
+            RpgPanelCard(elevated = true, accentBorder = true, contentPadding = PaddingValues(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Quick Fish Filleting", color = RpgColors.Gold, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                        Text(
+                            "Slice unlocked fish into Fresh (T1-2), Choice (T3-4), or Apex (T5) fillets for regional dishes & feasts.",
+                            color = t.textSecondary,
+                            fontSize = 10.5.sp,
+                        )
+                        Text(
+                            "Stock: Fresh $freshQty · Choice $choiceQty · Apex $apexQty",
+                            color = RpgColors.Cyan,
+                            fontFamily = JetBrainsMonoFamily,
+                            fontSize = 10.sp,
+                        )
+                    }
+                    RpgPrimaryButton(
+                        text = "Fillet All ($filletableCount)",
+                        compact = true,
+                        onClick = { viewModel.filletAllSurplusFish() },
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("cooking_fillet_all_button"),
+                    )
+                }
             }
         }
         LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -603,6 +800,11 @@ private fun RunecraftTab(
     }
     var selectedItemId by remember { mutableStateOf(eligibleGear.firstOrNull()?.id) }
     val selectedItem = eligibleGear.firstOrNull { it.id == selectedItemId } ?: eligibleGear.firstOrNull()
+    val runeCategories = remember { listOf("All") + RUNE_ETCH_RECIPES.map { it.category }.distinct() }
+    var selectedRuneCat by remember { mutableStateOf("All") }
+    val filteredRunes = remember(selectedRuneCat) {
+        if (selectedRuneCat == "All") RUNE_ETCH_RECIPES else RUNE_ETCH_RECIPES.filter { it.category == selectedRuneCat }
+    }
 
     LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
@@ -620,23 +822,46 @@ private fun RunecraftTab(
                         )
                     }
                 }
+                Spacer(Modifier.height(8.dp))
+                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    runeCategories.forEach { rCat ->
+                        RpgTabPill(
+                            label = rCat,
+                            selected = selectedRuneCat == rCat,
+                            onClick = { selectedRuneCat = rCat },
+                            modifier = Modifier.testTag("rune_cat_${rCat.lowercase().replace(' ', '_')}"),
+                        )
+                    }
+                }
             }
         }
-        items(RUNE_ETCH_RECIPES, key = { it.id }) { recipe ->
+        items(filteredRunes, key = { it.id }) { recipe ->
             val isWeaponTarget = selectedItem != null && (selectedItem.slot == EquipSlot.WEAPON || selectedItem.visuals?.archetype == ItemArchetype.PARRYBLADE)
             val matchesType = selectedItem != null && ((recipe.targetType == "weapon" && isWeaponTarget) || (recipe.targetType == "armor" && !isWeaponTarget))
             val extra = recipe.extraReagent
-            val hasExtra = extra == null || getAvailableResourceQty(player, extra.first, nearBank) >= extra.third
+            val extraHave = if (extra != null) getAvailableResourceQty(player, extra.first, nearBank) else 999
+            val hasExtra = extra == null || extraHave >= extra.third
             val canEtch = selectedItem != null && matchesType && rcLevel >= recipe.minRunecraft && blankStones >= 1 && hasExtra
 
             RpgPanelCard {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("${recipe.name} (${recipe.targetType.uppercase()})", color = t.textPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("${recipe.name} (${recipe.targetType.uppercase()})", color = t.textPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            val catCol = when (recipe.category) {
+                                "Grand Gems" -> RpgColors.Gold
+                                "Realm Procs" -> RpgColors.Violet
+                                else -> t.accentText
+                            }
+                            RpgChipBadge(recipe.category, catCol)
+                        }
                         Text(recipe.enchantment.label, color = RpgColors.Cyan, fontFamily = JetBrainsMonoFamily, fontSize = 11.sp)
+                        recipe.enchantment.procSummary?.let { proc ->
+                            Text("⚡ Proc: $proc", color = RpgColors.Gold, fontSize = 10.5.sp, fontWeight = FontWeight.Medium)
+                        }
                         val costStr = buildString {
-                            append("Req Runecraft ${recipe.minRunecraft.toInt()} · 1x Runestone")
-                            if (extra != null) append(" + ${extra.third}x ${extra.second}")
+                            append("Req Runecraft ${recipe.minRunecraft.toInt()} · 1x Runestone ($blankStones)")
+                            if (extra != null) append(" + ${extra.third}x ${extra.second} ($extraHave)")
                         }
                         Text(costStr, color = if (canEtch) RpgColors.EmeraldLight else t.textMuted, fontFamily = JetBrainsMonoFamily, fontSize = 10.sp)
                     }
@@ -645,7 +870,7 @@ private fun RunecraftTab(
                         enabled = canEtch,
                         compact = true,
                         onClick = { selectedItem?.let { viewModel.etchRune(it, recipe) } },
-                        modifier = Modifier.testTag("etch_${recipe.id}"),
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("etch_${recipe.id}"),
                     )
                 }
             }

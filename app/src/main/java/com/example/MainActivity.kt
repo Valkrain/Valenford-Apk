@@ -148,6 +148,15 @@ private fun ValenfordAppRoot(
                         viewModel.openModal(ActiveModal.CHARACTER)
                     },
                 )
+                ActiveModal.LOCKPICK -> LockpickModal(
+                    state = uiState.activeLockpick,
+                    playerStamina = uiState.stamina,
+                    onSetAngle = { viewModel.setLockpickAngle(it) },
+                    onNudgeAngle = { viewModel.nudgeLockpickAngle(it) },
+                    onTurnCylinder = { viewModel.turnLockpickCylinder() },
+                    onForcePry = { viewModel.forcePryLockpick() },
+                    onClose = { viewModel.closeLockpickModal() },
+                )
             }
         }
     }

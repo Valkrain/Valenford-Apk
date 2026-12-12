@@ -349,23 +349,7 @@ fun interactWithDungeonNode(
             true
         }
         NodeKind.REST_BED -> {
-            val nearbyThreat = session.getActiveEnemies().any {
-                !it.dead && it.disposition == CreatureDisposition.HOSTILE && hypot(it.x - p.x, it.y - p.y) <= 6.5
-            }
-            if (nearbyThreat) {
-                setStatus(session, "Cannot rest on ${node.name} while hostile foes are nearby!")
-                return true
-            }
-            p.rest = 100.0
-            p.hp = min(p.maxHp, p.hp + p.maxHp * 0.55)
-            p.mp = min(p.maxMp, p.mp + p.maxMp * 0.50)
-            p.stamina = p.maxStamina
-            p.statusEffects.clear()
-            gainSkill(session, SkillId.SURVIVAL, 0.45, null, callbacks)
-            sfx.heal()
-            spawnParticles(session, node.x, node.y, "#fbbf24", 12, 2.2)
-            spawnFloatingText(session, p.x, p.y - 1.25, "Well Rested! (Rest 100%)", "#fbbf24", 1.55)
-            setStatus(session, "Rested on ${node.name} — Rest 100%, HP/MP/Stamina restored, and combat ailments cleansed!")
+            restAtBedNode(session, node, callbacks)
             true
         }
         else -> false

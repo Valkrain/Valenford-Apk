@@ -135,7 +135,7 @@ val LORE_BOOKS: Map<String, LoreBookEntry> = mapOf(
             "The Pale Crown drank his warmth and bound his guard captain, Lord Marshal Vaelor, in undying oaths. Only an Anvil-tempered relic carrying the Three Accord Seals can pierce the bone-wards sealing his Citadel.",
         ),
     ),
-) + FRONTIER_LORE_BOOKS
+) + FRONTIER_LORE_BOOKS + FRONTIER_LORE_BOOKS
 
 val EXPANDED_QUEST_LOCATION_HINTS: Map<String, QuestLocationHint> = mapOf(
     "main_accord_saga" to QuestLocationHint(

@@ -599,9 +599,9 @@ fun WorldSceneCanvas(
                 if (node.respawnTimer > 0.0) continue
                 if (occluderKeysScratch.contains(30_000_000 + nIdx)) continue
                 if (node.x < minX - 2 || node.x > maxX + 2 || node.y < minY - 2 || node.y > maxY + 2) continue
-                if (node.kind == NodeKind.TREE_OAK ||
+                if (((node.kind == NodeKind.TREE_OAK ||
                     node.kind == NodeKind.TREE_YEW ||
-                    node.kind == NodeKind.HERB_PATCH ||
+                    node.kind == NodeKind.HERB_PATCH) && !node.isPristine) ||
                     node.kind == NodeKind.REST_BED ||
                     (node.kind == NodeKind.LANTERN && darkness <= 0.08f && node.interiorId == null) ||
                     (node.kind == NodeKind.CRACKED_WALL && node.unlocked)
@@ -1023,6 +1023,7 @@ fun WorldSceneCanvas(
                         NodeKind.ANVIL_FORGE -> drawRadialLight(canvas, toScreenX(node.x, node.y) - 8f * zoom, toScreenY(node.x, node.y, -20f), (125f + darkness * 30f) * haloScale, 255, 138, 62, 0.2f + darkness * 0.24f)
                         NodeKind.WAYSTONE, NodeKind.SHRINE -> drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -20f), 100f * haloScale, if (node.kind == NodeKind.WAYSTONE) 52 else 96, if (node.kind == NodeKind.WAYSTONE) 211 else 165, if (node.kind == NodeKind.WAYSTONE) 153 else 250, 0.18f + darkness * 0.22f)
                         NodeKind.CAMPFIRE -> drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -12f), (135f + darkness * 38f) * haloScale, 255, 164, 76, 0.22f + darkness * 0.3f)
+                        NodeKind.CAMP_TENT -> drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -10f), (112f + darkness * 32f) * haloScale, 255, 188, 96, 0.18f + darkness * 0.26f)
                         NodeKind.COOKING_HEARTH -> drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -14f), (130f + darkness * 32f) * haloScale, 255, 152, 68, 0.22f + darkness * 0.26f)
                         NodeKind.ALCHEMY_TABLE -> drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -20f), 85f * haloScale, 168, 85, 247, 0.16f + darkness * 0.18f)
                         NodeKind.LORE_LECTERN -> drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -24f), 72f * haloScale, 253, 224, 71, 0.14f + darkness * 0.18f)
@@ -1045,6 +1046,14 @@ fun WorldSceneCanvas(
                         }
                         NodeKind.TREASURE_CHEST -> if (node.relicLootId != null) drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -14f), 88f * haloScale, 253, 224, 71, 0.24f + darkness * 0.20f)
                         else -> {}
+                    }
+                    if (node.isPristine) {
+                        val (pr, pg, pb) = when (node.kind) {
+                            NodeKind.HERB_PATCH, NodeKind.ORE_MITHRIL -> Triple(56, 189, 248)
+                            NodeKind.ORE_OBSIDIAN -> Triple(192, 132, 252)
+                            else -> Triple(253, 224, 71)
+                        }
+                        drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -16f), 76f * haloScale, pr, pg, pb, 0.20f + darkness * 0.16f)
                     }
                 }
                 for (proj in session.projectiles) {
@@ -1143,6 +1152,10 @@ fun WorldSceneCanvas(
                             val flk = 1f + sin(time * 11.5f + node.x.toFloat()) * 0.06f
                             drawRadialLight(lCanvas, nx, ny + 6f * lightScale, (138f + darkness * 42f) * lightScale * flk, 255, 162, 74, 0.42f + darkness * 0.55f)
                         }
+                        NodeKind.CAMP_TENT -> {
+                            val flk = 1f + sin(time * 8.5f + node.x.toFloat()) * 0.04f
+                            drawRadialLight(lCanvas, nx, ny + 8f * lightScale, (118f + darkness * 34f) * lightScale * flk, 255, 192, 102, 0.34f + darkness * 0.46f)
+                        }
                         NodeKind.COOKING_HEARTH -> {
                             val flk = 1f + sin(time * 10.5f + node.x.toFloat()) * 0.05f
                             drawRadialLight(lCanvas, nx, ny + 5f * lightScale, (135f + darkness * 36f) * lightScale * flk, 255, 152, 68, 0.46f + darkness * 0.48f)
@@ -1190,6 +1203,15 @@ fun WorldSceneCanvas(
                             }
                         }
                         else -> {}
+                    }
+                    if (node.isPristine) {
+                        val pulse = 0.78f + 0.22f * sin(time * 4.8f + node.x.toFloat())
+                        val (pr, pg, pb) = when (node.kind) {
+                            NodeKind.HERB_PATCH, NodeKind.ORE_MITHRIL -> Triple(56, 189, 248)
+                            NodeKind.ORE_OBSIDIAN -> Triple(192, 132, 252)
+                            else -> Triple(253, 224, 71)
+                        }
+                        drawRadialLight(lCanvas, nx, ny + 4f * lightScale, 84f * lightScale * pulse, pr, pg, pb, 0.36f + darkness * 0.34f)
                     }
                 }
 

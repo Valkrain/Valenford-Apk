@@ -110,6 +110,10 @@ class GameWorldSession(
     var fishingBiteWindow: Double = 0.0,
     // Multi-step taming ritual state
     var activeTaming: ActiveTamingSession? = null,
+    // Gathering streak & interactive lockpicking state
+    var gatherStreak: Int = 0,
+    var gatherStreakTimer: Double = 0.0,
+    var activeLockpick: LockpickSessionState? = null,
     // Cached partitions & collision grids per zone
     val partitions: MutableMap<BiomeId, ZoneScenePartition> = mutableMapOf(),
     val blockedOverworldGrids: MutableMap<BiomeId, ByteArray> = mutableMapOf(),
@@ -119,6 +123,7 @@ class GameWorldSession(
     fun ensureWorldLoaded() {
         if (world.isEmpty()) {
             world = generateWorld().toMutableMap()
+            world.values.forEach { rollPristineNodesForZone(it) }
         }
     }
 
@@ -374,6 +379,10 @@ fun createFreshPlayer(appearance: CharacterAppearance): PlayerState {
 
 fun applyLoadedSaveToSession(session: GameWorldSession, bundle: LoadedSaveBundle) {
     session.world = generateWorld().toMutableMap()
+    session.world.values.forEach { rollPristineNodesForZone(it) }
+    session.gatherStreak = 0
+    session.gatherStreakTimer = 0.0
+    session.activeLockpick = null
     session.player = bundle.player
     session.currentZone = bundle.currentZone
     session.currentInterior = bundle.currentInterior
@@ -455,6 +464,7 @@ fun applyLoadedSaveToSession(session: GameWorldSession, bundle: LoadedSaveBundle
             session.lastRevealZone = session.currentZone
         }
     }
+    applyPersistedDungeonStates(session)
     applyPersistedDungeonStates(session)
     session.rebuildPartition(session.currentZone)
 }

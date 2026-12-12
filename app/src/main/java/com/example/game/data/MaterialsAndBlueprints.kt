@@ -621,6 +621,7 @@ data class RuneEtchRecipeDef(
     val targetType: String, // "weapon" or "armor"
     val enchantment: ItemEnchantment,
     val extraReagent: Triple<String, String, Int>? = null,
+    val category: String = "Starter",
 )
 
 val RUNE_ETCH_RECIPES: List<RuneEtchRecipeDef> = listOf(
@@ -654,4 +655,4 @@ val RUNE_ETCH_RECIPES: List<RuneEtchRecipeDef> = listOf(
         enchantment = ItemEnchantment("windstep", "of Windstep", "+4% Move Speed, +2 DEF, +4 Arcane", armorBonus = 2, speedBonus = 0.04, magicBonus = 4),
         extraReagent = Triple("fey_dust", "Luminous Fey-Pollen", 1),
     ),
-)
+) + EXPANDED_RUNE_ETCH_RECIPES

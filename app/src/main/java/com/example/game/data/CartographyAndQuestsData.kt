@@ -713,6 +713,11 @@ data class EffectiveBuffModifiers(
     val frostImmune: Boolean = false,
     val nightSight: Boolean = false,
     val venomSlow: Boolean = false,
+    val xpBonusMult: Double = 1.0,
+    val thornsRatio: Double = 0.0,
+    val gatherLuckBonus: Double = 0.0,
+    val spellCooldownMult: Double = 1.0,
+    val attackSpeedMult: Double = 1.0,
 )
 
 fun getEffectiveBuffModifiers(buffs: List<TimedBuff>?, isDarkHours: Boolean = false): EffectiveBuffModifiers {
@@ -732,6 +737,11 @@ fun getEffectiveBuffModifiers(buffs: List<TimedBuff>?, isDarkHours: Boolean = fa
     var frostImmune = false
     var nightSight = false
     var venomSlow = false
+    var xpBonusMult = 1.0
+    var thornsRatio = 0.0
+    var gatherLuckBonus = 0.0
+    var spellCooldownMult = 1.0
+    var attackSpeedMult = 1.0
 
     for (b in buffs) {
         if (b.remainingSec <= 0.0) continue
@@ -771,11 +781,92 @@ fun getEffectiveBuffModifiers(buffs: List<TimedBuff>?, isDarkHours: Boolean = fa
                 elementalResist += 0.30
                 maxHpBonus += 25
             }
+            BuffKind.RESTED_CAMP -> {
+                xpBonusMult += 0.08
+                stamRegenMult += 0.12
+            }
+            BuffKind.RESTED_OUTPOST -> {
+                xpBonusMult += 0.15
+                stamRegenMult += 0.20
+                mpRegenMult += 0.20
+                maxHpBonus += 10
+            }
+            BuffKind.RESTED_TAVERN -> {
+                xpBonusMult += 0.22
+                stamRegenMult += 0.25
+                mpRegenMult += 0.25
+                maxHpBonus += 20
+                treasureLuckBonus += 0.12
+            }
+            BuffKind.MEAL_SAVORY -> {
+                maxHpBonus += 18
+                dmgMult += 0.12
+                armorBonus += 4
+                stamRegenMult += 0.20
+            }
+            BuffKind.MEAL_ARCANE -> {
+                spellMult += 0.15
+                mpRegenMult += 0.30
+                critBonus += 0.05
+            }
+            BuffKind.MEAL_FEAST -> {
+                maxHpBonus += 30
+                dmgMult += 0.14
+                spellMult += 0.14
+                armorBonus += 6
+                xpBonusMult += 0.10
+                carryWeightBonus += 20
+                stamRegenMult += 0.20
+                mpRegenMult += 0.20
+            }
+            BuffKind.ELIXIR_KEEN_EYE -> {
+                critBonus += 0.14
+                attackSpeedMult *= 1.10
+            }
+            BuffKind.ELIXIR_ARCHMAGE -> {
+                spellMult += 0.22
+                spellCooldownMult *= 0.85
+                mpRegenMult += 0.20
+            }
+            BuffKind.ELIXIR_IRONBARK -> {
+                armorBonus += 12
+                elementalResist += 0.15
+                thornsRatio += 0.15
+            }
+            BuffKind.TONIC_PROSPECTOR -> {
+                gatherLuckBonus += 0.35
+                treasureLuckBonus += 0.20
+                speedMult += 0.08
+            }
+            BuffKind.TONIC_WEATHER_BALM -> {
+                speedMult += 0.10
+                fireImmune = true
+                frostImmune = true
+                elementalResist += 0.15
+            }
         }
     }
     return EffectiveBuffModifiers(
-        dmgMult, spellMult, armorBonus, maxHpBonus, speedMult, stamRegenMult, mpRegenMult,
-        critBonus, treasureLuckBonus, carryWeightBonus, elementalResist, fireImmune, frostImmune, nightSight, venomSlow,
+        dmgMult = dmgMult,
+        spellMult = spellMult,
+        armorBonus = armorBonus,
+        maxHpBonus = maxHpBonus,
+        speedMult = speedMult,
+        stamRegenMult = stamRegenMult,
+        mpRegenMult = mpRegenMult,
+        critBonus = critBonus,
+        treasureLuckBonus = treasureLuckBonus,
+        carryWeightBonus = carryWeightBonus,
+        elementalResist = elementalResist,
+        fireImmune = fireImmune,
+        frostImmune = frostImmune,
+        nightSight = nightSight,
+        venomSlow = venomSlow,
+        xpBonusMult = xpBonusMult,
+        thornsRatio = thornsRatio,
+        gatherLuckBonus = gatherLuckBonus,
+        spellCooldownMult = spellCooldownMult,
+        attackSpeedMult = attackSpeedMult,
     )
 }
 

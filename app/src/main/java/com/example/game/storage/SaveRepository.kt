@@ -415,6 +415,9 @@ object SaveRepository {
         put("hunger", p.hunger)
         put("hydration", p.hydration)
         put("rest", p.rest)
+        put("exposureWet", p.exposureWet)
+        put("exposureCold", p.exposureCold)
+        put("exposureHeat", p.exposureHeat)
         put("companions", JSONArray().apply { p.companions.forEach { put(encodeCompanion(it)) } })
         put("encounteredCreatures", JSONArray().apply { p.encounteredCreatures.forEach { put(it.wire) } })
         put("knownRumors", JSONArray().apply { p.knownRumors.forEach { put(it) } })
@@ -717,6 +720,9 @@ object SaveRepository {
             hunger = o.optDouble("hunger", 100.0).coerceIn(0.0, 100.0),
             hydration = o.optDouble("hydration", 100.0).coerceIn(0.0, 100.0),
             rest = o.optDouble("rest", 100.0).coerceIn(0.0, 100.0),
+            exposureWet = o.optDouble("exposureWet", 0.0).coerceIn(0.0, 100.0),
+            exposureCold = o.optDouble("exposureCold", 0.0).coerceIn(0.0, 100.0),
+            exposureHeat = o.optDouble("exposureHeat", 0.0).coerceIn(0.0, 100.0),
             companions = companions,
             encounteredCreatures = encountered.toMutableList(),
             knownRumors = rumors.toMutableList(),
@@ -838,6 +844,8 @@ object SaveRepository {
                 put("critBonus", e.critBonus)
                 put("speedBonus", e.speedBonus)
                 put("durabilityBonus", e.durabilityBonus)
+                e.procId?.let { put("procId", it) }
+                e.procSummary?.let { put("procSummary", it) }
             })
         }
         it.statRollInfo?.let { s ->
@@ -861,6 +869,7 @@ object SaveRepository {
         it.buffLabel?.let { put("buffLabel", it) }
         it.buffSummary?.let { put("buffSummary", it) }
         it.buffColor?.let { put("buffColor", it) }
+        it.setId?.let { put("setId", it) }
         if (it.locked) put("locked", true)
     }
 
@@ -886,6 +895,8 @@ object SaveRepository {
                 critBonus = e.optDouble("critBonus", 0.0),
                 speedBonus = e.optDouble("speedBonus", 0.0),
                 durabilityBonus = e.optInt("durabilityBonus", 0),
+                procId = if (e.has("procId") && !e.isNull("procId")) e.optString("procId") else null,
+                procSummary = if (e.has("procSummary") && !e.isNull("procSummary")) e.optString("procSummary") else null,
             )
         }
         fun optPair(arr: JSONArray?): Pair<Int, Int>? =
@@ -940,6 +951,7 @@ object SaveRepository {
             buffLabel = if (o.has("buffLabel") && !o.isNull("buffLabel")) o.optString("buffLabel") else null,
             buffSummary = if (o.has("buffSummary") && !o.isNull("buffSummary")) o.optString("buffSummary") else null,
             buffColor = if (o.has("buffColor") && !o.isNull("buffColor")) o.optString("buffColor") else null,
+            setId = if (o.has("setId") && !o.isNull("setId")) o.optString("setId") else null,
             locked = o.optBoolean("locked", false),
         )
     }

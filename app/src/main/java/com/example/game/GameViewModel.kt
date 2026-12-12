@@ -47,6 +47,7 @@ enum class ActiveModal {
     WORLD_MAP,
     SETTINGS,
     STORY_INTRO,
+    LOCKPICK,
 }
 
 enum class CharacterTab(val label: String) {
@@ -159,6 +160,19 @@ data class GameUiSnapshot(
     val playerStatuses: List<CombatStatusEffect> = emptyList(),
     val activeBoss: ActiveBossHudInfo? = null,
     val dungeonDelve: DungeonDelveHudInfo? = null,
+    // Survival depth, gathering streaks & lockpicking dial state
+    val exposureWet: Double = 0.0,
+    val exposureCold: Double = 0.0,
+    val exposureHeat: Double = 0.0,
+    val gearInsulation: GearInsulationProfile = GearInsulationProfile(),
+    val gatherStreak: Int = 0,
+    val gatherStreakTimer: Double = 0.0,
+    val activeLockpick: LockpickSessionState? = null,
+    // Cooking, Alchemy, Boss Set & Runecraft HUD/Modal state
+    val activeSetBonuses: List<ActiveSetBonusInfo> = emptyList(),
+    val ownedBombCount: Int = 0,
+    val primaryBombName: String? = null,
+    val primaryBombColorHex: String? = null,
 )
 
 data class ActiveBossHudInfo(
@@ -260,6 +274,16 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             emitUiNow()
         }
 
+        override fun onOpenLockpick(node: WorldNode) {
+            inputDx = 0.0
+            inputDy = 0.0
+            session.isHoldingAttack = false
+            session.player.blocking = false
+            activeModal = ActiveModal.LOCKPICK
+            sfx.click()
+            emitUiNow()
+        }
+
         override fun onPlayerDied(cause: String) {
             saveGame(silent = true)
             emitUiNow()
@@ -331,6 +355,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun startNewGame(appearance: CharacterAppearance) {
         session.world = generateWorld().toMutableMap()
+        session.world.values.forEach { rollPristineNodesForZone(it) }
+        session.gatherStreak = 0
+        session.gatherStreakTimer = 0.0
+        session.activeLockpick = null
         session.player = createFreshPlayer(appearance)
         session.currentZone = BiomeId.VALENFORD
         session.currentInterior = null
@@ -577,6 +605,44 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         activeMerchantNpc = null
         activeLoreBookId = null
         activeHouseStation = null
+        session.activeLockpick = null
+        sfx.click()
+        emitUiNow()
+    }
+
+    // --- Interactive Sweet-Spot Lockpicking Modal Actions ---
+    fun setLockpickAngle(angleDeg: Float) {
+        setLockpickDialAngle(session, angleDeg)
+        emitUiNow()
+    }
+
+    fun nudgeLockpickAngle(deltaDeg: Float) {
+        nudgeLockpickDialAngle(session, deltaDeg)
+        sfx.click()
+        emitUiNow()
+    }
+
+    fun turnLockpickCylinder() {
+        val unlocked = testLockpickCylinder(session, simCallbacks)
+        if (unlocked) {
+            activeModal = ActiveModal.NONE
+        }
+        emitUiNow()
+    }
+
+    fun forcePryLockpick() {
+        val pried = forcePryLockpickModal(session, simCallbacks)
+        if (pried) {
+            activeModal = ActiveModal.NONE
+        }
+        emitUiNow()
+    }
+
+    fun closeLockpickModal() {
+        session.activeLockpick = null
+        if (activeModal == ActiveModal.LOCKPICK) {
+            activeModal = ActiveModal.NONE
+        }
         sfx.click()
         emitUiNow()
     }
@@ -958,6 +1024,22 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun craftSupply(recipeId: String) {
         handleCraftSupply(session, recipeId, lastProximity.nearAnvilOrBank, simCallbacks, activeHouseStation)
         emitUiNow()
+    }
+
+    fun filletAllSurplusFish() {
+        filletAllSurplusFish(session, activeHouseStation, simCallbacks)
+        emitUiNow()
+    }
+
+    fun throwActiveBomb(templateId: String? = null) {
+        throwAlchemicalBomb(session, templateId, simCallbacks)
+        emitUiNow()
+    }
+
+    fun forgeBossSetPiece(pieceId: String): GameItem? {
+        val forged = forgeBossSetPiece(session, pieceId, lastProximity.nearAnvilOrBank, simCallbacks)
+        emitUiNow()
+        return forged
     }
 
     fun forgeItem(
@@ -1526,6 +1608,17 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             playerStatuses = p.statusEffects.filter { it.remainingSec > 0.0 }.map { it.copy() },
             activeBoss = activeBoss,
             dungeonDelve = if (session.world.isNotEmpty()) computeDungeonDelveHudInfo(session) else null,
+            exposureWet = p.exposureWet,
+            exposureCold = p.exposureCold,
+            exposureHeat = p.exposureHeat,
+            gearInsulation = computeGearInsulation(p),
+            gatherStreak = session.gatherStreak,
+            gatherStreakTimer = session.gatherStreakTimer,
+            activeLockpick = session.activeLockpick?.copy(),
+            activeSetBonuses = computeActiveSetBonuses(p),
+            ownedBombCount = getOwnedBombCount(p),
+            primaryBombName = getPrimaryOwnedBomb(p)?.name,
+            primaryBombColorHex = getPrimaryOwnedBomb(p)?.colorHex,
         )
     }
 

@@ -292,6 +292,12 @@ fun handleUseItemFromPack(session: GameWorldSession, item: GameItem, callbacks: 
         return
     }
 
+    // Throwable Alchemical Bombs — hurl immediately for burst AoE damage + status
+    if (ALCHEMICAL_BOMB_SPECS.containsKey(item.templateId)) {
+        throwAlchemicalBomb(session, item.templateId, callbacks)
+        return
+    }
+
     // Lost Spell Scrolls — permanently learn rare/hidden spells
     val scrollSpec = SPELL_SCROLL_BY_TEMPLATE[item.templateId]
     if (scrollSpec != null) {
@@ -587,7 +593,7 @@ fun handleEtchRune(
         maxDurability = newMaxDur,
         durability = newMaxDur,
         enchantment = ench,
-        description = "${targetItem.description} · Runecrafted: ${ench.label}.",
+        description = "${targetItem.description} · Runecrafted: ${ench.label}${if (ench.procSummary != null) " (${ench.procSummary})" else ""}.",
     )
 
     // Replace in equipment or inventory

@@ -744,6 +744,7 @@ fun performWeaponTechnique(session: GameWorldSession, callbacks: SimulationCallb
 
     p.actionKind = ActionKind.POWER
     tryDamageCrackedWallsInArc(session, p.x, p.y, 2.9, basePower * 1.45)
+    tryDamageCrackedWallsInArc(session, p.x, p.y, 2.9, basePower * 1.45)
     p.attackTimer = 0.34
     p.actionDuration = 0.34
     p.attackCooldown = 0.45

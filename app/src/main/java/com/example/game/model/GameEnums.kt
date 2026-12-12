@@ -299,7 +299,18 @@ enum class BuffKind(val wire: String) {
     SIRENS_HEX("sirens_hex"),
     AETHER_STRIDE("aether_stride"),
     MIRROR_WARD("mirror_ward"),
-    PHOENIX_AEGIS("phoenix_aegis");
+    PHOENIX_AEGIS("phoenix_aegis"),
+    RESTED_CAMP("rested_camp"),
+    RESTED_OUTPOST("rested_outpost"),
+    RESTED_TAVERN("rested_tavern"),
+    MEAL_SAVORY("meal_savory"),
+    MEAL_ARCANE("meal_arcane"),
+    MEAL_FEAST("meal_feast"),
+    ELIXIR_KEEN_EYE("elixir_keen_eye"),
+    ELIXIR_ARCHMAGE("elixir_archmage"),
+    ELIXIR_IRONBARK("elixir_ironbark"),
+    TONIC_PROSPECTOR("tonic_prospector"),
+    TONIC_WEATHER_BALM("tonic_weather_balm");
 
     companion object {
         fun fromWire(v: String?): BuffKind? =
@@ -486,7 +497,8 @@ enum class NodeKind(val wire: String) {
     TRAP_SPIKE("trap_spike"),
     TRAP_DART("trap_dart"),
     TRAP_FLAME("trap_flame"),
-    REST_BED("rest_bed");
+    REST_BED("rest_bed"),
+    CAMP_TENT("camp_tent");
 
     companion object {
         fun fromWire(v: String?): NodeKind? =
@@ -886,6 +898,7 @@ enum class CombatStatusKind(
     val colorHex: String,
 ) {
     BLEED("bleed", "Bleeding", "BLD", "#ef4444"),
+    BURN("burn", "Burning", "BRN", "#f97316"),
     SUNDER("sunder", "Sundered", "SND", "#f59e0b"),
     STAGGER("stagger", "Staggered", "STG", "#fde047"),
     POISON("poison", "Poisoned", "PSN", "#4ade80");

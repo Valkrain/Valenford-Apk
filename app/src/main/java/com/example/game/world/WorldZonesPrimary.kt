@@ -139,6 +139,7 @@ internal fun generateValenfordZone(rng: SeededRng): ZoneData {
         WorldNode("node_tavern_basin", NodeKind.WATER_BASIN, "Tavern Spring & Cider Cask", 9.5, 4.0, 999.0, 999.0, 0.0, BiomeId.VALENFORD, true, interiorId = "interior_tavern"),
         WorldNode("node_tavern_bookshelf", NodeKind.LORE_LECTERN, "Hearthstone Traveler's Almanac", 3.0, 7.5, 999.0, 999.0, 0.0, BiomeId.VALENFORD, true, interiorId = "interior_tavern", loreBookId = "book_tavern_almanac"),
         WorldNode("node_tavern_supply", NodeKind.SUPPLY_CHEST, "Bramwell's Kitchen Pantry", 9.5, 7.5, 1.0, 1.0, 0.0, BiomeId.VALENFORD, true, interiorId = "interior_tavern"),
+        WorldNode("node_tavern_rest_bed", NodeKind.REST_BED, "Hearthstone Guest Featherbed", 6.2, 2.4, 999.0, 999.0, 0.0, BiomeId.VALENFORD, true, interiorId = "interior_tavern"),
         WorldNode("chest_tavern_cellar", NodeKind.TREASURE_CHEST, "Tavern Cellar Strongbox", 10.0, 2.5, 1.0, 1.0, 0.0, BiomeId.VALENFORD, true, interiorId = "interior_tavern", lockDifficulty = 1, isTownOwned = true),
 
         // Fenna's Leather & Loom Cottage (interior_tannery)

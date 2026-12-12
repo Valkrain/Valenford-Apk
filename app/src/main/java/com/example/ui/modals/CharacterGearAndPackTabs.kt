@@ -8,11 +8,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AcUnit
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -20,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -109,6 +115,154 @@ fun GearPaperdollTab(
             }
         }
 
+        // Climate Insulation & Reusable Expedition Kit Summary
+        val ins = uiState.gearInsulation
+        RpgPanelCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("gear_climate_insulation_card"),
+            contentPadding = PaddingValues(12.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = t.formatTitle("Climate Insulation & Camp Kit"),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = t.textTitle,
+                    )
+                    val expTag = when {
+                        uiState.exposureCold >= 35.0 -> "Chilled ${uiState.exposureCold.roundToInt()}%"
+                        uiState.exposureHeat >= 35.0 -> "Hot ${uiState.exposureHeat.roundToInt()}%"
+                        uiState.exposureWet >= 35.0 -> "Wet ${uiState.exposureWet.roundToInt()}%"
+                        else -> "Balanced"
+                    }
+                    val expCol = when {
+                        uiState.exposureCold >= 35.0 -> Color(0xFF93C5FD)
+                        uiState.exposureHeat >= 35.0 -> Color(0xFFFB923C)
+                        uiState.exposureWet >= 35.0 -> Color(0xFF38BDF8)
+                        else -> RpgColors.EmeraldLight
+                    }
+                    RpgChipBadge(expTag, expCol)
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    InsulationStatMeter(
+                        label = "Cold",
+                        pct = ins.coldPct,
+                        color = Color(0xFF93C5FD),
+                        icon = Icons.Default.AcUnit,
+                        modifier = Modifier.weight(1f),
+                    )
+                    InsulationStatMeter(
+                        label = "Heat",
+                        pct = ins.heatPct,
+                        color = Color(0xFFFB923C),
+                        icon = Icons.Default.Whatshot,
+                        modifier = Modifier.weight(1f),
+                    )
+                    InsulationStatMeter(
+                        label = "Rain",
+                        pct = ins.rainPct,
+                        color = Color(0xFF38BDF8),
+                        icon = Icons.Default.WaterDrop,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ExpeditionKitChip("Bedroll", ins.hasBedroll)
+                    ExpeditionKitChip("Canvas Tent", ins.hasTent)
+                    ExpeditionKitChip("Brazier Kit", ins.hasBrazierKit)
+                }
+            }
+        }
+
+        if (uiState.activeSetBonuses.isNotEmpty()) {
+            RpgPanelCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("gear_active_set_bonuses_card"),
+                accentBorder = uiState.activeSetBonuses.any { it.twoPieceActive },
+                contentPadding = PaddingValues(10.dp),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "LEGENDARY BOSS SETS",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = RpgColors.Gold,
+                        )
+                        RpgChipBadge(
+                            "${uiState.activeSetBonuses.count { it.twoPieceActive }} Active",
+                            if (uiState.activeSetBonuses.any { it.fourPieceActive }) RpgColors.Gold else RpgColors.EmeraldLight,
+                        )
+                    }
+                    uiState.activeSetBonuses.forEach { bonus ->
+                        val setCol = parseComposeColor(bonus.accentHex, RpgColors.Gold)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(t.radiusSm))
+                                .background(t.bgCanvas.copy(alpha = 0.72f))
+                                .border(
+                                    width = 1.dp,
+                                    color = if (bonus.twoPieceActive) setCol.copy(alpha = 0.65f) else t.borderSubtle,
+                                    shape = RoundedCornerShape(t.radiusSm),
+                                )
+                                .padding(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "${bonus.setName} (${bonus.realmLabel})",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = setCol,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                RpgChipBadge(
+                                    "${bonus.equippedCount}/${bonus.totalPieces}",
+                                    if (bonus.fourPieceActive) RpgColors.Gold else if (bonus.twoPieceActive) setCol else t.textMuted,
+                                )
+                            }
+                            Text(
+                                text = "2pc: ${bonus.twoPieceSummary}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (bonus.twoPieceActive) RpgColors.EmeraldLight else t.textDim,
+                            )
+                            Text(
+                                text = "4pc: ${bonus.fourPieceSummary}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (bonus.fourPieceActive) RpgColors.Gold else t.textDim,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         // All 10 Equipment Slots
         slots.forEach { slot ->
             val item = player.equipment[slot]
@@ -169,6 +323,19 @@ fun GearPaperdollTab(
                             }
                             item.enchantment?.let { ench ->
                                 Text("Enchant: ${ench.label}", style = MaterialTheme.typography.bodySmall, color = RpgColors.Violet)
+                                if (!ench.procSummary.isNullOrBlank()) {
+                                    Text("Rune Proc: ${ench.procSummary}", style = MaterialTheme.typography.labelSmall, color = RpgColors.Cyan)
+                                }
+                            }
+                            item.setId?.let { sId ->
+                                val setDef = BOSS_LEGENDARY_SETS.find { it.setId == sId }
+                                if (setDef != null) {
+                                    Text(
+                                        text = "Set: ${setDef.name}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = parseComposeColor(setDef.accentHex, RpgColors.Gold),
+                                    )
+                                }
                             }
                         }
                     }
@@ -427,4 +594,88 @@ fun buildItemStatsLine(item: GameItem): String {
     if (item.restoreWater != null) parts += "+${item.restoreWater} Water"
     if (item.buffLabel != null) parts += "Buff: ${item.buffLabel}"
     return parts.joinToString(" · ")
+}
+
+@Composable
+private fun InsulationStatMeter(
+    label: String,
+    pct: Int,
+    color: Color,
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+) {
+    val t = LocalUiTokens.current
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = "$label Insulation",
+                    tint = color,
+                    modifier = Modifier.size(12.dp),
+                )
+                Text(label, fontFamily = JakartaFamily, fontSize = 11.sp, color = t.textSecondary)
+            }
+            Text(
+                text = "$pct%",
+                fontFamily = JetBrainsMonoFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.sp,
+                color = color,
+            )
+        }
+        LinearProgressIndicator(
+            progress = { (pct / 90f).coerceIn(0f, 1f) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(5.dp)
+                .clip(RoundedCornerShape(3.dp)),
+            color = color,
+            trackColor = t.bgCanvas,
+        )
+    }
+}
+
+@Composable
+private fun ExpeditionKitChip(
+    label: String,
+    owned: Boolean,
+) {
+    val t = LocalUiTokens.current
+    val fg = if (owned) RpgColors.EmeraldLight else t.textDim
+    val border = if (owned) RpgColors.EmeraldLight.copy(alpha = 0.55f) else t.borderSubtle
+    val bg = if (owned) RpgColors.EmeraldLight.copy(alpha = 0.12f) else t.bgCanvas.copy(alpha = 0.65f)
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(bg)
+            .border(1.dp, border, RoundedCornerShape(8.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (owned) {
+            Icon(
+                imageVector = Icons.Default.CheckCircle,
+                contentDescription = "$label Owned",
+                tint = fg,
+                modifier = Modifier.size(12.dp),
+            )
+        }
+        Text(
+            text = if (owned) label else "$label (Craft)",
+            color = fg,
+            fontFamily = JakartaFamily,
+            fontWeight = if (owned) FontWeight.SemiBold else FontWeight.Normal,
+            fontSize = 10.5.sp,
+            maxLines = 1,
+        )
+    }
 }

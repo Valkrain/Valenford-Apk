@@ -168,6 +168,9 @@ fun CombatActionCluster(
     activeBladeOil: BladeOilKind,
     bladeOilRemainingSec: Double,
     ownedOilCount: Int,
+    ownedBombCount: Int,
+    primaryBombName: String?,
+    primaryBombColorHex: String?,
     activeAmmoKind: SpecialAmmoKind,
     activeAmmoCount: Int,
     techniqueShortLabel: String,
@@ -185,6 +188,7 @@ fun CombatActionCluster(
     onCycleStance: () -> Unit,
     onCycleAmmo: () -> Unit,
     onQuickApplyOil: () -> Unit,
+    onThrowBomb: () -> Unit,
     onCastQuickSlot: (Int) -> Unit,
     onAssignQuickSlot: (Int, SpellId) -> Unit,
     onHoldBlock: (Boolean) -> Unit,
@@ -404,6 +408,17 @@ fun CombatActionCluster(
                     icon = Icons.Default.Pets,
                     testTag = "combat_tame_button",
                     onClick = onTame,
+                )
+            }
+            if (ownedBombCount > 0 && !isDead) {
+                val bombAccent = parseComposeColor(primaryBombColorHex, RpgColors.Orange)
+                val shortBombLabel = primaryBombName?.split(" ", "-")?.firstOrNull()?.take(7) ?: "Bomb"
+                MiniActionPill(
+                    label = "$shortBombLabel ($ownedBombCount)",
+                    color = bombAccent,
+                    icon = Icons.Default.LocalFireDepartment,
+                    testTag = "hud_throw_bomb_button",
+                    onClick = onThrowBomb,
                 )
             }
             MiniActionPill(

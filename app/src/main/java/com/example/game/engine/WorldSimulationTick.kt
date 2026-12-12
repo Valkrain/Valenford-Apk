@@ -103,33 +103,8 @@ fun stepSimulation(
     val buffs = getEffectiveBuffModifiers(p.activeBuffs, isDarkHours)
     val encumbrance = getEncumbranceInfo(getInventoryWeight(p.inventory), getPlayerMaxCarryWeight(p).toDouble(), p.skills[SkillId.ATHLETICS] ?: 0.0)
 
-    // Weather hazards (outdoor)
-    if (!p.isDead && session.currentInterior == null) {
-        val hasCloak = p.equipment[EquipSlot.CLOAK] != null
-        val nearFire = session.getActiveNodes().any {
-            (it.kind == NodeKind.LANTERN || it.kind == NodeKind.CAMPFIRE || it.kind == NodeKind.ANVIL_FORGE || it.kind == NodeKind.COOKING_HEARTH) &&
-                hypot(it.x - p.x, it.y - p.y) <= 5.0
-        }
-        session.weatherHazardTick += dt
-        if (session.weatherHazardTick >= 1.0) {
-            session.weatherHazardTick = 0.0
-            if (session.weather == WeatherKind.BLIZZARD && !buffs.frostImmune && !hasCloak && !nearFire) {
-                p.stamina = max(0.0, p.stamina - 2.2)
-                if (nowMs - session.weatherHazardWarnAt > 18000L) {
-                    session.weatherHazardWarnAt = nowMs
-                    val meta = getBiomeWeatherMeta(session.currentZone, session.weather)
-                    setStatus(session, "${meta.label} drains Stamina! Equip a Cloak, drink Frost-Skin Tonic, or warm by a fire.")
-                }
-            } else if (session.weather == WeatherKind.HEATWAVE && !buffs.fireImmune) {
-                p.hydration = max(0.0, p.hydration - 0.65)
-                if (nowMs - session.weatherHazardWarnAt > 18000L) {
-                    session.weatherHazardWarnAt = nowMs
-                    val meta = getBiomeWeatherMeta(session.currentZone, session.weather)
-                    setStatus(session, "${meta.label} dries your throat! Drink water or Fire-Ward Draught.")
-                }
-            }
-        }
-    }
+    // Weather exposure, gear insulation & gathering streak timer tick
+    tickWeatherExposureAndInsulation(session, dt, buffs, isDarkHours, nowMs)
 
     // 2. Cooldowns & Martial Combat Timers / Statuses
     if (p.attackTimer > 0.0) p.attackTimer = max(0.0, p.attackTimer - dt)
@@ -215,7 +190,8 @@ fun stepSimulation(
     val spiritMult = if (p.isDead) 1.25 else 1.0
     val staggerSlow = if (hasCombatStatus(p.statusEffects, CombatStatusKind.STAGGER)) 0.65 else 1.0
     val drawSlow = if (p.bowDrawing) 0.72 else 1.0
-    val speed = baseSpeed * buffs.speedMult * encumbrance.moveMult * stormPenalty * dodgeMult * spiritMult * staggerSlow * drawSlow
+    val setBonuses = getEffectiveSetBonuses(p)
+    val speed = baseSpeed * buffs.speedMult * setBonuses.speedMult * encumbrance.moveMult * stormPenalty * dodgeMult * spiritMult * staggerSlow * drawSlow
 
     val moving = mag > 0.04 || p.dodgeTimer > 0.0
     if (moving) {
@@ -369,15 +345,23 @@ fun stepSimulation(
         val activeCompBonus = getCombinedCompanionPlayerBonuses(getActiveCompanions(p))
         val compRegen = activeCompBonus.hpRegenBonus
         val gearMagicTotal = p.equipment.values.sumOf { it.magicBonus ?: 0 }
-        val targetMaxMp = 50.0 + floor((p.skills[SkillId.MAGERY] ?: 0.0) * 0.6) + getFocusBonusMaxMana(p) + gearMagicTotal * 0.45
+        val targetMaxHp = 100.0 + buffs.maxHpBonus + setBonuses.maxHpBonus
+        if (targetMaxHp > p.maxHp) {
+            p.hp = min(targetMaxHp, p.hp + (targetMaxHp - p.maxHp))
+        }
+        p.maxHp = max(100.0, targetMaxHp)
+        if (p.hp > p.maxHp) p.hp = p.maxHp
+
+        val targetMaxMp = 50.0 + floor((p.skills[SkillId.MAGERY] ?: 0.0) * 0.6) + getFocusBonusMaxMana(p) + gearMagicTotal * 0.45 + setBonuses.maxMpBonus
         p.maxMp = max(50.0, targetMaxMp)
         if (p.mp > p.maxMp) p.mp = p.maxMp
         p.hp = min(p.maxHp, p.hp + (0.65 * survMult + sanctuaryHeal + compRegen) * dt)
-        p.mp = min(p.maxMp, p.mp + (1.45 * buffs.mpRegenMult + activeCompBonus.mpRegenBonus + (p.skills[SkillId.MAGERY] ?: 0.0) * 0.025) * dt)
+        p.mp = min(p.maxMp, p.mp + (1.45 * buffs.mpRegenMult * setBonuses.mpRegenMult + activeCompBonus.mpRegenBonus + (p.skills[SkillId.MAGERY] ?: 0.0) * 0.025) * dt)
 
         val stamDrain = if (p.blocking) 5.5 else 0.0
         val poisonStamMult = if (hasCombatStatus(p.statusEffects, CombatStatusKind.POISON)) 0.70 else 1.0
-        val stamRegen = (if (p.blocking) 0.0 else (11.5 * buffs.stamRegenMult * survMult * encumbrance.stamRegenMult * poisonStamMult))
+        val coldStamMult = if (p.exposureCold >= 55.0) 0.80 else 1.0
+        val stamRegen = (if (p.blocking) 0.0 else (11.5 * buffs.stamRegenMult * survMult * encumbrance.stamRegenMult * poisonStamMult * coldStamMult))
         p.stamina = (p.stamina + (stamRegen - stamDrain) * dt).coerceIn(0.0, p.maxStamina)
 
         if ((p.hunger < 12.0 || p.hydration < 12.0 || p.rest < 12.0) && nowMs - session.survivalWarnAt > 25000L) {
@@ -533,6 +517,7 @@ fun stepSimulation(
             if (n.respawnTimer <= 0.0) {
                 n.respawnTimer = 0.0
                 n.hp = n.maxHp
+                rollPristineOnRespawn(n, p)
                 nodeGridDirty = true
             }
         }
@@ -864,6 +849,7 @@ fun stepSimulation(
                             if (!other.dead && other.disposition != CreatureDisposition.FRIENDLY && hypot(other.x - pr.x, other.y - pr.y) <= pr.aoeRadius) {
                                 val effD = computeProjDmgFor(other)
                                 damageEnemy(session, other, effD, pr.isCrit, pr.knockback > 0.0, pr.slowDuration ?: 0.0, callbacks)
+                                triggerOnHitRuneAndSetProcs(session, other, effD, pr.isCrit, isSpell = pr.spellId != null, callbacks = callbacks)
                                 applyProjStatusTo(other)
                                 totalAoeDmg += effD
                             }
@@ -880,6 +866,7 @@ fun stepSimulation(
                             spawnFloatingText(session, hitEn.x, hitEn.y - 1.45, "WEAK SPOT!", "#fde047", 1.15)
                         }
                         damageEnemy(session, hitEn, effD, pr.isCrit, pr.knockback > 0.0, pr.slowDuration ?: 0.0, callbacks)
+                        triggerOnHitRuneAndSetProcs(session, hitEn, effD, pr.isCrit, isSpell = pr.spellId != null, callbacks = callbacks)
                         applyProjStatusTo(hitEn)
                         if (pr.knockback > 0.0 && !hitEn.dead) {
                             val len = max(0.1, hypot(pr.vx, pr.vy))
@@ -1184,8 +1171,10 @@ fun applyDamageToPlayer(
 
     if (p.invulnTimer > 0.0 || p.dodgeTimer > 0.0) return
 
+    val setBonuses = getEffectiveSetBonuses(p)
     val baseArmor = p.equipment.values.sumOf { ((it.armor ?: 0) * getItemEffectiveMultiplier(it)).roundToInt() } +
         buffs.armorBonus +
+        setBonuses.armorBonus +
         getCombinedCompanionPlayerBonuses(getActiveCompanions(p)).armorBonus
     val totalArmor = if (hasCombatStatus(p.statusEffects, CombatStatusKind.SUNDER)) (baseArmor * 0.65) else baseArmor.toDouble()
     var dmg = rawDmg * (100.0 / (100.0 + totalArmor * 2.2))
@@ -1194,7 +1183,8 @@ fun applyDamageToPlayer(
         dmg *= max(0.35, 1.0 - buffs.elementalResist)
     }
 
-    if (p.blocking && p.stamina >= 8.0) {
+    val wasBlocked = p.blocking && p.stamina >= 8.0
+    if (wasBlocked) {
         p.stamina -= 8.0
         val parrySkill = p.skills[SkillId.PARRYING] ?: 0.0
         val stanceGuardBonus = if (p.combatStance == CombatStance.DEFENSIVE) 0.10 else 0.0
@@ -1209,11 +1199,14 @@ fun applyDamageToPlayer(
     }
 
     consumeArmorDurability(session)
-    p.hp -= max(1.0, dmg)
+    val finalTaken = max(1.0, dmg)
+    p.hp -= finalTaken
     p.hitFlash = 0.24
     p.invulnTimer = 0.35
 
     if (p.hp <= 0.0) {
         triggerPlayerDeath(session, sourceName, callbacks)
+    } else {
+        triggerOnPlayerStruckProcs(session, attackerEnemy, finalTaken, wasBlocked, buffs, callbacks)
     }
 }
