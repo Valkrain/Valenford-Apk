@@ -86,7 +86,10 @@ class GameWorldSession(
     var closestAmbientEnemy: CachedAmbientSound? = null,
     var lastAmbientBarkAt: Long = 0L,
     var lastAmbientCreatureAt: Long = 0L,
-    var realmEventTimer: Double = 28.0,
+    var lastRandomEventDay: Int = 0,
+    var randomEventAttemptedDay: Int = 0,
+    var scheduledEventTod: Double = -1.0,
+    var lastCartographyEventDay: Int = 0,
     var lastSurveyFindAt: Long = 0L,
     var survivalWarnAt: Long = 0L,
     var weatherHazardWarnAt: Long = 0L,
@@ -103,6 +106,8 @@ class GameWorldSession(
     var fishingWaterTileY: Int = 0,
     var fishingZone: BiomeId = BiomeId.VALENFORD,
     var fishingBiteWindow: Double = 0.0,
+    // Multi-step taming ritual state
+    var activeTaming: ActiveTamingSession? = null,
     // Cached partitions & collision grids per zone
     val partitions: MutableMap<BiomeId, ZoneScenePartition> = mutableMapOf(),
     val blockedOverworldGrids: MutableMap<BiomeId, ByteArray> = mutableMapOf(),
@@ -292,7 +297,7 @@ fun createInitialEconomy(): EconomyState {
             title = first.title,
             description = first.description,
             modifiers = first.modifiers,
-            remainingSec = 95.0,
+            remainingSec = DAY_CYCLE_SECONDS,
         ),
         tickTimer = 0.0,
     )
@@ -337,7 +342,7 @@ fun createFreshPlayer(appearance: CharacterAppearance): PlayerState {
         saddlebagTier = 0,
         activeBuffs = mutableListOf(),
         fishingStats = createInitialFishingStats(),
-        contracts = rollBountyContracts(),
+        contracts = mutableListOf(),
         kills = 0,
         itemsForged = 0,
         reputation = 0,
@@ -348,9 +353,9 @@ fun createFreshPlayer(appearance: CharacterAppearance): PlayerState {
         rest = 100.0,
         companions = mutableListOf(),
         encounteredCreatures = mutableListOf(),
-        knownRumors = STARTER_RUMOR_IDS.toMutableList(),
-        knownChronicles = WORLD_CHRONICLE_ENTRIES.take(2).map { it.id }.toMutableList(),
-        discoveredRealms = mutableListOf(BiomeId.VALENFORD),
+        knownRumors = mutableListOf(),
+        knownChronicles = mutableListOf(),
+        discoveredRealms = mutableListOf(),
         metNpcs = mutableListOf(),
         knownSpells = startKnown,
         activeSpellId = startActive,
@@ -415,8 +420,13 @@ fun applyLoadedSaveToSession(session: GameWorldSession, bundle: LoadedSaveBundle
     session.weather = bundle.weather
     session.cameraZoom = bundle.cameraZoom
     session.cameraRot = bundle.cameraRot
+    session.lastRandomEventDay = bundle.lastRandomEventDay
+    session.randomEventAttemptedDay = bundle.randomEventAttemptedDay
+    session.scheduledEventTod = bundle.scheduledEventTod
+    session.lastCartographyEventDay = bundle.lastCartographyEventDay
     session.lockedEnemyId = null
     session.fishingPhase = "idle"
+    session.activeTaming = null
     session.partitions.clear()
     session.blockedOverworldGrids.clear()
     session.blockedInteriorGrids.clear()

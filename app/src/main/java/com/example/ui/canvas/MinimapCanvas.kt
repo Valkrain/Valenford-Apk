@@ -257,8 +257,9 @@ fun MinimapCanvas(
                     }
                 }
 
-                // Active companion
-                p.companions.firstOrNull { it.active }?.let { comp ->
+                // Active companions (1 or 2)
+                for (comp in p.companions) {
+                    if (!comp.active) continue
                     val dx = comp.x - pxTile
                     val dy = comp.y - pyTile
                     if (abs(dx) < half && abs(dy) < half) {

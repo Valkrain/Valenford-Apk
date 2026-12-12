@@ -178,6 +178,9 @@ internal fun generateValenfordZone(rng: SeededRng): ZoneData {
     for ((sx, sy) in valStags) {
         z.spawnEnemy(EnemyKind.STAG, "Crown Stag", sx.toDouble(), sy.toDouble(), 58.0, 9.0, 2.55, listOf("roasted_venison", "cured_hide"), 4 to 10, disposition = CreatureDisposition.NEUTRAL, wanderRadius = 6.5)
     }
+    listOf(108 to 156, 258 to 164, 152 to 274, 242 to 278, 304 to 108).forEach { (fx, fy) ->
+        z.spawnEnemy(EnemyKind.PEREGRINE_FALCON, "Peregrine Falcon", fx.toDouble(), fy.toDouble(), 38.0, 7.0, 2.6, listOf("cured_hide", "roasted_venison"), 3 to 7, disposition = CreatureDisposition.NEUTRAL, wanderRadius = 7.0)
+    }
 
     z.spawnEnemy(
         EnemyKind.STAG, "Aurelius the Gilded Monarch", 78.0, 96.0, 135.0, 14.0, 2.65,
@@ -347,6 +350,12 @@ internal fun generateWoodsZone(rng: SeededRng): ZoneData {
     }
     listOf(118 to 284, 268 to 288, 148 to 146, 254 to 118, 84 to 218, 308 to 206).forEach { (bx, by) ->
         z.spawnEnemy(EnemyKind.BOAR, "Briarback Boar", bx.toDouble(), by.toDouble(), 68.0, 12.0, 2.4, listOf("roasted_venison", "cured_hide"), 7 to 15, disposition = CreatureDisposition.NEUTRAL, wanderRadius = 5.0)
+    }
+    listOf(72 to 252, 276 to 248, 128 to 88, 258 to 68, 168 to 198).forEach { (bx, by) ->
+        z.spawnEnemy(EnemyKind.IRONBACK_BEAR, "Ironback Grizzly", bx.toDouble(), by.toDouble(), 92.0, 15.0, 2.25, listOf("roasted_venison", "cured_hide", "taming_treat"), 12 to 24, disposition = CreatureDisposition.NEUTRAL, wanderRadius = 5.5)
+    }
+    listOf(188 to 44, 66 to 56, 286 to 62).forEach { (ux, uy) ->
+        z.spawnEnemy(EnemyKind.MOONVEIL_UNICORN, "Moonveil Unicorn", ux.toDouble(), uy.toDouble(), 148.0, 18.0, 2.7, listOf("fey_dust", "arcane_herb", "mana_potion"), 28 to 52, disposition = CreatureDisposition.NEUTRAL, wanderRadius = 6.5)
     }
 
     z.spawnEnemy(EnemyKind.WOLF, "Warren Pack-Wolf", 4.0, 10.0, 56.0, 9.0, 2.75, listOf("cured_hide", "roasted_venison"), 8 to 16, interiorId = "interior_woods_warren", wanderRadius = 2.2)
@@ -523,6 +532,18 @@ internal fun generateIroncragZone(rng: SeededRng): ZoneData {
     }
     listOf(162 to 68, 238 to 72, 322 to 112, 212 to 128, 116 to 312).forEach { (fx, fy) ->
         z.spawnEnemy(EnemyKind.CRYSTAL_FOX, "Prism-Tail Vulpine", fx.toDouble(), fy.toDouble(), 84.0, 14.0, 2.65, listOf("mithril_ore", "arcane_herb", "mana_potion"), 14 to 28, disposition = CreatureDisposition.NEUTRAL, wanderRadius = 5.5)
+    }
+    listOf(78 to 96, 246 to 176, 312 to 248).forEach { (px, py) ->
+        z.spawnEnemy(EnemyKind.PEREGRINE_FALCON, "Crag Peregrine", px.toDouble(), py.toDouble(), 42.0, 8.0, 2.65, listOf("cured_hide", "roasted_venison"), 5 to 11, disposition = CreatureDisposition.NEUTRAL, wanderRadius = 6.5)
+    }
+    listOf(112 to 238, 264 to 272, 144 to 108).forEach { (bx, by) ->
+        z.spawnEnemy(EnemyKind.IRONBACK_BEAR, "Ironback Grizzly", bx.toDouble(), by.toDouble(), 96.0, 16.0, 2.25, listOf("roasted_venison", "cured_hide", "taming_treat"), 14 to 26, disposition = CreatureDisposition.NEUTRAL, wanderRadius = 5.0)
+    }
+    listOf(188 to 68, 294 to 92, 92 to 276, 234 to 318).forEach { (gx, gy) ->
+        z.spawnEnemy(EnemyKind.STORMCREST_GRIFFIN, "Stormcrest Griffin", gx.toDouble(), gy.toDouble(), 138.0, 19.0, 2.65, listOf("cured_hide", "silken_snare", "mithril_ore"), 26 to 48, disposition = CreatureDisposition.HOSTILE, wanderRadius = 6.0)
+    }
+    listOf(336 to 84, 152 to 54, 276 to 308).forEach { (mx, my) ->
+        z.spawnEnemy(EnemyKind.FROSTMANE_MANTICORE, "Frostmane Manticore", mx.toDouble(), my.toDouble(), 152.0, 21.0, 2.5, listOf("mithril_ore", "silken_snare", "ember_lure"), 30 to 56, disposition = CreatureDisposition.HOSTILE, wanderRadius = 5.5)
     }
 
     z.spawnEnemy(EnemyKind.BANDIT, "Shaft Looter", 4.0, 10.0, 82.0, 13.0, 2.3, listOf("iron_ore", "coal", "healing_potion"), 16 to 32, interiorId = "interior_ironcrag_mine", wanderRadius = 2.2)

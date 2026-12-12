@@ -31,7 +31,9 @@ import com.example.game.data.*
 import com.example.game.engine.SMELT_RECIPES
 import com.example.game.engine.getAvailableResourceQty
 import com.example.game.model.*
+import com.example.ui.canvas.FishingItemSpriteCanvas
 import com.example.ui.canvas.ItemSpriteCanvas
+import com.example.ui.canvas.hasCustomFishingSprite
 import com.example.ui.canvas.PaperdollCanvas
 import com.example.ui.theme.*
 import kotlin.math.max
@@ -412,8 +414,26 @@ private fun FieldCraftTab(
                     getAvailableResourceQty(player, tid, nearBank) / max(1, q)
                 } ?: 0
                 val canCraft = sk >= rec.minSkill && maxBatch >= 1
+                val previewItem = remember(rec.id) { createItemFromTemplate(rec.outputId, 1) }
+                val previewSpriteTid = if (rec.categoryLabel == "Trash Salvage") rec.inputs.firstOrNull()?.first else rec.outputId
                 RpgPanelCard {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (previewItem.visuals != null || hasCustomFishingSprite(previewSpriteTid)) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(t.radiusSm))
+                                    .background(t.bgCanvas)
+                                    .border(1.dp, t.borderSubtle, RoundedCornerShape(t.radiusSm)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                FishingItemSpriteCanvas(
+                                    visuals = if (rec.categoryLabel == "Trash Salvage") null else previewItem.visuals,
+                                    templateId = previewSpriteTid,
+                                    modifier = Modifier.size(30.dp),
+                                )
+                            }
+                        }
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text("${rec.name} (x${rec.outputQty})", color = t.textPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)

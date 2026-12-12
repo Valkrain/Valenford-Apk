@@ -317,6 +317,7 @@ object SettingsManager {
                 uiAccentLightness = p.optInt("uiAccentLightness", defaults.uiAccentLightness).coerceIn(30, 80),
                 debugUnlocked = false,
                 showHudInfoBoxes = p.optBoolean("showHudInfoBoxes", defaults.showHudInfoBoxes),
+                showBeginnerTutorial = p.optBoolean("showBeginnerTutorial", defaults.showBeginnerTutorial),
             )
         } catch (_: Exception) {
             defaults
@@ -351,6 +352,7 @@ object SettingsManager {
                 put("uiAccentLightness", settings.uiAccentLightness)
                 put("debugUnlocked", false)
                 put("showHudInfoBoxes", settings.showHudInfoBoxes)
+                put("showBeginnerTutorial", settings.showBeginnerTutorial)
             }
             prefs(context).edit().putString(SETTINGS_KEY, obj.toString()).apply()
         } catch (_: Exception) {

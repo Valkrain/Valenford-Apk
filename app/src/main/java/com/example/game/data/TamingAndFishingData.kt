@@ -11,185 +11,28 @@ import kotlin.random.Random
 private fun round1(v: Double): Double = (v * 10.0).roundToInt() / 10.0
 private fun round2(v: Double): Double = (v * 100.0).roundToInt() / 100.0
 
-val CREATURE_DEFINITIONS: Map<EnemyKind, CreatureTamingSpec> = mapOf(
-    EnemyKind.BANDIT to CreatureTamingSpec(
-        EnemyKind.BANDIT, "Bandit Marauder", isHuman = true, tameable = false, minTaming = 999.0,
-        rarityLabel = CreatureRarity.COMMON, companionRole = CompanionRole.MELEE,
-        loreHint = "Human brigands cannot be tamed as animal companions.",
-    ),
-    EnemyKind.BANDIT_ARCHER to CreatureTamingSpec(
-        EnemyKind.BANDIT_ARCHER, "Bandit Marksman", isHuman = true, tameable = false,
-        isRanged = true, projectileColor = "#f59e0b", minTaming = 999.0,
-        rarityLabel = CreatureRarity.COMMON, companionRole = CompanionRole.RANGED,
-        loreHint = "Human archers cannot be tamed as animal companions.",
-    ),
-    EnemyKind.HARE to CreatureTamingSpec(
-        EnemyKind.HARE, "Meadow Hare", isHuman = false, tameable = true, minTaming = 0.0,
-        rarityLabel = CreatureRarity.COMMON, companionRole = CompanionRole.SUPPORT,
-        loreHint = "Gentle starter companion. Easily calmed with patience alone.",
-    ),
-    EnemyKind.SEABIRD to CreatureTamingSpec(
-        EnemyKind.SEABIRD, "Coastal Gull", isHuman = false, tameable = true, minTaming = 5.0,
-        rarityLabel = CreatureRarity.COMMON, companionRole = CompanionRole.SUPPORT,
-        loreHint = "Quick coastal scout that swoops beside travelers.",
-    ),
-    EnemyKind.MOSS_TURTLE to CreatureTamingSpec(
-        EnemyKind.MOSS_TURTLE, "Mossback Turtle", isHuman = false, tameable = true, minTaming = 10.0,
-        rarityLabel = CreatureRarity.COMMON, companionRole = CompanionRole.MELEE,
-        loreHint = "Sturdy shelled companion that shrugs off early skirmishes.",
-    ),
-    EnemyKind.FOX to CreatureTamingSpec(
-        EnemyKind.FOX, "Red Fox", isHuman = false, tameable = true, minTaming = 14.0,
-        rarityLabel = CreatureRarity.COMMON, companionRole = CompanionRole.MELEE,
-        loreHint = "Nimble woodland hunter loyal once earned.",
-    ),
-    EnemyKind.CRAB to CreatureTamingSpec(
-        EnemyKind.CRAB, "Reef Pinchcrab", isHuman = false, tameable = true, minTaming = 18.0,
-        rarityLabel = CreatureRarity.COMMON, companionRole = CompanionRole.MELEE,
-        loreHint = "Snapping tidepool crustacean with armored claws.",
-    ),
-    EnemyKind.STAG to CreatureTamingSpec(
-        EnemyKind.STAG, "Sylvan Stag", isHuman = false, tameable = true, minTaming = 22.0,
-        requiredItem = TameItemRequirement("wild_berries", 2, consume = true),
-        rarityLabel = CreatureRarity.WILD, companionRole = CompanionRole.MELEE,
-        loreHint = "Proud antlered guardian coaxed with fresh Wild Berries.",
-    ),
-    EnemyKind.RAM to CreatureTamingSpec(
-        EnemyKind.RAM, "Craghorn Ram", isHuman = false, tameable = true, minTaming = 25.0,
-        supplementalSkills = listOf(SkillRequirement(SkillId.TACTICS, 15.0)),
-        requiredItem = TameItemRequirement("taming_treat", 1, consume = true),
-        rarityLabel = CreatureRarity.WILD, companionRole = CompanionRole.MELEE,
-        loreHint = "Headstrong mountain charger; respects firm tactics and a Savory Beast Treat.",
-    ),
-    EnemyKind.BOAR to CreatureTamingSpec(
-        EnemyKind.BOAR, "Tusked Boar", isHuman = false, tameable = true, minTaming = 30.0,
-        supplementalSkills = listOf(SkillRequirement(SkillId.TACTICS, 18.0)),
-        requiredItem = TameItemRequirement("taming_treat", 1, consume = true),
-        rarityLabel = CreatureRarity.WILD, companionRole = CompanionRole.MELEE,
-        loreHint = "Fierce charging brawler drawn by Savory Beast Treats.",
-    ),
-    EnemyKind.WOLF to CreatureTamingSpec(
-        EnemyKind.WOLF, "Timber Wolf", isHuman = false, tameable = true, minTaming = 35.0,
-        supplementalSkills = listOf(SkillRequirement(SkillId.TACTICS, 20.0)),
-        requiredItem = TameItemRequirement("taming_treat", 1, consume = true),
-        rarityLabel = CreatureRarity.WILD, companionRole = CompanionRole.MELEE,
-        loreHint = "Pack predator that respects tactical command and a Savory Beast Treat.",
-    ),
-    EnemyKind.LUMIMOTH to CreatureTamingSpec(
-        EnemyKind.LUMIMOTH, "Lumimoth", isHuman = false, tameable = true, minTaming = 12.0,
-        supplementalSkills = listOf(SkillRequirement(SkillId.MAGERY, 8.0)),
-        rarityLabel = CreatureRarity.WILD, companionRole = CompanionRole.SUPPORT,
-        loreHint = "Luminous twilight moth attuned to gentle arcane resonance.",
-    ),
-    EnemyKind.JELLY_WISP to CreatureTamingSpec(
-        EnemyKind.JELLY_WISP, "Aether Jelly", isHuman = false, tameable = true, minTaming = 28.0,
-        supplementalSkills = listOf(SkillRequirement(SkillId.MAGERY, 15.0)),
-        requiredItem = TameItemRequirement("arcane_herb", 1, consume = true),
-        rarityLabel = CreatureRarity.WILD, companionRole = CompanionRole.SUPPORT,
-        loreHint = "Floating coastal spirit soothed by Moonleaf Herb.",
-    ),
-    EnemyKind.LANTERN_WISP to CreatureTamingSpec(
-        EnemyKind.LANTERN_WISP, "Lantern Wisp", isHuman = false, tameable = true, minTaming = 32.0,
-        supplementalSkills = listOf(SkillRequirement(SkillId.MAGERY, 20.0)),
-        requiredItem = TameItemRequirement("arcane_herb", 1, consume = true),
-        rarityLabel = CreatureRarity.RARE, companionRole = CompanionRole.SUPPORT,
-        loreHint = "Wandering forest sprite lured by Moonleaf Herb.",
-    ),
-    EnemyKind.STAR_FAWN to CreatureTamingSpec(
-        EnemyKind.STAR_FAWN, "Starlight Fawn", isHuman = false, tameable = true, minTaming = 40.0,
-        supplementalSkills = listOf(SkillRequirement(SkillId.MAGERY, 25.0)),
-        requiredItem = TameItemRequirement("arcane_herb", 2, consume = true),
-        rarityLabel = CreatureRarity.RARE, companionRole = CompanionRole.SUPPORT,
-        loreHint = "Celestial stag-kin requiring pure arcane affinity and Moonleaf Herbs.",
-    ),
-    EnemyKind.TIDE_DRAKE to CreatureTamingSpec(
-        EnemyKind.TIDE_DRAKE, "Tidepool Drake", isHuman = false, tameable = true,
-        isRanged = true, projectileColor = "#38bdf8", minTaming = 46.0,
-        supplementalSkills = listOf(SkillRequirement(SkillId.TACTICS, 28.0)),
-        requiredItem = TameItemRequirement("silken_snare", 1, consume = true),
-        weakenBelowRatio = 0.65,
-        rarityLabel = CreatureRarity.RARE, companionRole = CompanionRole.RANGED,
-        loreHint = "Spits pressurized brine bolts. Weaken and secure with a Silken Beast Snare.",
-    ),
-    EnemyKind.CRYSTAL_FOX to CreatureTamingSpec(
-        EnemyKind.CRYSTAL_FOX, "Crystal Vulpine", isHuman = false, tameable = true,
-        isRanged = true, projectileColor = "#67e8f9", minTaming = 52.0,
-        supplementalSkills = listOf(SkillRequirement(SkillId.MAGERY, 35.0)),
-        requiredItem = TameItemRequirement("mithril_ore", 1, consume = true),
-        rarityLabel = CreatureRarity.RARE, companionRole = CompanionRole.RANGED,
-        loreHint = "Fires prismatic shards; craves raw Mithril Ore and arcane focus.",
-    ),
-    EnemyKind.THORN_SPRITE to CreatureTamingSpec(
-        EnemyKind.THORN_SPRITE, "Thornbound Bramble", isHuman = false, tameable = true, minTaming = 54.0,
-        supplementalSkills = listOf(SkillRequirement(SkillId.LUMBERJACKING, 30.0), SkillRequirement(SkillId.MAGERY, 25.0)),
-        requiredItem = TameItemRequirement("rune_tether", 1, consume = true),
-        rarityLabel = CreatureRarity.RARE, companionRole = CompanionRole.MELEE,
-        loreHint = "Living briar guardian tamed via woodland lore, Magery, and a Runed Binding Sigil.",
-    ),
-    EnemyKind.EMBER_SALAMANDER to CreatureTamingSpec(
-        EnemyKind.EMBER_SALAMANDER, "Ember Salamander", isHuman = false, tameable = true,
-        isRanged = true, projectileColor = "#fb923c", minTaming = 58.0,
-        supplementalSkills = listOf(SkillRequirement(SkillId.MINING, 30.0)),
-        requiredItem = TameItemRequirement("ember_lure", 1, consume = true),
-        weakenBelowRatio = 0.65,
-        rarityLabel = CreatureRarity.RARE, companionRole = CompanionRole.RANGED,
-        loreHint = "Volcanic fire-spitter calmed with an Ember-Spice Lure after weakening.",
-    ),
-    EnemyKind.SKELETON to CreatureTamingSpec(
-        EnemyKind.SKELETON, "Risen Skeleton", isHuman = false, tameable = true, minTaming = 62.0,
-        supplementalSkills = listOf(SkillRequirement(SkillId.MAGERY, 42.0)),
-        requiredItem = TameItemRequirement("rune_tether", 1, consume = true),
-        weakenBelowRatio = 0.6,
-        rarityLabel = CreatureRarity.RARE, companionRole = CompanionRole.MELEE,
-        loreHint = "Animate bone warrior bound back to service using Magery and a Runed Binding Sigil.",
-    ),
-    EnemyKind.GLOOM_STALKER to CreatureTamingSpec(
-        EnemyKind.GLOOM_STALKER, "Gloom Stalker", isHuman = false, tameable = true, minTaming = 68.0,
-        supplementalSkills = listOf(SkillRequirement(SkillId.MAGERY, 45.0), SkillRequirement(SkillId.TACTICS, 35.0)),
-        requiredItem = TameItemRequirement("rune_tether", 1, consume = true),
-        weakenBelowRatio = 0.55,
-        rarityLabel = CreatureRarity.MYTHIC, companionRole = CompanionRole.MELEE,
-        loreHint = "Shadow-realm prowler demanding strong Magery, Tactics, and a Runed Binding Sigil.",
-    ),
-    EnemyKind.ASH_WYVERN to CreatureTamingSpec(
-        EnemyKind.ASH_WYVERN, "Ashwing Wyvern", isHuman = false, tameable = true,
-        isRanged = true, projectileColor = "#f97316", minTaming = 75.0,
-        supplementalSkills = listOf(SkillRequirement(SkillId.SWORDSMANSHIP, 50.0), SkillRequirement(SkillId.TACTICS, 45.0)),
-        requiredItem = TameItemRequirement("ember_lure", 1, consume = true),
-        weakenBelowRatio = 0.5,
-        rarityLabel = CreatureRarity.MYTHIC, companionRole = CompanionRole.RANGED,
-        loreHint = "Apex cinder-drake. Prove martial prowess, weaken below 50% HP, and offer an Ember-Spice Lure.",
-    ),
-    EnemyKind.GOLEM to CreatureTamingSpec(
-        EnemyKind.GOLEM, "Runed Stone Golem", isHuman = false, tameable = true, minTaming = 78.0,
-        supplementalSkills = listOf(SkillRequirement(SkillId.MINING, 55.0), SkillRequirement(SkillId.BLACKSMITHING, 45.0)),
-        requiredItem = TameItemRequirement("mithril_ingot", 1, consume = true),
-        weakenBelowRatio = 0.5,
-        rarityLabel = CreatureRarity.MYTHIC, companionRole = CompanionRole.MELEE,
-        loreHint = "Ancient forge colossus. Re-key its rune core with a Mithril Ingot once battered.",
-    ),
-    EnemyKind.LICH_LORD to CreatureTamingSpec(
-        EnemyKind.LICH_LORD, "Lich Lord", isHuman = false, tameable = true,
-        isRanged = true, projectileColor = "#c084fc", minTaming = 85.0,
-        supplementalSkills = listOf(SkillRequirement(SkillId.MAGERY, 70.0), SkillRequirement(SkillId.TACTICS, 55.0)),
-        requiredItem = TameItemRequirement("soul_seal", 1, consume = true),
-        weakenBelowRatio = 0.35,
-        rarityLabel = CreatureRarity.APEX, companionRole = CompanionRole.RANGED,
-        loreHint = "Sovereign necromancer. Shatter below 35% HP and bind with a Sovereign Soul-Seal.",
-    ),
-)
+val CREATURE_DEFINITIONS: Map<EnemyKind, CreatureTamingSpec> = EXPANDED_CREATURE_DEFINITIONS
 
 val TAMEABLE_CREATURE_SPECS: List<CreatureTamingSpec> =
     CREATURE_DEFINITIONS.values.filter { it.tameable && !it.isHuman }.sortedBy { it.minTaming }
+
+fun getTameableSpecsByTier(tier: CreatureRarity): List<CreatureTamingSpec> =
+    TAMEABLE_CREATURE_SPECS.filter { it.rarityLabel == tier }
+
+fun getMaxActiveCompanions(tamingSkill: Double): Int =
+    if (tamingSkill >= 50.0) 2 else 1
+
+fun getActiveCompanions(player: PlayerState): List<TamedCompanion> =
+    player.companions.filter { it.active }
 
 fun isHumanCreatureKind(kind: EnemyKind): Boolean =
     CREATURE_DEFINITIONS[kind]?.isHuman ?: (kind == EnemyKind.BANDIT || kind == EnemyKind.BANDIT_ARCHER)
 
 fun getCreatureTamingSpec(enemy: Enemy): CreatureTamingSpec =
-    CREATURE_DEFINITIONS.getValue(enemy.kind)
+    CREATURE_DEFINITIONS[enemy.kind] ?: CREATURE_DEFINITIONS.getValue(EnemyKind.HARE)
 
 fun getCreatureTamingSpec(kind: EnemyKind): CreatureTamingSpec =
-    CREATURE_DEFINITIONS.getValue(kind)
+    CREATURE_DEFINITIONS[kind] ?: CREATURE_DEFINITIONS.getValue(EnemyKind.HARE)
 
 data class TamingCheckResult(
     val canAttempt: Boolean,
@@ -199,7 +42,7 @@ data class TamingCheckResult(
     val successChance: Double,
 )
 
-fun evaluateTamingAttempt(enemy: Enemy, player: PlayerState): TamingCheckResult {
+fun evaluateTamingAttempt(enemy: Enemy, player: PlayerState, requireLureUpfront: Boolean = false): TamingCheckResult {
     val spec = getCreatureTamingSpec(enemy)
     val missing = mutableListOf<String>()
     var shortTag = "Ready"
@@ -223,12 +66,14 @@ fun evaluateTamingAttempt(enemy: Enemy, player: PlayerState): TamingCheckResult 
         }
     }
 
-    spec.requiredItem?.let { reqItem ->
-        val owned = player.inventory.filter { it.templateId == reqItem.templateId }.sumOf { it.quantity }
-        if (owned < reqItem.quantity) {
-            val iName = getItemDisplayName(reqItem.templateId)
-            missing += "${reqItem.quantity}x $iName"
-            if (shortTag == "Ready") shortTag = "Need $iName"
+    if (requireLureUpfront) {
+        spec.requiredItem?.let { reqItem ->
+            val owned = player.inventory.filter { it.templateId == reqItem.templateId }.sumOf { it.quantity }
+            if (owned < reqItem.quantity) {
+                val iName = getItemDisplayName(reqItem.templateId)
+                missing += "${reqItem.quantity}x $iName"
+                if (shortTag == "Ready") shortTag = "Need $iName"
+            }
         }
     }
 
@@ -243,9 +88,9 @@ fun evaluateTamingAttempt(enemy: Enemy, player: PlayerState): TamingCheckResult 
 
     val skillMargin = max(0.0, playerTaming - spec.minTaming)
     val baseChance = when {
-        spec.minTaming <= 15.0 -> 0.78
-        spec.minTaming <= 40.0 -> 0.64
-        else -> 0.52
+        spec.minTaming <= 18.0 -> 0.78
+        spec.minTaming <= 45.0 -> 0.66
+        else -> 0.54
     }
     val hpBonus = (1.0 - hpRatio.coerceIn(0.0, 1.0)) * 0.25
     val successChance = (baseChance + skillMargin * 0.012 + hpBonus).coerceIn(0.45, 0.98)
@@ -253,17 +98,40 @@ fun evaluateTamingAttempt(enemy: Enemy, player: PlayerState): TamingCheckResult 
     return TamingCheckResult(missing.isEmpty(), spec, missing, shortTag, successChance)
 }
 
+/** Picks the best carried bait/lure for a given species during a calming ritual (preferring required/favored bait). */
+fun pickBestBaitForSpec(player: PlayerState, spec: CreatureTamingSpec): Pair<TamingBaitInfo, Boolean>? {
+    val ownedIds = player.inventory.filter { it.quantity > 0 }.map { it.templateId }.toSet()
+    val preferredIds = listOfNotNull(spec.requiredItem?.templateId, spec.favoredBaitId)
+    for (prefId in preferredIds) {
+        if (prefId in ownedIds) {
+            val info = TAMING_BAIT_ITEMS.firstOrNull { it.templateId == prefId }
+                ?: TamingBaitInfo(prefId, getItemDisplayName(prefId), 34.0, 1)
+            return info to true
+        }
+    }
+    val fallback = TAMING_BAIT_ITEMS.lastOrNull { it.templateId in ownedIds } ?: return null
+    return fallback to false
+}
+
 fun createCompanionFromEnemy(
     enemy: Enemy,
     tamingLevel: Double,
     zoneId: BiomeId,
+    favoredBaitBonus: Boolean = false,
 ): TamedCompanion {
     val spec = getCreatureTamingSpec(enemy)
-    val scaleMult = 1.0 + max(0.0, tamingLevel - spec.minTaming) * 0.006
-    val baseHp = max(45.0, (enemy.maxHp * 1.15 * scaleMult).roundToInt().toDouble())
+    val tierMult = when (spec.rarityLabel) {
+        CreatureRarity.COMMON -> 1.00
+        CreatureRarity.WILD -> 1.08
+        CreatureRarity.RARE -> 1.16
+        CreatureRarity.MYTHIC -> 1.24
+        CreatureRarity.APEX -> 1.32
+    }
+    val scaleMult = (1.0 + max(0.0, tamingLevel - spec.minTaming) * 0.006) * tierMult
+    val baseHp = max(48.0, (enemy.maxHp * 1.15 * scaleMult).roundToInt().toDouble())
     val baseDamage = when {
-        enemy.damage > 0.0 -> max(4.0, (enemy.damage * 0.92 * scaleMult).roundToInt().toDouble())
-        spec.companionRole == CompanionRole.SUPPORT -> max(3.0, (4.0 + tamingLevel * 0.08).roundToInt().toDouble())
+        enemy.damage > 0.0 -> max(4.0, (enemy.damage * 0.94 * scaleMult).roundToInt().toDouble())
+        spec.companionRole == CompanionRole.SUPPORT -> max(4.0, (4.0 + tamingLevel * 0.09).roundToInt().toDouble())
         else -> 6.0
     }
 
@@ -278,11 +146,11 @@ fun createCompanionFromEnemy(
         maxHp = baseHp,
         damage = baseDamage,
         speed = max(2.9, enemy.speed * 1.08),
-        attackRange = if (spec.isRanged) max(4.8, enemy.attackRange) else max(1.5, enemy.attackRange),
+        attackRange = if (spec.isRanged) max(5.0, enemy.attackRange) else max(1.5, enemy.attackRange),
         attackCooldown = 0.0,
         stance = CompanionStance.ASSIST,
         active = true,
-        isBoss = enemy.isBoss,
+        isBoss = enemy.isBoss || spec.rarityLabel == CreatureRarity.APEX,
         rarityLabel = spec.rarityLabel,
         companionRole = spec.companionRole,
         isRanged = spec.isRanged,
@@ -294,12 +162,16 @@ fun createCompanionFromEnemy(
         baseDamage = baseDamage,
         level = 1,
         xp = 0.0,
+        bondRank = 1,
+        bondXp = if (favoredBaitBonus) 35.0 else 0.0,
+        awakeningStage = 0,
+        signatureCooldown = 2.0,
     )
 }
 
 fun getDuplicateTameUpgradeChance(existing: TamedCompanion, tamingSkill: Double): Double {
-    val raw = 0.52 + min(0.38, max(0.0, tamingSkill) * 0.0038) - existing.upgradeCount * 0.035
-    return raw.coerceIn(0.25, 0.92)
+    val raw = 0.56 + min(0.36, max(0.0, tamingSkill) * 0.0038) - existing.upgradeCount * 0.03
+    return raw.coerceIn(0.28, 0.95)
 }
 
 data class DuplicateTameResult(
@@ -310,6 +182,7 @@ data class DuplicateTameResult(
     val upgradeChance: Double,
     val tameCount: Int,
     val upgradeCount: Int,
+    val bondRankUp: Boolean,
 )
 
 fun applyDuplicateTameTraining(existing: TamedCompanion, tamingSkill: Double): DuplicateTameResult {
@@ -319,11 +192,12 @@ fun applyDuplicateTameTraining(existing: TamedCompanion, tamingSkill: Double): D
     val baseDmg = existing.baseDamage ?: existing.damage
     existing.tameCount = prevTameCount + 1
 
+    val bondRankUp = awardCompanionBondXp(existing, 45.0)
     val upgradeChance = getDuplicateTameUpgradeChance(existing, tamingSkill)
     val upgraded = Random.nextDouble() < upgradeChance
 
     if (upgraded) {
-        val hpGain = max(5.0, (baseHp * 0.09).roundToInt().toDouble())
+        val hpGain = max(6.0, (baseHp * 0.09).roundToInt().toDouble())
         val dmgGain = if (upgrades % 2 == 0 || baseDmg >= 12.0) max(1.0, (baseDmg * 0.09).roundToInt().toDouble()) else 1.0
         val spdGain = if (existing.bonusSpeed < 1.2 && upgrades % 3 == 2) 0.15 else 0.0
 
@@ -336,11 +210,84 @@ fun applyDuplicateTameTraining(existing: TamedCompanion, tamingSkill: Double): D
         existing.bonusDamage += dmgGain
         existing.bonusSpeed = round2(existing.bonusSpeed + spdGain)
 
-        return DuplicateTameResult(true, hpGain, dmgGain, spdGain, upgradeChance, existing.tameCount, existing.upgradeCount)
+        return DuplicateTameResult(true, hpGain, dmgGain, spdGain, upgradeChance, existing.tameCount, existing.upgradeCount, bondRankUp)
     }
 
-    existing.hp = min(existing.maxHp, existing.hp + max(6.0, (existing.maxHp * 0.15).roundToInt().toDouble()))
-    return DuplicateTameResult(false, 0.0, 0.0, 0.0, upgradeChance, existing.tameCount, upgrades)
+    existing.hp = min(existing.maxHp, existing.hp + max(8.0, (existing.maxHp * 0.2).roundToInt().toDouble()))
+    return DuplicateTameResult(false, 0.0, 0.0, 0.0, upgradeChance, existing.tameCount, upgrades, bondRankUp)
+}
+
+/** Raises companion Bond XP (Rank 1..5). Returns true if Bond Rank increased. */
+fun awardCompanionBondXp(comp: TamedCompanion, amount: Double): Boolean {
+    if (comp.bondRank >= 5) {
+        comp.bondXp = 100.0
+        return false
+    }
+    var rankedUp = false
+    var nextXp = comp.bondXp + amount
+    while (nextXp >= 100.0 && comp.bondRank < 5) {
+        nextXp -= 100.0
+        comp.bondRank += 1
+        rankedUp = true
+        val hpStep = max(5.0, ((comp.baseMaxHp ?: comp.maxHp) * 0.06).roundToInt().toDouble())
+        val dmgStep = max(1.0, ((comp.baseDamage ?: comp.damage) * 0.06).roundToInt().toDouble())
+        comp.maxHp += hpStep
+        comp.hp = min(comp.maxHp, comp.hp + hpStep)
+        comp.damage += dmgStep
+        comp.bonusHp += hpStep
+        comp.bonusDamage += dmgStep
+    }
+    comp.bondXp = if (comp.bondRank >= 5) 100.0 else round1(nextXp)
+    return rankedUp
+}
+
+data class AwakeningRequirement(
+    val nextStage: Int, // 1, 2, or 3
+    val minBondRank: Int,
+    val minTamingSkill: Double,
+    val itemTemplateId: String,
+    val itemQuantity: Int,
+)
+
+fun getAwakeningRequirement(comp: TamedCompanion): AwakeningRequirement? {
+    val nextStage = comp.awakeningStage + 1
+    if (nextStage > 3) return null
+    val spec = getCreatureTamingSpec(comp.kind)
+    val minBond = when (nextStage) {
+        1 -> 2
+        2 -> 3
+        else -> 5
+    }
+    val itemId = when (comp.rarityLabel) {
+        CreatureRarity.COMMON -> if (nextStage == 1) "wild_berries" else "taming_treat"
+        CreatureRarity.WILD -> if (nextStage <= 2) "taming_treat" else "arcane_herb"
+        CreatureRarity.RARE -> if (nextStage == 1) "arcane_herb" else "rune_tether"
+        CreatureRarity.MYTHIC -> if (nextStage <= 2) "rune_tether" else "mithril_ingot"
+        CreatureRarity.APEX -> if (nextStage == 1) "mithril_ingot" else "soul_seal"
+    }
+    val qty = when {
+        comp.rarityLabel == CreatureRarity.APEX && nextStage >= 2 -> 1
+        nextStage == 3 -> 2
+        else -> 1
+    }
+    val reqTaming = max(spec.minTaming, spec.minTaming + (nextStage - 1) * 5.0).coerceAtMost(99.0)
+    return AwakeningRequirement(nextStage, minBond, reqTaming, itemId, qty)
+}
+
+fun canAwakenCompanion(comp: TamedCompanion, player: PlayerState): Pair<Boolean, String> {
+    val req = getAwakeningRequirement(comp) ?: return false to "Max Awakening (★★★)"
+    if (comp.bondRank < req.minBondRank) {
+        return false to "Need Bond Rank ${req.minBondRank}"
+    }
+    val taming = player.skills[SkillId.TAMING] ?: 0.0
+    if (taming < req.minTamingSkill) {
+        return false to "Need Taming ${req.minTamingSkill.toInt()}"
+    }
+    val owned = player.inventory.filter { it.templateId == req.itemTemplateId }.sumOf { it.quantity }
+    if (owned < req.itemQuantity) {
+        return false to "Need ${req.itemQuantity}x ${getItemDisplayName(req.itemTemplateId)}"
+    }
+    return true to "Awaken ★${req.nextStage} (${req.itemQuantity}x ${getItemDisplayName(req.itemTemplateId)})"
 }
 
 data class CompanionPlayerBonus(
@@ -357,41 +304,84 @@ data class CompanionPlayerBonus(
 fun getCompanionPlayerBonuses(comp: TamedCompanion?): CompanionPlayerBonus {
     if (comp == null) return CompanionPlayerBonus(0, 0, 0, 0.0, 0.0, 0.0, 0, "None")
     val lv = max(1, comp.level)
+    val tierScale = when (comp.rarityLabel) {
+        CreatureRarity.COMMON -> 1.00
+        CreatureRarity.WILD -> 1.12
+        CreatureRarity.RARE -> 1.25
+        CreatureRarity.MYTHIC -> 1.40
+        CreatureRarity.APEX -> 1.58
+    }
+    val bondAwakenScale = 1.0 + (comp.bondRank - 1) * 0.07 + comp.awakeningStage * 0.14
+    val mult = tierScale * bondAwakenScale
+
     return when (comp.companionRole) {
         CompanionRole.RANGED -> {
-            val dmg = 1 + floor(lv * 0.75).toInt()
-            val mag = 1 + floor(lv * 0.85).toInt()
-            val crit = min(0.12, round2((1 + floor(lv * 0.65).toInt()) * 0.01))
-            val carry = 6 + lv
+            val dmg = max(1, ((1 + floor(lv * 0.75)) * mult).roundToInt())
+            val mag = max(1, ((1 + floor(lv * 0.85)) * mult).roundToInt())
+            val arm = floor(lv * 0.35 * mult).toInt()
+            val crit = min(0.16, round2((1 + floor(lv * 0.65)) * 0.01 * mult))
+            val carry = ((6 + lv) * (1.0 + comp.awakeningStage * 0.12)).roundToInt()
             CompanionPlayerBonus(
-                dmg, floor(lv * 0.35).toInt(), mag, crit, 0.0, round2(0.15 + lv * 0.12), carry,
+                dmg, arm, mag, crit, 0.0, round2((0.15 + lv * 0.12) * mult), carry,
                 "+$dmg DMG · +$mag MAG · +${(crit * 100).roundToInt()}% CRIT · +$carry lb",
             )
         }
         CompanionRole.SUPPORT -> {
-            val arm = 1 + floor(lv * 0.75).toInt()
-            val mag = 1 + floor(lv * 0.85).toInt()
-            val hpReg = round2(0.35 + lv * 0.25)
-            val mpReg = round2(0.4 + lv * 0.28)
-            val carry = 8 + lv * 2
+            val arm = max(1, ((1 + floor(lv * 0.75)) * mult).roundToInt())
+            val mag = max(1, ((1 + floor(lv * 0.85)) * mult).roundToInt())
+            val dmg = floor(lv * 0.45 * mult).toInt()
+            val hpReg = round2((0.35 + lv * 0.25) * mult)
+            val mpReg = round2((0.40 + lv * 0.28) * mult)
+            val carry = ((8 + lv * 2) * (1.0 + comp.awakeningStage * 0.12)).roundToInt()
             CompanionPlayerBonus(
-                floor(lv * 0.45).toInt(), arm, mag,
-                min(0.08, round2(floor(lv * 0.4).toInt() * 0.01)),
+                dmg, arm, mag,
+                min(0.10, round2(floor(lv * 0.4) * 0.01 * mult)),
                 hpReg, mpReg, carry,
                 "+$arm ARM · +$mag MAG · +$hpReg/s Regen · +$carry lb",
             )
         }
         CompanionRole.MELEE -> {
-            val dmg = 1 + floor(lv * 0.9).toInt()
-            val arm = 1 + floor(lv * 0.65).toInt()
-            val crit = min(0.1, round2(floor(lv * 0.55).toInt() * 0.01))
-            val carry = 10 + lv * 2
+            val dmg = max(1, ((1 + floor(lv * 0.9)) * mult).roundToInt())
+            val arm = max(1, ((1 + floor(lv * 0.65)) * mult).roundToInt())
+            val mag = floor(lv * 0.3 * mult).toInt()
+            val crit = min(0.14, round2(floor(lv * 0.55) * 0.01 * mult))
+            val carry = ((10 + lv * 2) * (1.0 + comp.awakeningStage * 0.12)).roundToInt()
             CompanionPlayerBonus(
-                dmg, arm, floor(lv * 0.3).toInt(), crit, round2(0.15 + lv * 0.1), 0.0, carry,
+                dmg, arm, mag, crit, round2((0.15 + lv * 0.1) * mult), 0.0, carry,
                 "+$dmg DMG · +$arm ARM${if (crit > 0.0) " · +${(crit * 100).roundToInt()}% CRIT" else ""} · +$carry lb",
             )
         }
     }
+}
+
+/** Aggregates passive player bonuses across 1 or 2 active companions (secondary stacks at 65%). */
+fun getCombinedCompanionPlayerBonuses(activeCompanions: List<TamedCompanion>): CompanionPlayerBonus {
+    if (activeCompanions.isEmpty()) return CompanionPlayerBonus(0, 0, 0, 0.0, 0.0, 0.0, 0, "None")
+    if (activeCompanions.size == 1) return getCompanionPlayerBonuses(activeCompanions.first())
+    var dmg = 0; var arm = 0; var mag = 0; var carry = 0
+    var crit = 0.0; var hpReg = 0.0; var mpReg = 0.0
+    activeCompanions.forEachIndexed { idx, comp ->
+        val b = getCompanionPlayerBonuses(comp)
+        val w = if (idx == 0) 1.0 else 0.65
+        dmg += (b.damageBonus * w).roundToInt()
+        arm += (b.armorBonus * w).roundToInt()
+        mag += (b.magicBonus * w).roundToInt()
+        crit += b.critBonus * w
+        hpReg += b.hpRegenBonus * w
+        mpReg += b.mpRegenBonus * w
+        carry += (b.carryBonusLb * w).roundToInt()
+    }
+    crit = min(0.24, round2(crit))
+    hpReg = round2(hpReg)
+    mpReg = round2(mpReg)
+    val parts = buildList {
+        if (dmg > 0) add("+$dmg DMG")
+        if (arm > 0) add("+$arm ARM")
+        if (mag > 0) add("+$mag MAG")
+        if (crit > 0.0) add("+${(crit * 100).roundToInt()}% CRIT")
+        if (carry > 0) add("+$carry lb")
+    }
+    return CompanionPlayerBonus(dmg, arm, mag, crit, hpReg, mpReg, carry, parts.joinToString(" · "))
 }
 
 data class CompanionXpGainResult(
@@ -400,6 +390,7 @@ data class CompanionXpGainResult(
     val newLevel: Int,
     val hpGain: Double,
     val dmgGain: Double,
+    val bondRankUp: Boolean = false,
 )
 
 fun awardActiveCompanionXp(comp: TamedCompanion, playerRawXpGain: Double): CompanionXpGainResult {
@@ -441,7 +432,8 @@ fun awardActiveCompanionXp(comp: TamedCompanion, playerRawXpGain: Double): Compa
 
     comp.level = nextLevel
     comp.xp = round1(nextXp)
-    return CompanionXpGainResult(xpAdded, levelsGained, nextLevel, totalHpGain, totalDmgGain)
+    val bondUp = awardCompanionBondXp(comp, max(0.5, playerRawXpGain * 1.15))
+    return CompanionXpGainResult(xpAdded, levelsGained, nextLevel, totalHpGain, totalDmgGain, bondUp)
 }
 
 // ============================================================
@@ -501,78 +493,30 @@ fun findFishableWaterSpot(
 data class FishingGearAndBaitInfo(
     val rodTier: Int,
     val rodName: String?,
+    val rodTemplateId: String? = null,
     val rodEquipped: Boolean,
     val speedBonus: Double,
     val tierLuckBonus: Double,
+    val trashReduction: Double = 0.0,
     val treasureBonus: Double,
+    val trophyWeightBonus: Double = 0.0,
+    val cursedWard: Boolean = false,
+    val apexBonus: Double = 0.0,
+    val cursedChanceBonus: Double = 0.0,
+    val loreScrollBonus: Double = 0.0,
+    val enemyChanceBonus: Double = 0.0,
+    val familyMultipliers: Map<FishFamily, Double> = emptyMap(),
     val baitId: String?,
     val baitName: String?,
+    val baitQty: Int = 0,
+    val wornAnglerCount: Int = 0,
 )
 
-private data class BaitTierDef(val id: String, val name: String, val speedBonus: Double, val tierLuckBonus: Double, val treasureBonus: Double)
-
-private val BAIT_PRIORITY = listOf(
-    BaitTierDef("lure_mithril", "Mithril Deep-Jig", 0.30, 0.32, 0.15),
-    BaitTierDef("lure_fey", "Luminous Fey-Fly", 0.25, 0.24, 0.10),
-    BaitTierDef("lure_copper", "Copper Spinner Lure", 0.20, 0.16, 0.06),
-    BaitTierDef("bait_grub", "Grub & Berry Bait", 0.15, 0.10, 0.02),
-)
-
-fun getPlayerFishingGearAndBait(player: PlayerState): FishingGearAndBaitInfo {
-    fun matTier(it: GameItem?): Int {
-        if (it?.visuals?.archetype != ItemArchetype.FISHING_ROD) return 0
-        return when (it.visuals.material) {
-            MaterialId.MITHRIL, MaterialId.OBSIDIAN -> 3
-            MaterialId.YEW, MaterialId.STEEL -> 2
-            else -> 1
-        }
-    }
-
-    var bestTier = 0
-    var rodName: String? = null
-    var rodEquipped = false
-
-    val offTier = matTier(player.equipment[EquipSlot.OFFHAND])
-    val wepTier = matTier(player.equipment[EquipSlot.WEAPON])
-    if (offTier >= wepTier && offTier > 0) {
-        bestTier = offTier
-        rodName = player.equipment[EquipSlot.OFFHAND]?.name
-        rodEquipped = true
-    } else if (wepTier > 0) {
-        bestTier = wepTier
-        rodName = player.equipment[EquipSlot.WEAPON]?.name
-        rodEquipped = true
-    }
-
-    for (item in player.inventory) {
-        val t = matTier(item)
-        if (t > bestTier) {
-            bestTier = t
-            rodName = item.name
-            rodEquipped = false
-        }
-    }
-
-    val rodMult = if (rodEquipped) 1.0 else 0.7
-    val rodSpeed = bestTier * 0.09 * rodMult
-    val rodLuck = bestTier * 0.08 * rodMult
-    val rodTreasure = bestTier * 0.035 * rodMult
-
-    val chosenBait = BAIT_PRIORITY.firstOrNull { b ->
-        player.inventory.any { it.templateId == b.id && it.quantity > 0 }
-    }
-
-    return FishingGearAndBaitInfo(
-        rodTier = bestTier,
-        rodName = rodName,
-        rodEquipped = rodEquipped,
-        speedBonus = rodSpeed + (chosenBait?.speedBonus ?: 0.0),
-        tierLuckBonus = rodLuck + (chosenBait?.tierLuckBonus ?: 0.0),
-        treasureBonus = rodTreasure + (chosenBait?.treasureBonus ?: 0.0),
-        baitId = chosenBait?.id,
-        baitName = chosenBait?.name,
-    )
-}
+fun getPlayerFishingGearAndBait(
+    player: PlayerState,
+    weather: WeatherKind = WeatherKind.CLEAR,
+    dayPhase: DayPhase = DayPhase.DAY,
+): FishingGearAndBaitInfo = getEffectiveAnglerLoadout(player, weather, dayPhase)
 
 data class SpawnedEncounterSpec(
     val kind: EnemyKind,
@@ -587,7 +531,15 @@ data class SpawnedEncounterSpec(
     val lootTable: List<String>,
 )
 
-enum class FishingCatchKind { FISH, TREASURE_MAP, SUNKEN_TREASURE, RARE_ENEMY }
+enum class FishingCatchKind {
+    FISH,
+    TRASH,
+    TREASURE_MAP,
+    SUNKEN_TREASURE,
+    LORE_SCROLL,
+    CURSED_CATCH,
+    RARE_ENEMY,
+}
 
 data class FishingCatchResult(
     val kind: FishingCatchKind,
@@ -601,6 +553,8 @@ data class FishingCatchResult(
     val statusMessage: String,
     val colorHex: String,
     val spawnEnemy: SpawnedEncounterSpec? = null,
+    val grantedBuff: TimedBuff? = null,
+    val triggerStorm: Boolean = false,
 )
 
 fun rollFishingCatch(
@@ -609,21 +563,116 @@ fun rollFishingCatch(
     zoneId: BiomeId,
     dayPhase: DayPhase,
     gear: FishingGearAndBaitInfo,
+    knownChronicles: List<String> = emptyList(),
 ): FishingCatchResult {
     val lv = fishingLevel.coerceIn(0.0, 100.0)
-    val enemyChance = (if (lv >= 20) 0.015 else 0.006) + lv * 0.0004 +
-        when (gear.baitId) {
-            "lure_mithril" -> 0.025
-            "lure_fey" -> 0.01
-            else -> 0.0
-        }
+    val isDark = dayPhase == DayPhase.DUSK || dayPhase == DayPhase.NIGHT
 
+    // 1. Cursed / Haunted Sunken Catches (interactive surprises!)
+    val baseCursed = (if (lv >= 15) 0.018 else 0.005) + (if (isDark) 0.014 else 0.0) +
+        (if (zoneId == BiomeId.RUINS || zoneId == BiomeId.COAST) 0.012 else 0.0) + gear.cursedChanceBonus
+    if (Random.nextDouble() < baseCursed.coerceAtMost(0.24)) {
+        val cursedId = when {
+            lv >= 70 -> listOf("cursed_abyssal_orb", "cursed_mariners_bell").random()
+            lv >= 40 -> listOf("cursed_mariners_bell", "cursed_wailing_amphora").random()
+            else -> listOf("cursed_barnacle_idol", "cursed_wailing_amphora").random()
+        }
+        val curio = createItemFromTemplate(cursedId, 1)
+        val bonusItems = mutableListOf(curio)
+        if (lv >= 35 && Random.nextDouble() < 0.55) {
+            bonusItems += createItemFromTemplate("ectoplasm", 1)
+        }
+        val surpriseRoll = Random.nextDouble()
+        val tier = when { lv >= 75 -> 5; lv >= 55 -> 4; lv >= 35 -> 3; else -> 2 }
+        return when {
+            surpriseRoll < 0.38 -> {
+                val spec = SpawnedEncounterSpec(
+                    kind = if (zoneId == BiomeId.COAST) EnemyKind.TIDE_DRAKE else EnemyKind.SKELETON,
+                    name = if (lv >= 60) "Drowned Abyss-Wraith" else "Haunted Mariner Shade",
+                    hp = (78 + lv * 0.72).roundToInt().toDouble(),
+                    damage = (13 + lv * 0.14).roundToInt().toDouble(),
+                    speed = 2.85,
+                    disposition = CreatureDisposition.HOSTILE,
+                    isRanged = zoneId == BiomeId.COAST,
+                    attackRange = if (zoneId == BiomeId.COAST) 4.8 else 1.6,
+                    goldDrop = (28 + lv.roundToInt() / 2) to (52 + lv.roundToInt()),
+                    lootTable = listOf("ectoplasm", "relic_valenford_doubloon", "lure_siren_chum", "sunken_lockbox"),
+                )
+                FishingCatchResult(
+                    kind = FishingCatchKind.CURSED_CATCH,
+                    tier = tier,
+                    xpGain = round2(1.45 + lv * 0.018),
+                    gold = 0,
+                    fame = 12,
+                    items = bonusItems,
+                    title = "Haunted Catch: ${curio.name}",
+                    floatText = "Haunted: ${curio.name}!",
+                    statusMessage = "An eerie chill grips your line! You haul up ${curio.name} — a ${spec.name} rises from the deep!",
+                    colorHex = "#a855f7",
+                    spawnEnemy = spec,
+                    triggerStorm = Random.nextDouble() < 0.45,
+                )
+            }
+            surpriseRoll < 0.74 || gear.cursedWard -> {
+                val buff = TimedBuff(
+                    id = "buff_abyssal_fortune_${System.nanoTime()}",
+                    kind = BuffKind.ABYSSAL_FORTUNE,
+                    label = "Abyssal Fortune",
+                    color = "#38bdf8",
+                    remainingSec = 180.0,
+                    durationSec = 180.0,
+                    summary = "+25% Rare/Apex Fish & +20% Sunken Treasure Odds (3m)",
+                )
+                FishingCatchResult(
+                    kind = FishingCatchKind.CURSED_CATCH,
+                    tier = tier,
+                    xpGain = round2(1.25 + lv * 0.016),
+                    gold = 16 + tier * 10,
+                    fame = 10,
+                    items = bonusItems,
+                    title = "Abyssal Blessing: ${curio.name}",
+                    floatText = "Abyssal Fortune!",
+                    statusMessage = "You reel in ${curio.name}${if (gear.cursedWard) " — your runed rod purifies its hex" else ""} and gain Abyssal Fortune (+25% Rare Fish & +20% Sunken Treasure)!",
+                    colorHex = "#38bdf8",
+                    grantedBuff = buff,
+                )
+            }
+            else -> {
+                val hex = TimedBuff(
+                    id = "buff_sirens_hex_${System.nanoTime()}",
+                    kind = BuffKind.SIRENS_HEX,
+                    label = "Siren's Hex",
+                    color = "#c084fc",
+                    remainingSec = 150.0,
+                    durationSec = 150.0,
+                    summary = "+16% Haunted & +10% Apex Abyssal Fish, -4 Armor (2.5m)",
+                )
+                FishingCatchResult(
+                    kind = FishingCatchKind.CURSED_CATCH,
+                    tier = tier,
+                    xpGain = round2(1.35 + lv * 0.017),
+                    gold = 22 + tier * 12,
+                    fame = 12,
+                    items = bonusItems,
+                    title = "Cursed Catch: ${curio.name}",
+                    floatText = "Siren's Hex!",
+                    statusMessage = "${curio.name} whispers from the foam! Siren's Hex grips you (-4 Armor, but Abyssal & Haunted fish surge to your hook)!",
+                    colorHex = "#c084fc",
+                    grantedBuff = hex,
+                    triggerStorm = true,
+                )
+            }
+        }
+    }
+
+    // 2. Aquatic Rare Monster Encounter
+    val enemyChance = (if (lv >= 20) 0.014 else 0.005) + lv * 0.00035 + gear.enemyChanceBonus
     if (Random.nextDouble() < enemyChance) {
         val spec = when (zoneId) {
             BiomeId.VALENFORD -> SpawnedEncounterSpec(
                 EnemyKind.CRAB, "Giant Snapping River-Crab",
                 (52 + lv * 0.45).roundToInt().toDouble(), (9 + lv * 0.1).roundToInt().toDouble(), 2.5,
-                CreatureDisposition.HOSTILE, false, 1.5, 18 to 36, listOf("fish_pike", "fish_trout", "copper_ingot", "treasure_map"),
+                CreatureDisposition.HOSTILE, false, 1.5, 18 to 36, listOf("fish_pike", "fish_trout", "copper_ingot", "bottled_treasure_map"),
             )
             BiomeId.WOODS -> SpawnedEncounterSpec(
                 EnemyKind.JELLY_WISP, "Luminous Brook-Wisp",
@@ -633,104 +682,166 @@ fun rollFishingCatch(
             BiomeId.IRONCRAG -> SpawnedEncounterSpec(
                 EnemyKind.CRAB, "Iron-Shell Mire-Crab",
                 (82 + lv * 0.6).roundToInt().toDouble(), (14 + lv * 0.14).roundToInt().toDouble(), 2.45,
-                CreatureDisposition.HOSTILE, false, 1.5, 28 to 50, listOf("iron_ore", "fish_cinderloach", "steel_ingot", "treasure_map"),
+                CreatureDisposition.HOSTILE, false, 1.5, 28 to 50, listOf("iron_ore", "fish_cinderloach", "steel_ingot", "sunken_lockbox"),
             )
             BiomeId.COAST -> SpawnedEncounterSpec(
                 EnemyKind.TIDE_DRAKE, "Reef-Tide Drake",
                 (88 + lv * 0.65).roundToInt().toDouble(), (15 + lv * 0.15).roundToInt().toDouble(), 3.05,
-                CreatureDisposition.HOSTILE, true, 5.0, 30 to 56, listOf("fish_snapper", "fish_reefeel", "silken_snare", "treasure_map"),
+                CreatureDisposition.HOSTILE, true, 5.0, 30 to 56, listOf("fish_snapper", "fish_reefeel", "lure_sardine_plug", "sunken_sea_chest"),
             )
             BiomeId.CALDERA -> SpawnedEncounterSpec(
                 EnemyKind.EMBER_SALAMANDER, "Thermal Oasis Salamander",
                 (108 + lv * 0.7).roundToInt().toDouble(), (19 + lv * 0.16).roundToInt().toDouble(), 3.15,
-                CreatureDisposition.HOSTILE, true, 5.2, 36 to 68, listOf("wyvern_scale", "fish_cinderloach", "obsidian_shard", "ember_lure"),
+                CreatureDisposition.HOSTILE, true, 5.2, 36 to 68, listOf("wyvern_scale", "fish_cinderloach", "obsidian_shard", "lure_cinder_spoon"),
             )
             BiomeId.RUINS -> SpawnedEncounterSpec(
                 EnemyKind.SKELETON, "Drowned Crypt-Knight",
                 (112 + lv * 0.75).roundToInt().toDouble(), (20 + lv * 0.16).roundToInt().toDouble(), 2.95,
-                CreatureDisposition.HOSTILE, false, 1.6, 40 to 74, listOf("ectoplasm", "fish_abyssray", "mithril_ingot", "treasure_map"),
+                CreatureDisposition.HOSTILE, false, 1.6, 40 to 74, listOf("ectoplasm", "fish_abyssray", "mithril_ingot", "sunken_abyssal_coffer"),
             )
         }
         val bonusFish = createItemFromTemplate(if (lv >= 50) "fish_reefeel" else "fish_pike", 1)
-        val tier = when { lv >= 75 -> 4; lv >= 50 -> 3; lv >= 25 -> 2; else -> 1 }
+        val tier = when { lv >= 80 -> 5; lv >= 60 -> 4; lv >= 40 -> 3; lv >= 20 -> 2; else -> 1 }
         return FishingCatchResult(
-            FishingCatchKind.RARE_ENEMY, tier, round2(1.1 + lv * 0.015), 0, 8, listOf(bonusFish),
+            FishingCatchKind.RARE_ENEMY, tier, round2(1.15 + lv * 0.015), 0, 8, listOf(bonusFish),
             "Hooked ${spec.name}!", "Hooked: ${spec.name}!",
             "Your line thrashes violently—a ${spec.name} surges onto the bank!", "#ef4444", spec,
         )
     }
 
-    val mapChance = (if (lv >= 15) 0.018 else 0.005) + lv * 0.00095 + cartographyLevel * 0.00035 + gear.treasureBonus * 0.55
-    if (Random.nextDouble() < mapChance) {
-        val mapItem = createItemFromTemplate("treasure_map", 1)
+    // 3. Rare Sunken Lore Scrolls (prefer undiscovered scrolls first!)
+    val undiscoveredScrolls = SUNKEN_SCROLL_CHRONICLES.entries.filter { (_, pair) -> pair.first !in knownChronicles }
+    val scrollChance = (if (undiscoveredScrolls.isNotEmpty()) 0.016 else 0.005) + gear.loreScrollBonus + gear.treasureBonus * 0.12
+    if (Random.nextDouble() < scrollChance.coerceAtMost(0.11)) {
+        val scrollId = if (undiscoveredScrolls.isNotEmpty()) undiscoveredScrolls.random().key else SUNKEN_SCROLL_CHRONICLES.keys.random()
+        val scrollItem = createItemFromTemplate(scrollId, 1)
+        return FishingCatchResult(
+            FishingCatchKind.LORE_SCROLL, 3, round2(1.15 + lv * 0.012),
+            12, 10, listOf(scrollItem),
+            "Sunken Lore Scroll", "Fished: ${scrollItem.name}!",
+            "You pull up a watertight bronze scroll-case holding ${scrollItem.name}! Read it from your Pack to add it to your Journal.",
+            "#f59e0b",
+        )
+    }
+
+    // 4. Rare Bottled Treasure Maps
+    val mapChance = (if (lv >= 12) 0.018 else 0.006) + lv * 0.0008 + cartographyLevel * 0.00035 + gear.treasureBonus * 0.45
+    if (Random.nextDouble() < mapChance.coerceAtMost(0.15)) {
+        val bottle = createItemFromTemplate("bottled_treasure_map", 1)
         return FishingCatchResult(
             FishingCatchKind.TREASURE_MAP, if (lv >= 60) 3 else 2, round2(1.05 + lv * 0.012),
-            (8 + lv * 0.2).roundToInt(), 10, listOf(mapItem),
-            "Bottle & Treasure Map", "Reeled in: Weathered Treasure Map!",
-            "You haul up a wax-sealed bottle containing a Weathered Treasure Map!", "#fbbf24",
+            (8 + lv * 0.2).roundToInt(), 10, listOf(bottle),
+            "Bottled Treasure Map", "Reeled in: Bottled Treasure Map!",
+            "You haul up a wax-sealed bottle containing a charted Treasure Map! Open it in your Pack.",
+            "#fbbf24",
         )
     }
 
-    val sunkenChance = 0.025 + lv * 0.0014 + gear.treasureBonus
+    // 5. Tiered Sunken Chests, Ancient Coins & Relics
+    val sunkenChance = (0.032 + lv * 0.0012 + gear.treasureBonus).coerceAtMost(0.32)
     if (Random.nextDouble() < sunkenChance) {
-        val t = when { lv >= 65 -> 3; lv >= 30 -> 2; else -> 1 }
-        val gold = (when (t) { 3 -> 58; 2 -> 34; else -> 18 }) + Random.nextInt(18 * t) + (lv * 0.45).roundToInt()
-        val items = mutableListOf<GameItem>()
-        val matPool = when (t) {
-            3 -> listOf("mithril_ingot", "obsidian_shard", "fey_dust", "ectoplasm", "lure_mithril")
-            2 -> listOf("iron_ingot", "steel_ingot", "yew_timber", "lure_fey", "healing_potion")
-            else -> listOf("copper_ingot", "oak_timber", "lure_copper", "mana_potion")
+        val chestTier = when {
+            lv >= 75 && Random.nextDouble() < 0.42 + gear.treasureBonus -> 4
+            lv >= 50 && Random.nextDouble() < 0.52 + gear.treasureBonus -> 3
+            lv >= 22 && Random.nextDouble() < 0.65 + gear.treasureBonus -> 2
+            else -> 1
         }
-        items += createItemFromTemplate(matPool.random(), 1)
-        var relicName = ""
-        if (lv >= 30 && Random.nextDouble() < 0.35 + lv * 0.004) {
-            val matOpts = if (t == 3) setOf(MaterialId.MITHRIL, MaterialId.STEEL, MaterialId.YEW) else setOf(MaterialId.IRON, MaterialId.COPPER, MaterialId.OAK, MaterialId.LEATHER)
-            val cands = FORGE_BLUEPRINTS.filter { bp -> bp.allowedMaterials.any { it in matOpts } }
-            if (cands.isNotEmpty()) {
-                val bp = cands.random()
-                val matId = bp.allowedMaterials.filter { it in matOpts }.random()
-                val relic = rollCraftedEquipment(
-                    bp, matId, if (Random.nextDouble() < 0.35) VisualStyle.RUNED else VisualStyle.CLASSIC,
-                    TrimStyle.GOLD, "#0284c7", min(100.0, lv + 10.0), "Sunken Depths",
-                ).item
-                relic.description = "Barnacle-worn relic salvaged while fishing. ${relic.description}"
-                items += relic
-                relicName = " + ${relic.name}"
-            }
+        val chestId = when (chestTier) {
+            4 -> "sunken_abyssal_coffer"
+            3 -> "sunken_sea_chest"
+            2 -> "sunken_lockbox"
+            else -> "sunken_crate"
         }
+        val chestItem = createItemFromTemplate(chestId, 1)
+        val bonusItems = mutableListOf(chestItem)
+        val bonusCoin = if (Random.nextDouble() < 0.40 + gear.treasureBonus) {
+            createItemFromTemplate("relic_valenford_doubloon", Random.nextInt(1, 3)).also { bonusItems += it }
+        } else null
+        val extraText = if (bonusCoin != null) " + ${bonusCoin.quantity}x ${bonusCoin.name}" else ""
         return FishingCatchResult(
-            FishingCatchKind.SUNKEN_TREASURE, t, round2(0.95 + t * 0.25), gold, 6 * t, items,
-            "Sunken Coffer", "Sunken Coffer: +${gold}g$relicName!",
-            "You snag a waterlogged coffer holding ${gold}g, ${items[0].name}$relicName!", "#38bdf8",
+            FishingCatchKind.SUNKEN_TREASURE, chestTier, round2(0.95 + chestTier * 0.28),
+            0, 5 * chestTier, bonusItems,
+            chestItem.name, "Snagged ${chestItem.name}!",
+            "You haul up a ${chestItem.name}$extraText! Open the chest from your Pack to claim its sunken loot.",
+            "#38bdf8",
         )
     }
 
-    val nightBonus = if (dayPhase == DayPhase.DUSK || dayPhase == DayPhase.NIGHT) 0.08 else 0.0
+    // 6. Salvageable Trash & Junk (higher at low level / bare hook, drops sharply with skill, rods, waders, lures)
+    val baseTrashChance = max(0.03, 0.22 - lv * 0.0016)
+    val trashChance = (baseTrashChance * (1.0 - gear.trashReduction)).coerceIn(0.015, 0.24)
+    if (Random.nextDouble() < trashChance) {
+        val trashId = FISHING_TRASH_IDS.random()
+        val trashItem = createItemFromTemplate(trashId, 1)
+        return FishingCatchResult(
+            FishingCatchKind.TRASH, 1, round2(0.28 + lv * 0.002),
+            0, 0, listOf(trashItem),
+            trashItem.name, "Snagged ${trashItem.name}",
+            "Your hook snags a ${trashItem.name}. Salvage it in Field Craft for materials or sell it as junk.",
+            "#94a3b8",
+        )
+    }
+
+    // 7. Expanded 5-Tier Weighted Fish Catch Roll (30 Species)
+    val nightBonus = if (isDark) 0.07 else 0.0
     val luck = gear.tierLuckBonus + nightBonus
     var fishTier = 1
-    if (lv >= 75 && Random.nextDouble() < min(0.45, 0.14 + (lv - 75) * 0.008 + luck * 0.45)) fishTier = 4
-    else if (lv >= 50 && Random.nextDouble() < min(0.55, 0.22 + (lv - 50) * 0.007 + luck * 0.5)) fishTier = 3
-    else if (lv >= 25 && Random.nextDouble() < min(0.7, 0.36 + (lv - 25) * 0.008 + luck * 0.55)) fishTier = 2
-
-    val pool = when (fishTier) {
-        4 -> if (zoneId == BiomeId.COAST || zoneId == BiomeId.RUINS) listOf("fish_abyssray", "fish_sturgeon", "fish_astralkoi") else listOf("fish_sturgeon", "fish_astralkoi", "fish_abyssray")
-        3 -> when (zoneId) {
-            BiomeId.CALDERA, BiomeId.IRONCRAG -> listOf("fish_cinderloach", "fish_moonbass", "fish_reefeel")
-            BiomeId.COAST -> listOf("fish_reefeel", "fish_moonbass", "fish_cinderloach")
-            else -> listOf("fish_moonbass", "fish_reefeel", "fish_cinderloach")
-        }
-        2 -> if (zoneId == BiomeId.COAST) listOf("fish_snapper", "fish_pike", "fish_carp") else listOf("fish_pike", "fish_carp", "fish_snapper")
-        else -> listOf("fish_minnow", "fish_trout", "fish_sunfish")
+    if (lv >= 80 && Random.nextDouble() < min(0.42, 0.10 + (lv - 80) * 0.008 + luck * 0.32 + gear.apexBonus)) {
+        fishTier = 5
+    } else if (lv >= 60 && Random.nextDouble() < min(0.50, 0.16 + (lv - 60) * 0.007 + luck * 0.42)) {
+        fishTier = 4
+    } else if (lv >= 40 && Random.nextDouble() < min(0.58, 0.22 + (lv - 40) * 0.007 + luck * 0.48)) {
+        fishTier = 3
+    } else if (lv >= 20 && Random.nextDouble() < min(0.68, 0.34 + (lv - 20) * 0.008 + luck * 0.52)) {
+        fishTier = 2
     }
-    val pickedId = pool.random()
-    val qty = if (fishTier == 1 && Random.nextDouble() < min(0.4, 0.1 + lv * 0.004)) 2 else 1
-    val fishItem = createItemFromTemplate(pickedId, qty)
-    val tierColor = when (fishTier) { 4 -> "#c084fc"; 3 -> "#38bdf8"; 2 -> "#34d399"; else -> "#93c5fd" }
+
+    val eligibleInTier = EXPANDED_FISH_SPECIES.filter { it.tier == fishTier && it.minFishingLevel <= lv + 2 }
+    val candidates = eligibleInTier.ifEmpty {
+        EXPANDED_FISH_SPECIES.filter { it.tier <= fishTier && it.minFishingLevel <= lv + 2 }
+            .ifEmpty { EXPANDED_FISH_SPECIES.filter { it.tier == 1 } }
+    }
+
+    // Weighted selection using Biome affinity, Time-of-Day window, and Lure/Gear Fish-Family modifiers!
+    val weighted = candidates.map { sp ->
+        var w = 1.0
+        if (zoneId in sp.preferredBiomes) w *= 2.4 else w *= 0.65
+        if (sp.preferredPhases.isEmpty() || dayPhase in sp.preferredPhases) w *= 1.35 else w *= 0.72
+        w *= (gear.familyMultipliers[sp.family] ?: 1.0)
+        sp to w
+    }
+    val totalWeight = weighted.sumOf { it.second }
+    var roll = Random.nextDouble() * totalWeight
+    var chosen = weighted.last().first
+    for ((sp, w) in weighted) {
+        roll -= w
+        if (roll <= 0.0) {
+            chosen = sp
+            break
+        }
+    }
+
+    val qty = if (chosen.tier == 1 && Random.nextDouble() < min(0.42, 0.10 + lv * 0.004)) 2 else 1
+    val fishItem = createItemFromTemplate(chosen.templateId, qty)
+    val tierColor = when (chosen.tier) {
+        5 -> "#fbbf24"
+        4 -> "#c084fc"
+        3 -> "#38bdf8"
+        2 -> "#34d399"
+        else -> "#93c5fd"
+    }
+    val tierLabel = when (chosen.tier) {
+        5 -> "Apex Tier V"
+        4 -> "Mythic Tier IV"
+        3 -> "Rare Tier III"
+        2 -> "Wild Tier II"
+        else -> "Tier I"
+    }
     return FishingCatchResult(
-        FishingCatchKind.FISH, fishTier, round2(0.45 + fishTier * 0.28), 0,
-        if (fishTier >= 3) fishTier else 0, listOf(fishItem),
+        FishingCatchKind.FISH, chosen.tier, round2(0.45 + chosen.tier * 0.30), 0,
+        if (chosen.tier >= 3) chosen.tier * 2 else 0, listOf(fishItem),
         fishItem.name, "Caught ${if (qty > 1) "${qty}x " else ""}${fishItem.name}!",
-        "Landed ${if (qty > 1) "${qty}x " else ""}${fishItem.name} (Tier $fishTier Catch).", tierColor,
+        "Landed ${if (qty > 1) "${qty}x " else ""}${fishItem.name} ($tierLabel · ${chosen.family.label}).", tierColor,
     )
 }
 
@@ -741,22 +852,28 @@ data class FishSpeciesMeta(
     val minWeightLb: Double,
     val maxWeightLb: Double,
     val regions: String,
+    val family: FishFamily = FishFamily.STREAM,
+    val minFishingLevel: Int = 0,
+    val activeWindowLabel: String = "All Hours",
+    val recommendedLure: String = "Grub & Berry Bait",
+    val loreNote: String = "",
 )
 
-val FISHING_COMPENDIUM_SPECIES: List<FishSpeciesMeta> = listOf(
-    FishSpeciesMeta("fish_minnow", "Silverwind Minnow", 1, 0.2, 0.9, "All fresh streams"),
-    FishSpeciesMeta("fish_trout", "Brook Trout", 1, 0.8, 3.4, "Valenford & Woods"),
-    FishSpeciesMeta("fish_sunfish", "Spotted Sunfish", 1, 0.5, 2.2, "Valenford & Coast"),
-    FishSpeciesMeta("fish_pike", "River Pike", 2, 2.8, 11.5, "Woods & Ironcrag"),
-    FishSpeciesMeta("fish_snapper", "Coastal Snapper", 2, 2.2, 9.8, "Sunlit Coast"),
-    FishSpeciesMeta("fish_carp", "Amber Carp", 2, 3.0, 13.0, "Valenford & Woods"),
-    FishSpeciesMeta("fish_moonbass", "Moonscale Bass", 3, 4.5, 16.5, "Woods, Coast & Ruins"),
-    FishSpeciesMeta("fish_reefeel", "Crimson Reef-Eel", 3, 3.8, 18.2, "Sunlit Coast"),
-    FishSpeciesMeta("fish_cinderloach", "Cinder-Fin Loach", 3, 3.2, 14.4, "Ironcrag & Caldera"),
-    FishSpeciesMeta("fish_sturgeon", "Gilded Leviathan Sturgeon", 4, 16.0, 58.0, "Deep Rivers & Coast"),
-    FishSpeciesMeta("fish_astralkoi", "Astral Koi", 4, 9.0, 32.0, "Sacred Springs & Ruins"),
-    FishSpeciesMeta("fish_abyssray", "Obsidian Abyss-Ray", 4, 18.0, 64.0, "Deep Coast & Ruins"),
-)
+val FISHING_COMPENDIUM_SPECIES: List<FishSpeciesMeta> = EXPANDED_FISH_SPECIES.map {
+    FishSpeciesMeta(
+        templateId = it.templateId,
+        name = it.name,
+        tier = it.tier,
+        minWeightLb = it.minWeightLb,
+        maxWeightLb = it.maxWeightLb,
+        regions = it.regions,
+        family = it.family,
+        minFishingLevel = it.minFishingLevel,
+        activeWindowLabel = it.activeWindowLabel,
+        recommendedLure = it.recommendedLure,
+        loreNote = it.loreNote,
+    )
+}
 
 data class FishingMilestoneDef(
     val speciesGoal: Int,
@@ -768,17 +885,21 @@ data class FishingMilestoneDef(
 )
 
 val FISHING_MILESTONES: List<FishingMilestoneDef> = listOf(
-    FishingMilestoneDef(3, "River Apprentice", 45, 20, "lure_copper", 3),
-    FishingMilestoneDef(6, "Coastline Journeyman", 95, 40, "lure_fey", 3),
-    FishingMilestoneDef(9, "Deepwater Artisan", 160, 75, "lure_mithril", 4),
-    FishingMilestoneDef(12, "Grandmaster Angler of Valenford", 320, 150, "angler_crown_chowder", 3),
+    FishingMilestoneDef(3, "River Apprentice", 45, 20, "lure_cricket_paste", 4),
+    FishingMilestoneDef(6, "Brook Journeyman", 95, 40, "lure_copper", 4),
+    FishingMilestoneDef(10, "Coastline Castmaster", 160, 70, "lure_sardine_plug", 4),
+    FishingMilestoneDef(15, "Deepwater Salvager", 240, 110, "lure_magnet_hook", 4),
+    FishingMilestoneDef(20, "Mythic Tide-Tracker", 360, 165, "lure_mithril", 4),
+    FishingMilestoneDef(25, "Abyssal Sovereign", 520, 240, "lure_astral_star", 4),
+    FishingMilestoneDef(30, "Grandmaster Angler of Valenford", 850, 400, "angler_crown_chowder", 5),
 )
 
-fun rollFishCatchWeightLb(templateId: String, fishingLevel: Double): Double {
+fun rollFishCatchWeightLb(templateId: String, fishingLevel: Double, trophyWeightBonus: Double = 0.0): Double {
     val meta = FISHING_COMPENDIUM_SPECIES.firstOrNull { it.templateId == templateId } ?: return 1.0
-    val skillBoost = min(0.45, max(0.0, fishingLevel) * 0.0045)
-    val roll = min(1.0, Random.nextDouble().pow(1.15 - skillBoost))
+    val skillBoost = min(0.58, max(0.0, fishingLevel) * 0.0042 + trophyWeightBonus * 0.65)
+    val roll = min(1.0, Random.nextDouble().pow(max(0.45, 1.15 - skillBoost)))
     return round1(meta.minWeightLb + (meta.maxWeightLb - meta.minWeightLb) * roll)
 }
 
 fun createInitialFishingStats(): FishingStats = FishingStats()
+

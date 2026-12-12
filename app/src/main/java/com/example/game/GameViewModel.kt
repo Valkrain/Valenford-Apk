@@ -118,7 +118,16 @@ data class GameUiSnapshot(
     val activeSpellId: SpellId = SpellId.SPARK_DART,
     val knownSpells: List<SpellId> = emptyList(),
     val pinnedSpells: List<SpellId> = emptyList(),
+    val quickSpellSlots: List<SpellId?> = listOf(null, null, null),
+    val hintedSpells: List<SpellId> = emptyList(),
+    val hasArcaneFocus: Boolean = false,
+    val equippedFocusName: String? = null,
+    val equippedFocusPerkBadge: String? = null,
+    val attackCooldown: Double = 0.0,
     val activeCompanion: TamedCompanion? = null,
+    val activeCompanions: List<TamedCompanion> = emptyList(),
+    val maxActiveCompanions: Int = 1,
+    val activeTaming: ActiveTamingSession? = null,
     val questsCompletedCount: Int = 0,
     val activeBuffs: List<TimedBuff> = emptyList(),
     val carryWeightLb: Double = 0.0,
@@ -138,7 +147,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val _themeTokens = MutableStateFlow(SettingsManager.computeThemeTokens(_settings.value))
     val themeTokens: StateFlow<UiThemeTokens> = _themeTokens.asStateFlow()
 
-    private var screen: ScreenMode = ScreenMode.TITLE
+    private var hasSavedGame: Boolean = SaveRepository.hasSave(appContext)
+    private var screen: ScreenMode = if (!hasSavedGame && !SaveRepository.hasSeenOpeningCutscene(appContext)) {
+        ScreenMode.CUTSCENE
+    } else {
+        ScreenMode.TITLE
+    }
+    private var cutsceneReturnToPlaying: Boolean = false
     private var activeModal: ActiveModal = ActiveModal.NONE
     private var characterTab: CharacterTab = CharacterTab.STATS
     private var forgeTab: ForgeTab = ForgeTab.FORGE
@@ -147,7 +162,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private var activeDialogueNpc: NPC? = null
     private var dialogueNodeId: String = "root"
     private var trackedSkill: SkillId = SaveRepository.loadTrackedSkill(appContext)
-    private var hasSavedGame: Boolean = SaveRepository.hasSave(appContext)
     private var lastProximity: ProximitySnapshot = ProximitySnapshot()
     private var inputDx: Double = 0.0
     private var inputDy: Double = 0.0
@@ -186,6 +200,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         override fun onOpenBountyBoard() {
+            if (session.player.contracts.isEmpty()) {
+                handleRefreshContracts(session)
+            }
             characterTab = CharacterTab.QUESTS
             activeModal = ActiveModal.CHARACTER
             emitUiNow()
@@ -210,8 +227,15 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         runCatching {
-            sfx.setScreenSilent(true)
+            sfx.setScreenSilent(false)
             applyAudioSettings(_settings.value)
+            sfx.warmUp()
+            if (screen == ScreenMode.CUTSCENE) {
+                sfx.stopMusic()
+                sfx.stopAmbience()
+            } else if (_settings.value.musicEnabled) {
+                sfx.startMusic()
+            }
         }
         emitUiNow()
     }
@@ -253,7 +277,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         sfx.click()
     }
 
-    fun startNewGame(appearance: CharacterAppearance, playCutscene: Boolean = true) {
+    fun startNewGame(appearance: CharacterAppearance) {
         session.world = generateWorld().toMutableMap()
         session.player = createFreshPlayer(appearance)
         session.currentZone = BiomeId.VALENFORD
@@ -275,6 +299,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         session.weather = WeatherKind.CLEAR
         session.cameraZoom = 1.0
         session.cameraRot = 0
+        session.lastRandomEventDay = 0
+        session.randomEventAttemptedDay = 0
+        session.scheduledEventTod = -1.0
+        session.lastCartographyEventDay = 0
+        session.lastSurveyFindAt = 0L
         session.lockedEnemyId = null
         session.fishingPhase = "idle"
         session.partitions.clear()
@@ -295,18 +324,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             session.player.y.roundToInt(),
             getCartographyRevealRadius(session.player.skills[SkillId.CARTOGRAPHY] ?: 0.0),
         )
-        setStatus(session, "Welcome to Valenford, ${appearance.name}! Explore the square, craft gear, or speak with Master Torin.")
+        setStatus(session, "Welcome to Valenford, ${appearance.name}! Explore the square, craft gear, or speak with townsfolk.")
 
-        pendingIntroOnStart = true
+        pendingIntroOnStart = false
         activeModal = ActiveModal.NONE
+        SaveRepository.markOpeningCutsceneSeen(appContext)
         saveGame(silent = true)
         hasSavedGame = true
-
-        if (playCutscene) {
-            enterCutsceneMode()
-        } else {
-            enterPlayingMode(showIntroIfPending = true)
-        }
+        enterPlayingMode(showIntroIfPending = true)
     }
 
     fun continueSavedGame(): Boolean {
@@ -327,19 +352,34 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         emitUiNow()
     }
 
-    private fun enterCutsceneMode() {
+    private fun enterCutsceneMode(returnToPlaying: Boolean = false) {
         simJob?.cancel()
         simJob = null
+        cutsceneReturnToPlaying = returnToPlaying
         screen = ScreenMode.CUTSCENE
         sfx.setScreenSilent(false)
         sfx.stopMusic()
         sfx.stopAmbience()
+        sfx.warmUp()
         emitUiNow()
     }
 
     fun finishCutscene() {
-        enterPlayingMode(showIntroIfPending = pendingIntroOnStart)
-        pendingIntroOnStart = false
+        SaveRepository.markOpeningCutsceneSeen(appContext)
+        if (cutsceneReturnToPlaying) {
+            cutsceneReturnToPlaying = false
+            enterPlayingMode(showIntroIfPending = pendingIntroOnStart)
+            pendingIntroOnStart = false
+        } else {
+            screen = ScreenMode.TITLE
+            activeModal = ActiveModal.NONE
+            sfx.setScreenSilent(false)
+            sfx.stopAmbience()
+            if (_settings.value.musicEnabled) {
+                sfx.startMusic()
+            }
+            emitUiNow()
+        }
     }
 
     private fun enterPlayingMode(showIntroIfPending: Boolean) {
@@ -363,7 +403,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         activeModal = ActiveModal.NONE
         inputDx = 0.0
         inputDy = 0.0
-        sfx.setScreenSilent(true)
+        sfx.setScreenSilent(false)
+        sfx.stopAmbience()
+        if (_settings.value.musicEnabled) {
+            sfx.startMusic()
+        }
         emitUiNow()
     }
 
@@ -437,6 +481,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             weather = session.weather,
             cameraZoom = session.cameraZoom,
             cameraRot = session.cameraRot,
+            lastRandomEventDay = session.lastRandomEventDay,
+            randomEventAttemptedDay = session.randomEventAttemptedDay,
+            scheduledEventTod = session.scheduledEventTod,
+            lastCartographyEventDay = session.lastCartographyEventDay,
         )
         if (ok) {
             hasSavedGame = true
@@ -457,7 +505,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun onAppResume() {
-        sfx.onAppResume()
+        sfx.onAppResume(resumeMusic = screen != ScreenMode.CUTSCENE)
     }
 
     // --- Modal & Tab Routing ---
@@ -569,11 +617,21 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         if (tappedEnemy != null) {
             session.lockedEnemyId = tappedEnemy.id
             val dist = hypot(tappedEnemy.x - p.x, tappedEnemy.y - p.y)
+            val wieldingFocus = hasEquippedArcaneFocus(p)
             val isBow = p.equipment[EquipSlot.WEAPON]?.visuals?.archetype == ItemArchetype.BOW
-            val range = if (isBow) 8.5 else 2.1
+            val range = when {
+                wieldingFocus -> 9.5
+                isBow -> 8.5
+                else -> 2.1
+            }
             if (dist <= range) {
                 p.facing = computeFacingToward(p.x, p.y, tappedEnemy.x, tappedEnemy.y)
-                performMeleeAttack(session, false, simCallbacks)
+                if (wieldingFocus) {
+                    val slot0Spell = p.quickSpellSlots.firstOrNull { it != null } ?: p.activeSpellId
+                    performArcaneBolt(session, slot0Spell, simCallbacks)
+                } else {
+                    performMeleeAttack(session, false, simCallbacks)
+                }
             } else {
                 p.targetX = tappedEnemy.x
                 p.targetY = tappedEnemy.y
@@ -656,6 +714,38 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         emitUiNow()
     }
 
+    fun castQuickSpellSlot(slotIndex: Int) {
+        val sp = session.player.quickSpellSlots.getOrNull(slotIndex)
+        if (sp == null) {
+            setStatus(session, "Spell Slot ${slotIndex + 1} is empty — hold the button or open Grimoire to assign a spell.")
+            sfx.click()
+            emitUiNow()
+            return
+        }
+        session.player.activeSpellId = sp
+        performArcaneBolt(session, sp, simCallbacks)
+        emitUiNow()
+    }
+
+    fun assignQuickSpell(slotIndex: Int, spellId: SpellId?) {
+        if (assignQuickSpellSlot(session.player, slotIndex, spellId)) {
+            val spName = spellId?.let { SPELL_MAP[it]?.name } ?: "Empty"
+            setStatus(session, "Assigned Slot ${slotIndex + 1} -> $spName.")
+            sfx.click()
+            emitUiNow()
+        }
+    }
+
+    fun learnSecretTutorSpell(npc: NPC, spellId: SpellId) {
+        handleLearnSecretTutorSpell(session, npc, spellId, simCallbacks)
+        emitUiNow()
+    }
+
+    fun askNpcArcaneRumor(npc: NPC) {
+        handleHearHiddenSpellRumor(session, npc)
+        emitUiNow()
+    }
+
     fun selectActiveSpell(spellId: SpellId) {
         if (spellId in session.player.knownSpells) {
             session.player.activeSpellId = spellId
@@ -690,6 +780,52 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun fishAction() {
         performFish(session, simCallbacks)
+        emitUiNow()
+    }
+
+    fun selectPreferredLure(lureId: String?) {
+        val p = session.player
+        val fishLv = (p.skills[SkillId.FISHING] ?: 0.0).toInt()
+        if (lureId != null && lureId != "none") {
+            val minLv = getFishingItemMinLevel(lureId)
+            if (fishLv < minLv) {
+                setStatus(session, "${getItemDisplayName(lureId)} requires Fishing Lv $minLv (currently Lv $fishLv).")
+                emitUiNow()
+                return
+            }
+        }
+        p.fishingStats.preferredLureId = lureId
+        val label = when (lureId) {
+            null -> "Auto-Best Lure"
+            "none" -> "Bare Hook (No Lure)"
+            else -> getItemDisplayName(lureId)
+        }
+        setStatus(session, "Active Fishing Lure set to: $label.")
+        emitUiNow()
+    }
+
+    fun selectPreferredRod(rodItem: GameItem?) {
+        val p = session.player
+        if (rodItem == null) {
+            p.fishingStats.preferredRodId = null
+            setStatus(session, "Active Fishing Rod set to: Auto-Best Rod.")
+            emitUiNow()
+            return
+        }
+        val minLv = getFishingItemMinLevel(rodItem.templateId)
+        val fishLv = (p.skills[SkillId.FISHING] ?: 0.0).toInt()
+        if (minLv > 0 && fishLv < minLv) {
+            setStatus(session, "${rodItem.name} requires Fishing Lv $minLv (currently Lv $fishLv).")
+            emitUiNow()
+            return
+        }
+        p.fishingStats.preferredRodId = rodItem.templateId
+        val alreadyEquipped = p.equipment[EquipSlot.OFFHAND]?.id == rodItem.id || p.equipment[EquipSlot.WEAPON]?.id == rodItem.id
+        if (!alreadyEquipped) {
+            handleEquipItem(session, rodItem, asSecondary = false)
+        } else {
+            setStatus(session, "Selected active rod: ${rodItem.name}.")
+        }
         emitUiNow()
     }
 
@@ -915,8 +1051,33 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         emitUiNow()
     }
 
+    fun awakenCompanion(compId: String) {
+        handleCompanionAwaken(session, compId, simCallbacks)
+        emitUiNow()
+    }
+
     fun releaseCompanion(compId: String) {
         handleCompanionRelease(session, compId)
+        emitUiNow()
+    }
+
+    fun sootheTaming() {
+        performTamingSoothe(session, simCallbacks)
+        emitUiNow()
+    }
+
+    fun offerTamingBait() {
+        performTamingOfferBait(session, simCallbacks)
+        emitUiNow()
+    }
+
+    fun bindTaming() {
+        performTamingBind(session, simCallbacks)
+        emitUiNow()
+    }
+
+    fun cancelTaming() {
+        cancelTamingRitual(session, "Stepped back from the ritual.")
         emitUiNow()
     }
 
@@ -1009,9 +1170,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val p = session.player
         for (sp in SPELLS) {
             if (sp.id !in p.knownSpells) p.knownSpells += sp.id
+            if (sp.id !in p.hintedSpells) p.hintedSpells += sp.id
         }
+        ensureQuickSpellSlotsValid(p)
         sfx.skillUp()
-        setStatus(session, "Debug: Learned all 10 Arcane Spells.")
+        setStatus(session, "Debug: Learned all ${SPELLS.size} Arcane Spells.")
         emitUiNow()
     }
 
@@ -1066,6 +1229,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         session.player.y = ty
         session.player.targetX = null
         session.player.targetY = null
+        session.activeTaming = null
+        getActiveCompanions(session.player).forEachIndexed { idx, comp ->
+            comp.x = tx + if (idx == 0) 1.0 else -1.0
+            comp.y = ty + 0.6
+        }
         unlockRealmLore(session, zoneId)
         session.worldTileChunkDirty = true
         session.minimapNeedsRebuild = true
@@ -1127,8 +1295,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun debugReplayCutscene() {
+        val wasPlaying = (screen == ScreenMode.PLAYING)
         activeModal = ActiveModal.NONE
-        enterCutsceneMode()
+        enterCutsceneMode(returnToPlaying = wasPlaying)
     }
 
     private fun emitUiNow() {
@@ -1186,7 +1355,16 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             activeSpellId = p.activeSpellId,
             knownSpells = p.knownSpells.toList(),
             pinnedSpells = p.pinnedSpells.toList(),
+            quickSpellSlots = List(3) { idx -> p.quickSpellSlots.getOrNull(idx) },
+            hintedSpells = p.hintedSpells.toList(),
+            hasArcaneFocus = hasEquippedArcaneFocus(p),
+            equippedFocusName = getEquippedArcaneFocus(p)?.name,
+            equippedFocusPerkBadge = getArcaneFocusPerk(getEquippedArcaneFocus(p)?.visuals?.archetype)?.badge,
+            attackCooldown = p.attackCooldown,
             activeCompanion = p.companions.firstOrNull { it.active }?.copy(),
+            activeCompanions = p.companions.filter { it.active }.map { it.copy() },
+            maxActiveCompanions = getMaxActiveCompanions(p.skills[SkillId.TAMING] ?: 0.0),
+            activeTaming = session.activeTaming?.copy(),
             questsCompletedCount = session.quests.count { it.stage >= 99 },
             activeBuffs = p.activeBuffs.map { it.copy() },
             carryWeightLb = weight,

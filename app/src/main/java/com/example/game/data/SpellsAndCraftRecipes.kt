@@ -5,104 +5,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-val SPELLS: List<SpellDef> = listOf(
-    SpellDef(
-        id = SpellId.SPARK_DART, name = "Spark Dart", tier = SpellTier.CANTRIP, kind = SpellKind.PROJECTILE,
-        minMagery = 0.0, manaCost = 7, cooldown = 0.36, basePower = 8, mageryScale = 0.26, equipScale = 0.55,
-        color = "#38bdf8", starterKnown = true, castReagents = emptyList(),
-        discoverySource = "Innate Cantrip (Known by all adventurers)",
-        description = "Fires a swift, low-mana spark of raw aether. Easy to cast with no reagent cost, ideal for training early Magery.",
-    ),
-    SpellDef(
-        id = SpellId.MEND_FLESH, name = "Lesser Mend", tier = SpellTier.INITIATE, kind = SpellKind.SELF_HEAL,
-        minMagery = 0.0, manaCost = 14, cooldown = 2.0, basePower = 18, mageryScale = 0.38, equipScale = 0.6,
-        color = "#34d399", starterKnown = true, castReagents = emptyList(),
-        discoverySource = "Innate Initiate Orison (Known by all adventurers)",
-        description = "Weaves gentle restorative light to mend minor wounds immediately without requiring reagents.",
-    ),
-    SpellDef(
-        id = SpellId.ARCANE_BOLT, name = "Arcane Bolt", tier = SpellTier.INITIATE, kind = SpellKind.PROJECTILE,
-        minMagery = 6.0, manaCost = 12, cooldown = 0.44, basePower = 14, mageryScale = 0.4, equipScale = 0.85,
-        color = "#60a5fa", casterOriginKnown = true, castReagents = emptyList(),
-        researchCost = SpellResearchCost(6.0, 25, listOf(ItemQuantity("arcane_herb", 1))),
-        tutorCostGold = 30,
-        discoverySource = "Known by Casters · Research at Magery 6 or learn from Apothecary Elara / Healers",
-        description = "Focused bolt of condensed aether dealing steady single-target damage with no reagent requirement.",
-    ),
-    SpellDef(
-        id = SpellId.FROST_SHARD, name = "Glacial Lance", tier = SpellTier.ADEPT, kind = SpellKind.PROJECTILE,
-        minMagery = 15.0, manaCost = 16, cooldown = 0.62, basePower = 24, mageryScale = 0.52, equipScale = 1.0,
-        color = "#67e8f9", slowDuration = 3.5,
-        castReagents = listOf(ItemQuantity("arcane_herb", 1)),
-        researchCost = SpellResearchCost(15.0, 55, listOf(ItemQuantity("arcane_herb", 3))),
-        tutorCostGold = 70,
-        discoverySource = "Research in Grimoire (Magery 15 + 3 Moonleaf) or taught by Apothecary Elara & Healers",
-        description = "Hurls a crystalline ice spear that pierces targets and Chills them for 3.5s, slowing their movement and attacks.",
-    ),
-    SpellDef(
-        id = SpellId.VENOM_NOVA, name = "Blighted Miasma", tier = SpellTier.ADEPT, kind = SpellKind.AOE_PROJ,
-        minMagery = 24.0, manaCost = 20, cooldown = 0.95, basePower = 29, mageryScale = 0.58, equipScale = 1.05,
-        color = "#a3e635", aoeRadius = 2.6, slowDuration = 2.5,
-        castReagents = listOf(ItemQuantity("spider_venom", 1)),
-        researchCost = SpellResearchCost(24.0, 85, listOf(ItemQuantity("spider_venom", 2), ItemQuantity("arcane_herb", 2))),
-        tutorCostGold = 110,
-        discoverySource = "Seek out Hermit / Woods Mentors or research with Venomous Fang Sacs from spiders & lurkers",
-        description = "Launches an unstable globe of marsh toxin that bursts in a 2.6-tile cloud, damaging and weakening all foes caught inside.",
-    ),
-    SpellDef(
-        id = SpellId.AETHER_WARD, name = "Runic Aegis", tier = SpellTier.ADEPT, kind = SpellKind.WARD,
-        minMagery = 32.0, manaCost = 24, cooldown = 3.6, basePower = 34, mageryScale = 0.6, equipScale = 0.9,
-        color = "#c084fc", wardDuration = 1.8,
-        castReagents = listOf(ItemQuantity("fey_dust", 1)),
-        researchCost = SpellResearchCost(32.0, 120, listOf(ItemQuantity("fey_dust", 2), ItemQuantity("arcane_herb", 2))),
-        tutorCostGold = 150,
-        discoverySource = "Meditate at a Waystone Shrine or research with Luminous Fey-Pollen from woodland fey",
-        description = "Restores vital health & stamina while erecting an impenetrable Runic Barrier for 1.8s and repelling adjacent foes.",
-    ),
-    SpellDef(
-        id = SpellId.CHAIN_LIGHTNING, name = "Stormcall Arc", tier = SpellTier.MASTER, kind = SpellKind.CHAIN_PROJ,
-        minMagery = 44.0, manaCost = 28, cooldown = 1.05, basePower = 42, mageryScale = 0.76, equipScale = 1.25,
-        color = "#fde047", chainTargets = 3,
-        castReagents = listOf(ItemQuantity("fey_dust", 1), ItemQuantity("arcane_herb", 1)),
-        researchCost = SpellResearchCost(44.0, 180, listOf(ItemQuantity("fey_dust", 3), ItemQuantity("ectoplasm", 2))),
-        tutorCostGold = 220,
-        discoverySource = "Taught by Mystic Mentors & Shrines or researched with Fey-Pollen and Spectral Ectoplasm",
-        description = "Unleashes a high-voltage lightning bolt that leaps from the primary target to up to 3 additional nearby enemies.",
-    ),
-    SpellDef(
-        id = SpellId.SOUL_DRAIN, name = "Wraith Harvest", tier = SpellTier.MASTER, kind = SpellKind.DRAIN_PROJ,
-        minMagery = 56.0, manaCost = 32, cooldown = 1.2, basePower = 52, mageryScale = 0.88, equipScale = 1.4,
-        color = "#f43f5e", lifeStealRatio = 0.45,
-        castReagents = listOf(ItemQuantity("ectoplasm", 1)),
-        researchCost = SpellResearchCost(56.0, 250, listOf(ItemQuantity("ectoplasm", 4), ItemQuantity("spider_venom", 2))),
-        tutorCostGold = 300,
-        discoverySource = "Sought out in the Haunted Ruins (Malakor / Ruins Shrines) or researched from Spectral Ectoplasm",
-        description = "Fires a ravenous necrotic bolt that devours life force, restoring 45% of all damage dealt directly to your Health.",
-    ),
-    SpellDef(
-        id = SpellId.METEOR_CATACLYSM, name = "Caldera Cataclysm", tier = SpellTier.ARCHMAGE, kind = SpellKind.AOE_PROJ,
-        minMagery = 70.0, manaCost = 40, cooldown = 1.55, basePower = 74, mageryScale = 1.15, equipScale = 1.75,
-        color = "#fb923c", aoeRadius = 3.5,
-        castReagents = listOf(ItemQuantity("wyvern_scale", 1), ItemQuantity("coal", 1)),
-        researchCost = SpellResearchCost(70.0, 360, listOf(ItemQuantity("wyvern_scale", 3), ItemQuantity("obsidian_shard", 2))),
-        tutorCostGold = 440,
-        discoverySource = "Sought out in the Obsidian Caldera or researched using Cinderheart Scales & Obsidian Shards",
-        description = "Hurls a miniature volcanic star that detonates across a 3.5-tile blast zone in searing magma and shockwaves.",
-    ),
-    SpellDef(
-        id = SpellId.ASTRAL_SOVEREIGN, name = "Astral Nova", tier = SpellTier.ARCHMAGE, kind = SpellKind.NOVA_LANCE,
-        minMagery = 84.0, manaCost = 48, cooldown = 2.1, basePower = 92, mageryScale = 1.35, equipScale = 2.0,
-        color = "#e879f9", aoeRadius = 3.8,
-        castReagents = listOf(ItemQuantity("ectoplasm", 1), ItemQuantity("wyvern_scale", 1)),
-        researchCost = SpellResearchCost(
-            84.0, 520,
-            listOf(ItemQuantity("ectoplasm", 3), ItemQuantity("wyvern_scale", 3), ItemQuantity("fey_dust", 3)),
-        ),
-        tutorCostGold = 620,
-        discoverySource = "Ancient Waystone Mystery or Archmage Research using Ectoplasm, Cinderheart Scales & Fey-Pollen",
-        description = "Detonates a celestial supernova around the caster while firing an astral lance, devastating foes and healing 40 HP.",
-    ),
-)
+val SPELLS: List<SpellDef> = EXPANDED_SPELLS_LIST
 
 val SPELL_MAP: Map<SpellId, SpellDef> = SPELLS.associateBy { it.id }
 
@@ -112,17 +15,20 @@ fun getStarterKnownSpells(appearance: CharacterAppearance): MutableList<SpellId>
         appearance.origin == CharacterOrigin.APPRENTICE ||
         (appearance.origin == CharacterOrigin.CUSTOM &&
             (appearance.customSkills?.first == SkillId.MAGERY || appearance.customSkills?.second == SkillId.MAGERY))
-    if (isCaster) base += SpellId.ARCANE_BOLT
+    if (isCaster) {
+        base += SpellId.EMBER_FLICK
+        base += SpellId.ARCANE_BOLT
+    }
     return base
 }
 
 fun getSpellPower(spell: SpellDef, player: PlayerState): Int {
     val equipMagic = player.equipment.values.sumOf { it.magicBonus ?: 0 }
-    val activeCompBonus = getCompanionPlayerBonuses(player.companions.firstOrNull { it.active })
-    val grimoireBonus = if (player.equipment[EquipSlot.OFFHAND]?.visuals?.archetype == ItemArchetype.GRIMOIRE) 1.12 else 1.0
+    val activeCompBonus = getCombinedCompanionPlayerBonuses(getActiveCompanions(player))
+    val focusMult = getEffectiveFocusPowerMult(spell, player)
     return ((spell.basePower +
         (player.skills[SkillId.MAGERY] ?: 0.0) * spell.mageryScale +
-        (equipMagic + activeCompBonus.magicBonus) * spell.equipScale) * grimoireBonus).roundToInt()
+        (equipMagic + activeCompBonus.magicBonus) * spell.equipScale) * focusMult).roundToInt()
 }
 
 fun getSpellReagentSaveChance(spell: SpellDef, magerySkill: Double): Double {
@@ -211,22 +117,161 @@ val FIELD_CRAFT_RECIPES: List<FieldCraftRecipeDef> = listOf(
     FieldCraftRecipeDef(
         "craft_bait_grub", "Grub & Berry Bait", "Fishing Bait", "bait_grub", 4, SkillId.FISHING, 0.0, 0.35,
         listOf(Triple("wild_berries", "Wild Berries", 2), Triple("cured_hide", "Cured Hide", 1)),
-        "Mix sweet crushed berries and hide-oil grubs to hasten river and coastal bites.",
+        "Lv 0 Lure. Boosts Stream & Brook fish (x2.2) and +14% Bite Speed.",
     ),
     FieldCraftRecipeDef(
-        "craft_lure_copper", "Copper Spinner Lure", "Fishing Bait", "lure_copper", 3, SkillId.BLACKSMITHING, 10.0, 0.65,
+        "craft_lure_cricket", "Marsh Cricket Paste", "Fishing Bait", "lure_cricket_paste", 4, SkillId.FISHING, 10.0, 0.45,
+        listOf(Triple("wild_berries", "Wild Berries", 2), Triple("arcane_herb", "Moonleaf Herb", 1)),
+        "Lv 10 Lure. Targets Marsh & Lake fish (x2.4), +16% Bite Speed & -20% Trash.",
+    ),
+    FieldCraftRecipeDef(
+        "craft_lure_copper", "Copper Spinner Lure", "Fishing Bait", "lure_copper", 3, SkillId.FISHING, 15.0, 0.65,
         listOf(Triple("copper_ingot", "Copper Ingot", 1), Triple("oak_timber", "Oak Timber", 1)),
-        "Hammer flashing copper spoons onto carved oak floats for Tier II–III fish and sunken finds.",
+        "Lv 15 Lure. Flashing copper spoons (+16% Wild/Rare Luck, Stream x1.9).",
     ),
     FieldCraftRecipeDef(
-        "craft_lure_fey", "Luminous Fey-Fly", "Fishing Bait", "lure_fey", 3, SkillId.MAGERY, 20.0, 0.85,
+        "craft_lure_sardine", "Salted Sardine Plug", "Fishing Bait", "lure_sardine_plug", 4, SkillId.FISHING, 25.0, 0.72,
+        listOf(Triple("fish_minnow", "Silverwind Minnow", 2), Triple("oak_timber", "Oak Timber", 1)),
+        "Lv 25 Lure. Targets Coastal & Reef fish (x2.6) and +16% Trophy Weight.",
+    ),
+    FieldCraftRecipeDef(
+        "craft_lure_magnet", "Magnetized Salvage Hook", "Fishing Bait", "lure_magnet_hook", 3, SkillId.TINKERING, 20.0, 0.80,
+        listOf(Triple("iron_ingot", "Iron Ingot", 1), Triple("copper_ingot", "Copper Ingot", 1)),
+        "Lv 30 Lure. +24% Sunken Chests, Bottled Maps & Relics, +4% Lore Scrolls.",
+    ),
+    FieldCraftRecipeDef(
+        "craft_lure_cinder", "Cinder-Ash Spoon", "Fishing Bait", "lure_cinder_spoon", 3, SkillId.FISHING, 40.0, 0.88,
+        listOf(Triple("coal", "Forge Coal", 2), Triple("iron_ingot", "Iron Ingot", 1)),
+        "Lv 40 Lure. Targets Thermal & Highland fish (x2.8) with +22% Tier Luck.",
+    ),
+    FieldCraftRecipeDef(
+        "craft_lure_fey", "Luminous Fey-Fly", "Fishing Bait", "lure_fey", 3, SkillId.FISHING, 45.0, 0.92,
         listOf(Triple("fey_dust", "Luminous Fey-Pollen", 1), Triple("yew_timber", "Yew Heartwood", 1)),
-        "Bind glowing Moonleaf pollen onto Yew Heartwood to attract Tier III–IV catches and maps.",
+        "Lv 45 Lure. Attracts Mystic & Dusk/Night fish (x2.5) and Sunken Lore Scrolls.",
     ),
     FieldCraftRecipeDef(
-        "craft_lure_mithril", "Mithril Deep-Jig", "Fishing Bait", "lure_mithril", 3, SkillId.BLACKSMITHING, 45.0, 1.15,
+        "craft_lure_mithril", "Mithril Deep-Jig", "Fishing Bait", "lure_mithril", 3, SkillId.FISHING, 60.0, 1.15,
         listOf(Triple("mithril_ingot", "Mithril Ingot", 1), Triple("taming_treat", "Savory Beast Treat", 1)),
-        "Forge weighted mithril jigs scented with savory bait for trophy fish, relics, and sea monsters.",
+        "Lv 60 Lure. Heavy mithril jig (+34% Mythic/Apex Luck, +16% Sunken Relics).",
+    ),
+    FieldCraftRecipeDef(
+        "craft_lure_siren", "Cursed Siren Chum", "Fishing Bait", "lure_siren_chum", 3, SkillId.FISHING, 70.0, 1.25,
+        listOf(Triple("ectoplasm", "Spectral Ectoplasm", 1), Triple("fish_moonbass", "Moonscale Bass", 1)),
+        "Lv 70 Lure. +14% Haunted Sunken Catches, Abyssal fish x2.6 & +10% Apex Odds.",
+    ),
+    FieldCraftRecipeDef(
+        "craft_lure_astral", "Astral Starlight Lure", "Fishing Bait", "lure_astral_star", 3, SkillId.FISHING, 85.0, 1.45,
+        listOf(Triple("mithril_ingot", "Mithril Ingot", 1), Triple("obsidian_shard", "Obsidian Shard", 1), Triple("fey_dust", "Luminous Fey-Pollen", 1)),
+        "Lv 85 Pinnacle Lure. +22% Apex Tier V Fish, +36% Trophy Weight & +34% Bite Speed.",
+    ),
+
+    // --- ANGLER GEAR & LEVEL-GATED RODS ---
+    FieldCraftRecipeDef(
+        "craft_rod_oak", "Oak Angler's Rod", "Angler Gear", "oak_fishing_rod", 1, SkillId.FISHING, 0.0, 0.50,
+        listOf(Triple("oak_timber", "Oak Timber", 2), Triple("cured_hide", "Cured Hide", 1)),
+        "Lv 0 Rod. Starter Oak rod (+8% Bite Speed, +6% Luck).",
+    ),
+    FieldCraftRecipeDef(
+        "craft_rod_copper", "Copper-Reel River Rod", "Angler Gear", "copper_fishing_rod", 1, SkillId.FISHING, 15.0, 0.85,
+        listOf(Triple("oak_timber", "Oak Timber", 2), Triple("copper_ingot", "Copper Ingot", 2)),
+        "Lv 15 Rod. Copper-spooled rod (+14% Bite Speed, -14% Trash).",
+    ),
+    FieldCraftRecipeDef(
+        "craft_rod_yew", "Yew Tidecaster Rod", "Angler Gear", "yew_fishing_rod", 1, SkillId.FISHING, 30.0, 1.15,
+        listOf(Triple("yew_timber", "Yew Heartwood", 2), Triple("iron_ingot", "Iron Ingot", 2)),
+        "Lv 30 Rod. Coastal caster (+20% Bite Speed, +14% Trophy Weight).",
+    ),
+    FieldCraftRecipeDef(
+        "craft_rod_steel", "Steel-Spine Deep Rod", "Angler Gear", "steel_fishing_rod", 1, SkillId.FISHING, 45.0, 1.45,
+        listOf(Triple("yew_timber", "Yew Heartwood", 2), Triple("steel_ingot", "Steel Ingot", 2)),
+        "Lv 45 Rod. Deepwater rod (+25% Bite Speed, +12% Sunken Treasure, -30% Trash).",
+    ),
+    FieldCraftRecipeDef(
+        "craft_rod_mithril", "Mithril Runecaster Rod", "Angler Gear", "mithril_fishing_rod", 1, SkillId.FISHING, 65.0, 1.85,
+        listOf(Triple("mithril_ingot", "Mithril Ingot", 2), Triple("yew_timber", "Yew Heartwood", 2), Triple("fey_dust", "Luminous Fey-Pollen", 1)),
+        "Lv 65 Rod. Runed mithril rod (+31% Speed, +32% Luck, Cursed-Hex Ward).",
+    ),
+    FieldCraftRecipeDef(
+        "craft_rod_astral", "Astral Sovereign Rod", "Angler Gear", "astral_fishing_rod", 1, SkillId.FISHING, 85.0, 2.35,
+        listOf(Triple("obsidian_shard", "Obsidian Shard", 2), Triple("mithril_ingot", "Mithril Ingot", 2), Triple("ectoplasm", "Spectral Ectoplasm", 2)),
+        "Lv 85 Pinnacle Rod. (+38% Speed, +20% Apex Odds, Cursed-Hex Ward).",
+    ),
+    FieldCraftRecipeDef(
+        "craft_angler_straw_hat", "Woven Straw Angler Hat", "Angler Gear", "angler_straw_hat", 1, SkillId.TAILORING, 5.0, 0.65,
+        listOf(Triple("oak_timber", "Oak Timber", 1), Triple("cured_hide", "Cured Hide", 1)),
+        "Fishing Lv 5 Headgear. Wide-brimmed angler hat (+6% Speed, -8% Trash). Visible on sprite.",
+    ),
+    FieldCraftRecipeDef(
+        "craft_angler_oilskin_hat", "Waxed Oilskin Sou'wester", "Angler Gear", "angler_oilskin_hat", 1, SkillId.TAILORING, 20.0, 1.05,
+        listOf(Triple("cured_hide", "Cured Hide", 3), Triple("lantern_oil", "Refined Lantern Oil", 1)),
+        "Fishing Lv 25 Headgear. Stormproof rain hat (Rain/Storm Mastery, +10% Luck). Visible on sprite.",
+    ),
+    FieldCraftRecipeDef(
+        "craft_angler_bicorne", "Tidecaller Bicorne", "Angler Gear", "angler_tidecaller_bicorne", 1, SkillId.TAILORING, 40.0, 1.45,
+        listOf(Triple("cured_hide", "Cured Hide", 3), Triple("steel_ingot", "Steel Ingot", 1), Triple("fey_dust", "Luminous Fey-Pollen", 1)),
+        "Fishing Lv 50 Headgear. Sea-captain hat (+12% Sunken Treasure, Coastal Boost). Visible on sprite.",
+    ),
+    FieldCraftRecipeDef(
+        "craft_angler_marsh_waders", "Leather Marsh Waders", "Angler Gear", "angler_marsh_waders", 1, SkillId.TAILORING, 10.0, 0.80,
+        listOf(Triple("cured_hide", "Cured Hide", 3), Triple("copper_ingot", "Copper Ingot", 1)),
+        "Fishing Lv 10 Legs. Waterproof hip-waders (-18% Trash, Marsh Boost). Visible on sprite.",
+    ),
+    FieldCraftRecipeDef(
+        "craft_angler_river_boots", "Iron-Studded River Boots", "Angler Gear", "angler_river_boots", 1, SkillId.BLACKSMITHING, 30.0, 1.25,
+        listOf(Triple("cured_hide", "Cured Hide", 2), Triple("iron_ingot", "Iron Ingot", 2)),
+        "Fishing Lv 35 Legs. Heavy wading boots (+16% Trophy Weight, -24% Trash). Visible on sprite.",
+    ),
+    FieldCraftRecipeDef(
+        "craft_angler_bobber_charm", "Brass Bobber Charm", "Angler Gear", "angler_bobber_charm", 1, SkillId.TINKERING, 10.0, 0.75,
+        listOf(Triple("copper_ingot", "Copper Ingot", 1), Triple("oak_timber", "Oak Timber", 1)),
+        "Fishing Lv 10 Necklace. Bobber pendant (+10% Bite Speed, +5% Luck). Visible on sprite.",
+    ),
+    FieldCraftRecipeDef(
+        "craft_angler_seaglass", "Sea-Glass Luck Pendant", "Angler Gear", "angler_seaglass_pendant", 1, SkillId.TINKERING, 25.0, 1.15,
+        listOf(Triple("yew_timber", "Yew Heartwood", 1), Triple("fey_dust", "Luminous Fey-Pollen", 1), Triple("copper_ingot", "Copper Ingot", 1)),
+        "Fishing Lv 30 Necklace. Sea-glass charm (+14% Sunken Treasure & Bottles). Visible on sprite.",
+    ),
+
+    // --- TRASH SALVAGE & RECYCLING RECIPES ---
+    FieldCraftRecipeDef(
+        "salvage_soggy_boot", "Salvage Waterlogged Boot", "Trash Salvage", "cured_hide", 1, SkillId.TAILORING, 0.0, 0.35,
+        listOf(Triple("trash_soggy_boot", "Waterlogged Boot", 1)),
+        "Strip usable leather panels from a fished-up Waterlogged Boot into 1x Cured Hide.",
+    ),
+    FieldCraftRecipeDef(
+        "salvage_rusty_tin", "Melt Barnacle-Crusted Tin", "Trash Salvage", "copper_ore", 1, SkillId.TINKERING, 0.0, 0.35,
+        listOf(Triple("trash_rusty_tin", "Barnacle-Crusted Tin", 1)),
+        "Scrape barnacles and reclaim 1x Copper Ore scrap from a rusty tin.",
+    ),
+    FieldCraftRecipeDef(
+        "salvage_driftwood", "Mill Soggy Driftwood", "Trash Salvage", "oak_timber", 1, SkillId.LUMBERJACKING, 0.0, 0.35,
+        listOf(Triple("trash_driftwood", "Soggy Driftwood", 1)),
+        "Dry and split Soggy Driftwood into 1x serviceable Oak Timber.",
+    ),
+    FieldCraftRecipeDef(
+        "salvage_tangled_net", "Unravel Tangled Net", "Trash Salvage", "bandage", 2, SkillId.TAILORING, 0.0, 0.40,
+        listOf(Triple("trash_tangled_net", "Tangled Fishing Net", 1)),
+        "Wash and reweave hemp net cordage into 2x Linen Bandages.",
+    ),
+    FieldCraftRecipeDef(
+        "salvage_bent_hook", "Reclaim Bent Iron Hook", "Trash Salvage", "iron_ore", 1, SkillId.BLACKSMITHING, 0.0, 0.40,
+        listOf(Triple("trash_bent_hook", "Bent Iron Hook", 1)),
+        "Straighten and smelt Bent Iron Hooks back into 1x Iron Ore.",
+    ),
+    FieldCraftRecipeDef(
+        "salvage_cracked_lantern", "Drain Cracked Lantern", "Trash Salvage", "lantern_oil", 1, SkillId.TINKERING, 0.0, 0.45,
+        listOf(Triple("trash_cracked_lantern", "Cracked Harbor Lantern", 1)),
+        "Filter residual harbor oil from a Cracked Lantern into 1x Refined Lantern Oil.",
+    ),
+    FieldCraftRecipeDef(
+        "salvage_kelp_bundle", "Mash Kelp Into Bait", "Trash Salvage", "bait_grub", 3, SkillId.FISHING, 0.0, 0.35,
+        listOf(Triple("trash_kelp_bundle", "Tangled Kelp Bundle", 1)),
+        "Shake river-grubs from wet kelp and mash into 3x Grub & Berry Bait.",
+    ),
+    FieldCraftRecipeDef(
+        "salvage_split_oar", "Char Split Oar Blade", "Trash Salvage", "coal", 2, SkillId.BLACKSMITHING, 0.0, 0.40,
+        listOf(Triple("trash_split_oar", "Split Oar Blade", 1)),
+        "Char hardwood oar splinters into 2x Forge Coal for smelting.",
     ),
     FieldCraftRecipeDef(
         "craft_seared_fillet", "Seared River Fillet", "Angler Fare", "seared_fillet", 2, SkillId.FISHING, 0.0, 0.45,

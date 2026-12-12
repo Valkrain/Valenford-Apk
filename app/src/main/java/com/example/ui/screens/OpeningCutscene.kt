@@ -62,6 +62,9 @@ fun OpeningCutscene(
     val impactTimes = remember { floatArrayOf(1.15f, 2.55f, 3.95f) }
 
     LaunchedEffect(Unit) {
+        sfx.warmUp()
+        sfx.forgeHearthWarmth()
+        var revealAudioPlayed = false
         val startNs = withFrameNanos { it }
         var prevNs = startNs
         while (true) {
@@ -97,6 +100,12 @@ fun OpeningCutscene(
                         color = col,
                     )
                 }
+            }
+
+            if (!revealAudioPlayed && nextT >= 4.4f) {
+                revealAudioPlayed = true
+                sfx.cutsceneReveal()
+                sfx.startMusic()
             }
 
             flashAlpha = (flashAlpha - dt * 1.9f).coerceAtLeast(0f)
@@ -332,13 +341,19 @@ fun OpeningCutscene(
             if (elapsedSec >= 4.4f) {
                 RpgPrimaryButton(
                     text = "Enter Valenford",
-                    onClick = onFinish,
+                    onClick = {
+                        sfx.click()
+                        onFinish()
+                    },
                     modifier = Modifier.testTag("cutscene_enter_button"),
                 )
             } else {
                 RpgOutlineButton(
                     text = "Skip Intro",
-                    onClick = onFinish,
+                    onClick = {
+                        sfx.click()
+                        onFinish()
+                    },
                     modifier = Modifier.testTag("cutscene_skip_button"),
                 )
             }

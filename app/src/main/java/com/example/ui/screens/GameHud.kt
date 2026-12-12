@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
@@ -20,6 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -33,6 +36,7 @@ import com.example.game.data.*
 import com.example.game.engine.getDayPhaseInfo
 import com.example.game.model.*
 import com.example.game.world.BIOME_META
+import com.example.ui.canvas.FishingItemSpriteCanvas
 import com.example.ui.canvas.MinimapCanvas
 import com.example.ui.canvas.WorldSceneCanvas
 import com.example.ui.theme.*
@@ -45,8 +49,14 @@ fun GameHudScreen(
     settings: GameSettings,
 ) {
     val t = LocalUiTokens.current
-    var minimapExpanded by remember { mutableStateOf(false) }
+    val density = LocalDensity.current
+    val layoutController = rememberHudLayoutController()
+
+    var minimapLarge by remember { mutableStateOf(false) }
     var showExitConfirm by remember { mutableStateOf(false) }
+    var tutorialStep by remember { mutableIntStateOf(0) }
+    var topHeaderHeightPx by remember { mutableIntStateOf(0) }
+    var bottomControlsHeightPx by remember { mutableIntStateOf(0) }
 
     val dayInfo = getDayPhaseInfo(uiState.timeOfDay)
     val weatherMeta = BIOME_WEATHER_META[uiState.weather]
@@ -55,6 +65,14 @@ fun GameHudScreen(
         viewModel.session.player.equipment.values.count { isItemWorn(it) }
     }
     val hasWaypoint = viewModel.session.player.customWaypoint != null
+    val alertCount = remember(uiState.revision, hasWaypoint, wornGearCount) {
+        var c = 0
+        if (uiState.isDead) c++
+        if (wornGearCount > 0) c++
+        if (uiState.encumbrance.tier != EncumbranceTier.NORMAL) c++
+        if (hasWaypoint) c++
+        c + uiState.activeBuffs.take(3).size
+    }
 
     Box(modifier = Modifier.fillMaxSize().background(t.bgCanvas)) {
         // 1. Live 60fps 2.5D Pixel-Art World Canvas
@@ -72,334 +90,407 @@ fun GameHudScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .padding(horizontal = 8.dp, vertical = 4.dp),
         ) {
-            // TOP HEADER BAR
-            Column(
-                modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                PlayTopHeader(
-                    zoneLabel = uiState.currentInteriorName ?: (zoneMeta?.name ?: uiState.currentZone.wire),
-                    gold = uiState.gold,
-                    dayCount = uiState.dayCount,
-                    clock = dayInfo.clock,
-                    weatherLabel = weatherMeta?.label ?: uiState.weather.wire,
-                    muted = settings.muted,
-                    musicEnabled = settings.musicEnabled,
-                    onSave = { viewModel.saveGame(silent = false) },
-                    onToggleMute = { viewModel.updateSettings { it.copy(muted = !it.muted) } },
-                    onToggleMusic = { viewModel.updateSettings { it.copy(musicEnabled = !it.musicEnabled) } },
-                    onOpenSettings = { viewModel.openModal(ActiveModal.SETTINGS) },
-                    onRequestExit = { showExitConfirm = true },
-                )
-
-                // Secondary alert strip: Buffs, Worn Gear, Auto-March / Waypoint, Spirit Mode
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (uiState.isDead) {
-                        RpgChipBadge("SPIRIT FORM · Seek Healer or Waystone", RpgColors.Cyan)
+            // A. TOP HEADER BAR (Slim, readable, uncluttered)
+            PlayTopHeader(
+                zoneLabel = uiState.currentInteriorName ?: (zoneMeta?.name ?: uiState.currentZone.wire),
+                gold = uiState.gold,
+                dayCount = uiState.dayCount,
+                clock = dayInfo.clock,
+                weatherLabel = weatherMeta?.label ?: uiState.weather.wire,
+                muted = settings.muted,
+                musicEnabled = settings.musicEnabled,
+                dockCollapsed = layoutController.dockCollapsed,
+                showTutorial = settings.showBeginnerTutorial,
+                onToggleTutorial = {
+                    val nextShow = !settings.showBeginnerTutorial
+                    viewModel.updateSettings { it.copy(showBeginnerTutorial = nextShow) }
+                    if (nextShow) {
+                        layoutController.setMinimized(HudPanelId.TUTORIAL, false)
                     }
-                    if (wornGearCount > 0) {
-                        Surface(
-                            modifier = Modifier
-                                .testTag("hud_worn_gear_badge")
-                                .clickable { viewModel.openModal(ActiveModal.FORGE) },
-                            shape = RoundedCornerShape(t.radiusSm),
-                            color = RpgColors.HpRed.copy(alpha = 0.22f),
-                            border = BorderStroke(1.dp, RpgColors.HpBright.copy(alpha = 0.6f)),
-                        ) {
-                            Text(
-                                text = "Worn Gear ($wornGearCount)",
-                                color = RpgColors.HpBright,
-                                fontFamily = JetBrainsMonoFamily,
-                                fontSize = 10.sp,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            )
-                        }
-                    }
-                    if (uiState.encumbrance.tier != EncumbranceTier.NORMAL) {
-                        RpgChipBadge(
-                            text = "${uiState.encumbrance.label} (${uiState.carryWeightLb.roundToInt()}/${uiState.maxCarryWeightLb} lb)",
-                            color = if (uiState.encumbrance.tier == EncumbranceTier.OVERBURDENED) RpgColors.HpBright else RpgColors.StamBright,
-                        )
-                    }
-                    if (hasWaypoint) {
-                        Surface(
-                            modifier = Modifier
-                                .testTag("hud_automarch_toggle")
-                                .clickable { viewModel.toggleAutoMarch() },
-                            shape = RoundedCornerShape(t.radiusSm),
-                            color = if (uiState.autoMarchActive) RpgColors.Emerald.copy(alpha = 0.25f) else t.bgHud,
-                            border = BorderStroke(1.dp, if (uiState.autoMarchActive) RpgColors.EmeraldLight else t.borderStrong),
-                        ) {
-                            Text(
-                                text = if (uiState.autoMarchActive) "Auto-March: ON" else "March to Pin",
-                                color = if (uiState.autoMarchActive) RpgColors.EmeraldLight else t.textPrimary,
-                                fontFamily = JetBrainsMonoFamily,
-                                fontSize = 10.sp,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-                            )
-                        }
-                    }
-                    for (buff in uiState.activeBuffs.take(3)) {
-                        RpgChipBadge("${buff.label} ${buff.remainingSec.roundToInt()}s", RpgColors.Violet)
-                    }
-                }
-            }
-
-            // LEFT COLUMN: Vitals Card (top-left below header) + Virtual Thumbstick (bottom-left above dock)
-            if (settings.showHudInfoBoxes) {
-                VitalsHudCard(
-                    uiState = uiState,
-                    onEat = { viewModel.eatFood() },
-                    onDrink = { viewModel.drinkWater() },
-                    onRest = { viewModel.restAction() },
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(top = 66.dp),
-                )
-            }
-
-            // RIGHT COLUMN: Minimap + Camera Controls + Active Companion Card
-            Column(
+                },
+                onMinimizeAll = { layoutController.minimizeAll() },
+                onExpandAll = { layoutController.expandAll() },
+                onToggleDock = { layoutController.toggleDockCollapsed() },
+                onResetLayout = { layoutController.resetAll() },
+                onSave = { viewModel.saveGame(silent = false) },
+                onToggleMute = { viewModel.updateSettings { it.copy(muted = !it.muted) } },
+                onToggleMusic = { viewModel.updateSettings { it.copy(musicEnabled = !it.musicEnabled) } },
+                onOpenSettings = { viewModel.openModal(ActiveModal.SETTINGS) },
+                onRequestExit = { showExitConfirm = true },
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 66.dp),
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(5.dp),
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .onSizeChanged { topHeaderHeightPx = it.height },
+            )
+
+            // B. SAFE FLOATING PANELS VIEWPORT
+            // Dynamically bounded strictly between the Top Header and Bottom Controls Stack
+            // so no information panel or status text box can ever overlap any button!
+            val safeTopDp = with(density) { topHeaderHeightPx.toDp() } + 6.dp
+            val safeBottomDp = with(density) { bottomControlsHeightPx.toDp() } + 6.dp
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = safeTopDp, bottom = safeBottomDp),
             ) {
-                val mapSize = if (minimapExpanded) 138.dp else 94.dp
-                Box(
-                    modifier = Modifier
-                        .size(mapSize)
-                        .clip(RoundedCornerShape(t.radiusMd))
-                        .background(t.bgCanvas)
-                        .border(1.5.dp, t.borderStrong, RoundedCornerShape(t.radiusMd))
-                        .testTag("hud_minimap")
-                        .clickable { viewModel.openModal(ActiveModal.WORLD_MAP) },
-                ) {
-                    MinimapCanvas(
-                        session = viewModel.session,
-                        renderTick = viewModel.renderTick,
-                        modifier = Modifier.fillMaxSize(),
+                val maxW = constraints.maxWidth.toFloat()
+                val maxH = constraints.maxHeight.toFloat()
+
+                // 1. Vitals & Survival Panel (Minimizable & Draggable)
+                if (settings.showHudInfoBoxes) {
+                    FloatingHudPanel(
+                        id = HudPanelId.VITALS,
+                        title = "Vitals",
+                        controller = layoutController,
+                        containerWidthPx = maxW,
+                        containerHeightPx = maxH,
+                        minimizedContent = {
+                            VitalsMinimizedSummary(uiState = uiState)
+                        },
+                        expandedContent = {
+                            VitalsExpandedContent(
+                                uiState = uiState,
+                                onEat = { viewModel.eatFood() },
+                                onDrink = { viewModel.drinkWater() },
+                                onRest = { viewModel.restAction() },
+                            )
+                        },
                     )
-                    // Expand/collapse button in corner
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(3.dp)
-                            .size(22.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(t.bgHud.copy(alpha = 0.85f))
-                            .clickable { minimapExpanded = !minimapExpanded },
-                        contentAlignment = Alignment.Center,
-                    ) {
+                }
+
+                // 2. Minimap & Camera Controls Panel (Minimizable & Draggable)
+                FloatingHudPanel(
+                    id = HudPanelId.MINIMAP,
+                    title = "Map & Cam",
+                    controller = layoutController,
+                    containerWidthPx = maxW,
+                    containerHeightPx = maxH,
+                    minimizedContent = {
                         Icon(
-                            imageVector = if (minimapExpanded) Icons.Default.CloseFullscreen else Icons.Default.OpenInFull,
-                            contentDescription = "Resize Minimap",
-                            tint = t.textPrimary,
-                            modifier = Modifier.size(13.dp),
+                            Icons.Default.Map,
+                            contentDescription = "Map",
+                            tint = t.accentText,
+                            modifier = Modifier.size(16.dp),
                         )
-                    }
-                    Text(
-                        text = "${uiState.playerX.roundToInt()}, ${uiState.playerY.roundToInt()}",
-                        color = t.textPrimary,
-                        fontFamily = JetBrainsMonoFamily,
-                        fontSize = 8.5.sp,
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .background(t.bgCanvas.copy(alpha = 0.72f))
-                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                        Text(
+                            text = "${uiState.playerX.roundToInt()}, ${uiState.playerY.roundToInt()}",
+                            color = t.textPrimary,
+                            fontFamily = JetBrainsMonoFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                        )
+                    },
+                    expandedContent = {
+                        MinimapExpandedContent(
+                            viewModel = viewModel,
+                            uiState = uiState,
+                            large = minimapLarge,
+                            onToggleLarge = { minimapLarge = !minimapLarge },
+                        )
+                    },
+                )
+
+                // 3. Tracked Skill Panel (Minimizable & Draggable)
+                if (settings.showHudInfoBoxes) {
+                    val skillLv = viewModel.session.player.skills[uiState.trackedSkill] ?: 0.0
+                    FloatingHudPanel(
+                        id = HudPanelId.SKILL,
+                        title = "Skill",
+                        controller = layoutController,
+                        containerWidthPx = maxW,
+                        containerHeightPx = maxH,
+                        minimizedContent = {
+                            Text(
+                                text = "${getSkillDisplayName(uiState.trackedSkill)} ${String.format("%.1f", skillLv)}",
+                                color = t.accentText,
+                                fontFamily = JetBrainsMonoFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                            )
+                        },
+                        expandedContent = {
+                            TrackedSkillPanelContent(
+                                trackedSkill = uiState.trackedSkill,
+                                skills = viewModel.session.player.skills,
+                                onSelectSkill = { viewModel.selectTrackedSkill(it) },
+                            )
+                        },
                     )
                 }
 
-                // Compact Camera Zoom & Rotate strip
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    CameraMiniButton(Icons.Default.RotateLeft, "Rotate Left", "cam_rot_left") { viewModel.rotateCamera(-1) }
-                    CameraMiniButton(Icons.Default.RotateRight, "Rotate Right", "cam_rot_right") { viewModel.rotateCamera(1) }
-                    CameraMiniButton(Icons.Default.Remove, "Zoom Out", "cam_zoom_out") { viewModel.adjustZoom(0.86) }
-                    CameraMiniButton(Icons.Default.Add, "Zoom In", "cam_zoom_in") { viewModel.adjustZoom(1.16) }
+                // 4. Active Companion(s) Panel (Minimizable & Draggable — supports 1 or 2 slots)
+                if (uiState.activeCompanions.isNotEmpty()) {
+                    val primaryComp = uiState.activeCompanions.first()
+                    val panelTitle = if (uiState.activeCompanions.size >= 2) {
+                        "Pets (${uiState.activeCompanions.size}/${uiState.maxActiveCompanions})"
+                    } else {
+                        primaryComp.name
+                    }
+                    FloatingHudPanel(
+                        id = HudPanelId.COMPANION,
+                        title = panelTitle,
+                        controller = layoutController,
+                        containerWidthPx = maxW,
+                        containerHeightPx = maxH,
+                        accentColor = RpgColors.EmeraldLight,
+                        minimizedContent = {
+                            Icon(
+                                Icons.Default.Pets,
+                                contentDescription = "Companions",
+                                tint = RpgColors.EmeraldLight,
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Text(
+                                text = if (uiState.activeCompanions.size >= 2) {
+                                    "${uiState.activeCompanions.size} Active Pets"
+                                } else {
+                                    "${primaryComp.name} ${primaryComp.hp.roundToInt()}hp"
+                                },
+                                color = t.textPrimary,
+                                fontFamily = JakartaFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                            )
+                        },
+                        expandedContent = {
+                            ActiveCompanionPanelContent(
+                                companions = uiState.activeCompanions,
+                                maxSlots = uiState.maxActiveCompanions,
+                                onCycleStance = { comp ->
+                                    val next = when (comp.stance) {
+                                        CompanionStance.ASSIST -> CompanionStance.GUARD
+                                        CompanionStance.GUARD -> CompanionStance.PASSIVE
+                                        CompanionStance.PASSIVE -> CompanionStance.ASSIST
+                                    }
+                                    viewModel.setCompanionStance(comp.id, next)
+                                },
+                                onHeal = { comp -> viewModel.healCompanion(comp.id) },
+                                onOpenPets = {
+                                    viewModel.setCharacterTab(CharacterTab.COMPANIONS)
+                                    viewModel.openModal(ActiveModal.CHARACTER)
+                                },
+                            )
+                        },
+                    )
                 }
 
-                uiState.activeCompanion?.let { comp ->
-                    ActiveCompanionCard(
-                        companion = comp,
-                        onCycleStance = {
-                            val next = when (comp.stance) {
-                                CompanionStance.ASSIST -> CompanionStance.GUARD
-                                CompanionStance.GUARD -> CompanionStance.PASSIVE
-                                CompanionStance.PASSIVE -> CompanionStance.ASSIST
+                // 5. Status Message Box (Minimizable & Draggable, strictly inside safe zone)
+                if (uiState.statusVisible && uiState.statusMessage.isNotBlank()) {
+                    FloatingHudPanel(
+                        id = HudPanelId.STATUS,
+                        title = "Chronicle",
+                        controller = layoutController,
+                        containerWidthPx = maxW,
+                        containerHeightPx = maxH,
+                        accentColor = t.accent,
+                        minimizedContent = {
+                            Icon(
+                                Icons.Default.Info,
+                                contentDescription = "Status message",
+                                tint = t.accentText,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = "Note",
+                                color = t.textPrimary,
+                                fontFamily = JakartaFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                            )
+                        },
+                        expandedContent = {
+                            Text(
+                                text = uiState.statusMessage,
+                                color = t.textPrimary,
+                                fontFamily = JakartaFamily,
+                                fontSize = 13.sp,
+                                lineHeight = 18.sp,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.widthIn(min = 176.dp, max = 280.dp),
+                            )
+                        },
+                    )
+                }
+
+                // 6. Active Alerts & Buffs Panel (Only appears when alerts/buffs are active; Minimizable & Draggable)
+                if (alertCount > 0) {
+                    FloatingHudPanel(
+                        id = HudPanelId.ALERTS,
+                        title = "Alerts ($alertCount)",
+                        controller = layoutController,
+                        containerWidthPx = maxW,
+                        containerHeightPx = maxH,
+                        accentColor = if (uiState.isDead || wornGearCount > 0) RpgColors.HpBright else RpgColors.Gold,
+                        minimizedContent = {
+                            Icon(
+                                Icons.Default.NotificationsActive,
+                                contentDescription = "Active Alerts",
+                                tint = if (uiState.isDead || wornGearCount > 0) RpgColors.HpBright else RpgColors.Gold,
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Text(
+                                text = "Alerts ($alertCount)",
+                                color = t.textPrimary,
+                                fontFamily = JakartaFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                            )
+                        },
+                        expandedContent = {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(5.dp),
+                                modifier = Modifier.widthIn(max = 260.dp),
+                            ) {
+                                if (uiState.isDead) {
+                                    RpgChipBadge("SPIRIT FORM · Seek Healer", RpgColors.Cyan, fontSize = 12.sp)
+                                }
+                                if (wornGearCount > 0) {
+                                    RpgChipBadge(
+                                        text = "Worn Gear ($wornGearCount) · Repair",
+                                        color = RpgColors.HpBright,
+                                        fontSize = 12.sp,
+                                        modifier = Modifier
+                                            .testTag("hud_worn_gear_badge")
+                                            .clickable { viewModel.openModal(ActiveModal.FORGE) },
+                                    )
+                                }
+                                if (uiState.encumbrance.tier != EncumbranceTier.NORMAL) {
+                                    RpgChipBadge(
+                                        text = "${uiState.encumbrance.label} (${uiState.carryWeightLb.roundToInt()}/${uiState.maxCarryWeightLb} lb)",
+                                        color = if (uiState.encumbrance.tier == EncumbranceTier.OVERBURDENED) RpgColors.HpBright else RpgColors.StamBright,
+                                        fontSize = 12.sp,
+                                    )
+                                }
+                                if (hasWaypoint) {
+                                    RpgChipBadge(
+                                        text = if (uiState.autoMarchActive) "Auto-March: ON" else "March to Pin",
+                                        color = if (uiState.autoMarchActive) RpgColors.EmeraldLight else t.accentText,
+                                        fontSize = 12.sp,
+                                        modifier = Modifier
+                                            .testTag("hud_automarch_toggle")
+                                            .clickable { viewModel.toggleAutoMarch() },
+                                    )
+                                }
+                                for (buff in uiState.activeBuffs.take(3)) {
+                                    RpgChipBadge("${buff.label} ${buff.remainingSec.roundToInt()}s", RpgColors.Violet, fontSize = 12.sp)
+                                }
                             }
-                            viewModel.setCompanionStance(comp.id, next)
                         },
-                        onHeal = { viewModel.healCompanion(comp.id) },
-                        onOpenPets = {
-                            viewModel.setCharacterTab(CharacterTab.COMPANIONS)
-                            viewModel.openModal(ActiveModal.CHARACTER)
+                    )
+                }
+
+                // 7. Toggleable Beginner Tutorial Panel (Minimizable & Draggable, strictly inside safe zone)
+                if (settings.showBeginnerTutorial) {
+                    FloatingHudPanel(
+                        id = HudPanelId.TUTORIAL,
+                        title = "Beginner Guide",
+                        controller = layoutController,
+                        containerWidthPx = maxW,
+                        containerHeightPx = maxH,
+                        accentColor = RpgColors.Gold,
+                        minimizedContent = {
+                            Icon(
+                                Icons.Default.MenuBook,
+                                contentDescription = "Beginner Guide",
+                                tint = RpgColors.Gold,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = "Guide ${tutorialStep + 1}/${BEGINNER_TUTORIAL_STEPS.size}",
+                                color = t.textPrimary,
+                                fontFamily = JakartaFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                            )
                         },
+                        expandedContent = {
+                            BeginnerTutorialPanelContent(
+                                stepIndex = tutorialStep,
+                                onPrevStep = { tutorialStep = (tutorialStep - 1).coerceAtLeast(0) },
+                                onNextStep = { tutorialStep = (tutorialStep + 1).coerceAtMost(BEGINNER_TUTORIAL_STEPS.lastIndex) },
+                                onHideTutorial = {
+                                    viewModel.updateSettings { it.copy(showBeginnerTutorial = false) }
+                                },
+                            )
+                        },
+                    )
+                }
+
+                // 8. Live Multi-Step Taming Ritual Overlay (safely inside bounded middle HUD viewport)
+                uiState.activeTaming?.let { taming ->
+                    TamingRitualOverlay(
+                        taming = taming,
+                        player = viewModel.session.player,
+                        onSoothe = { viewModel.sootheTaming() },
+                        onOfferBait = { viewModel.offerTamingBait() },
+                        onBind = { viewModel.bindTaming() },
+                        onCancel = { viewModel.cancelTaming() },
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 4.dp),
                     )
                 }
             }
 
-            // BOTTOM-LEFT: Virtual Analog Joystick
-            VirtualThumbstick(
-                onVectorChange = { dx, dy -> viewModel.setJoystickVector(dx, dy) },
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(bottom = 60.dp, start = 4.dp),
-            )
-
-            // BOTTOM-RIGHT: Combat Controls Cluster
-            CombatActionCluster(
-                activeSpellId = uiState.activeSpellId,
-                isBlocking = uiState.isBlocking,
-                isHoldingAttack = uiState.isHoldingAttack,
-                canTame = uiState.proximity.canTameTarget != null,
-                isDead = uiState.isDead,
-                onHoldAttack = { viewModel.setHoldingAttack(it) },
-                onPowerAttack = { viewModel.attack(powerStrike = true) },
-                onCastSpell = { viewModel.castSpell(null) },
-                onCycleSpell = { viewModel.cycleSpell() },
-                onHoldBlock = { viewModel.setBlocking(it) },
-                onDodge = { viewModel.dodge() },
-                onQuickHeal = { viewModel.quickUse("heal") },
-                onQuickMana = { viewModel.quickUse("mana") },
-                onSwapLoadout = { viewModel.swapLoadout() },
-                onTame = { viewModel.tameNearest() },
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(bottom = 60.dp, end = 2.dp),
-            )
-
-            // CENTER-BOTTOM STACK (Contextual Buttons, Pinned Spells, Tracked Skill, Status Toast, Bottom Dock)
+            // C. BOTTOM CONTROLS STACK (Strictly ordered vertically so nothing ever collides!)
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .onSizeChanged { bottomControlsHeightPx = it.height },
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(5.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                // Contextual Interact / Fish / Shrine buttons
+                // Row 1: Contextual Interact / Fish / Shrine (Cleanly ABOVE Joystick & Combat buttons)
+                ContextualActionRow(viewModel = viewModel, uiState = uiState)
+
+                // Row 2: Virtual Thumbstick (Left) + Combat Action Cluster (Right)
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom,
                 ) {
-                    val interactLabel = uiState.proximity.primaryInteractLabel
-                    if (!interactLabel.isNullOrBlank()) {
-                        RpgPrimaryButton(
-                            text = interactLabel,
-                            onClick = { viewModel.interactNearestAction() },
-                            compact = true,
-                            modifier = Modifier.testTag("hud_interact_button"),
-                            leadingIcon = { Icon(Icons.Default.TouchApp, contentDescription = null, modifier = Modifier.size(15.dp)) },
-                        )
-                    }
-                    if (uiState.proximity.canFishHere && !uiState.isDead) {
-                        val fishLabel = when (uiState.fishingPhase) {
-                            "biting" -> "REEL NOW!"
-                            "casting" -> "Waiting..."
-                            else -> "Fish"
-                        }
-                        RpgPrimaryButton(
-                            text = fishLabel,
-                            onClick = { viewModel.fishAction() },
-                            compact = true,
-                            accentColor = if (uiState.fishingPhase == "biting") RpgColors.Gold else RpgColors.MpBlue,
-                            modifier = Modifier.testTag("hud_fish_button"),
-                            leadingIcon = { Icon(Icons.Default.Phishing, contentDescription = null, modifier = Modifier.size(15.dp)) },
-                        )
-                    }
-                    if (uiState.proximity.nearShrine != null && uiState.proximity.nearShrine.id.contains("grove", ignoreCase = true)) {
-                        RpgPrimaryButton(
-                            text = "Purify Shrine",
-                            onClick = { viewModel.resolveShrine(purify = true) },
-                            compact = true,
-                            accentColor = RpgColors.Emerald,
-                            modifier = Modifier.testTag("hud_shrine_purify_button"),
-                        )
-                        RpgOutlineButton(
-                            text = "Harvest Sap",
-                            onClick = { viewModel.resolveShrine(purify = false) },
-                            compact = true,
-                            textColor = RpgColors.Violet,
-                            borderColor = RpgColors.Violet,
-                            modifier = Modifier.testTag("hud_shrine_harvest_button"),
-                        )
-                    }
-                }
-
-                // Pinned Spells quick strip (when player has pinned spells)
-                if (uiState.pinnedSpells.isNotEmpty() && !uiState.isDead) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        for (spId in uiState.pinnedSpells.take(4)) {
-                            val sp = SPELL_MAP[spId] ?: continue
-                            val active = spId == uiState.activeSpellId
-                            val c = parseComposeColor(sp.color, RpgColors.MpBright)
-                            Surface(
-                                modifier = Modifier
-                                    .testTag("pinned_spell_${spId.wire}")
-                                    .clickable {
-                                        viewModel.selectActiveSpell(spId)
-                                        viewModel.castSpell(spId)
-                                    },
-                                shape = RoundedCornerShape(t.radiusSm),
-                                color = if (active) c.copy(alpha = 0.28f) else t.bgHud,
-                                border = BorderStroke(1.dp, if (active) c else t.borderStrong),
-                            ) {
-                                Text(
-                                    text = sp.name.split(" ").first(),
-                                    color = if (active) c else t.textSecondary,
-                                    fontFamily = JetBrainsMonoFamily,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 9.5.sp,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
-                                    maxLines = 1,
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Status message toast
-                if (uiState.statusVisible && uiState.statusMessage.isNotBlank()) {
-                    Surface(
-                        shape = RoundedCornerShape(t.radiusSm),
-                        color = t.bgHud.copy(alpha = 0.88f),
-                        border = BorderStroke(1.dp, t.accentBorder.copy(alpha = 0.5f)),
-                        modifier = Modifier.widthIn(max = 320.dp),
-                    ) {
-                        Text(
-                            text = uiState.statusMessage,
-                            color = t.textPrimary,
-                            fontFamily = JakartaFamily,
-                            fontSize = 11.sp,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
-                    }
-                }
-
-                // Tracked Skill bar (when enabled)
-                if (settings.showHudInfoBoxes) {
-                    TrackedSkillBar(
-                        trackedSkill = uiState.trackedSkill,
-                        skills = viewModel.session.player.skills,
-                        onSelectSkill = { viewModel.selectTrackedSkill(it) },
-                        modifier = Modifier.widthIn(max = 260.dp),
+                    VirtualThumbstick(
+                        onVectorChange = { dx, dy -> viewModel.setJoystickVector(dx, dy) },
+                        modifier = Modifier.padding(start = 2.dp),
+                    )
+                    CombatActionCluster(
+                        hasArcaneFocus = uiState.hasArcaneFocus,
+                        equippedFocusLabel = uiState.equippedFocusName,
+                        equippedFocusPerkBadge = uiState.equippedFocusPerkBadge,
+                        quickSpellSlots = uiState.quickSpellSlots,
+                        knownSpells = uiState.knownSpells,
+                        playerMp = uiState.mp,
+                        player = viewModel.session.player,
+                        isBlocking = uiState.isBlocking,
+                        isHoldingAttack = uiState.isHoldingAttack,
+                        canTame = uiState.proximity.canTameTarget != null,
+                        isDead = uiState.isDead,
+                        beltExpanded = layoutController.combatBeltExpanded,
+                        onToggleBelt = { layoutController.toggleCombatBelt() },
+                        onHoldAttack = { viewModel.setHoldingAttack(it) },
+                        onPowerAttack = { viewModel.attack(powerStrike = true) },
+                        onCastQuickSlot = { slotIdx -> viewModel.castQuickSpellSlot(slotIdx) },
+                        onAssignQuickSlot = { slotIdx, spId -> viewModel.assignQuickSpell(slotIdx, spId) },
+                        onHoldBlock = { viewModel.setBlocking(it) },
+                        onDodge = { viewModel.dodge() },
+                        onQuickHeal = { viewModel.quickUse("heal") },
+                        onQuickMana = { viewModel.quickUse("mana") },
+                        onSwapLoadout = { viewModel.swapLoadout() },
+                        onTame = { viewModel.tameNearest() },
                     )
                 }
 
-                // Bottom Navigation Dock
+                // Row 3: Collapsible Bottom Navigation Dock
                 BottomNavDock(
+                    collapsed = layoutController.dockCollapsed,
                     nearForge = uiState.proximity.nearForge,
+                    onToggleCollapse = { layoutController.toggleDockCollapsed() },
                     onOpenCharacter = { tab ->
                         viewModel.setCharacterTab(tab)
                         viewModel.openModal(ActiveModal.CHARACTER)
@@ -442,6 +533,217 @@ fun GameHudScreen(
 }
 
 @Composable
+private fun ContextualActionRow(
+    viewModel: GameViewModel,
+    uiState: GameUiSnapshot,
+) {
+    val interactLabel = uiState.proximity.primaryInteractLabel
+    val showFish = uiState.proximity.canFishHere && !uiState.isDead
+    val showShrine = uiState.proximity.nearShrine != null && uiState.proximity.nearShrine.id.contains("grove", ignoreCase = true)
+    if (interactLabel.isNullOrBlank() && !showFish && !showShrine) return
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (!interactLabel.isNullOrBlank()) {
+            RpgPrimaryButton(
+                text = interactLabel,
+                onClick = { viewModel.interactNearestAction() },
+                compact = true,
+                modifier = Modifier.testTag("hud_interact_button"),
+                leadingIcon = { Icon(Icons.Default.TouchApp, contentDescription = null, modifier = Modifier.size(17.dp)) },
+            )
+        }
+        if (showFish) {
+            val t = LocalUiTokens.current
+            val p = viewModel.session.player
+            val dayPhase = getDayPhaseInfo(uiState.timeOfDay).phase
+            val activeLoadout = remember(uiState.revision, uiState.weather, dayPhase) {
+                getPlayerFishingGearAndBait(p, uiState.weather, dayPhase)
+            }
+            val ownedLures = remember(uiState.revision) { getPlayerOwnedLures(p) }
+            val ownedRods = remember(uiState.revision) { getPlayerOwnedRods(p) }
+            val fishLv = (p.skills[SkillId.FISHING] ?: 0.0).toInt()
+            var tackleMenuOpen by remember { mutableStateOf(false) }
+
+            val fishLabel = when (uiState.fishingPhase) {
+                "bite" -> "REEL NOW!"
+                "waiting" -> "Waiting..."
+                else -> "Fish"
+            }
+            RpgPrimaryButton(
+                text = fishLabel,
+                onClick = { viewModel.fishAction() },
+                compact = true,
+                accentColor = if (uiState.fishingPhase == "bite") RpgColors.Gold else RpgColors.MpBlue,
+                modifier = Modifier.testTag("hud_fish_button"),
+                leadingIcon = { Icon(Icons.Default.Phishing, contentDescription = null, modifier = Modifier.size(17.dp)) },
+            )
+
+            Box {
+                val tackleLabel = activeLoadout.baitName?.let {
+                    "${it.substringBefore(" ")} (${activeLoadout.baitQty})"
+                } ?: "Tackle"
+                RpgOutlineButton(
+                    text = tackleLabel,
+                    onClick = { tackleMenuOpen = true },
+                    compact = true,
+                    textColor = RpgColors.MpBright,
+                    borderColor = RpgColors.MpBlue.copy(alpha = 0.8f),
+                    modifier = Modifier.testTag("hud_tackle_switcher_button"),
+                )
+                DropdownMenu(
+                    expanded = tackleMenuOpen,
+                    onDismissRequest = { tackleMenuOpen = false },
+                    containerColor = t.bgElevated,
+                ) {
+                    DropdownMenuItem(
+                        text = {
+                            Column {
+                                Text(
+                                    "Fishing Tackle (Lv $fishLv)",
+                                    fontWeight = FontWeight.Bold,
+                                    color = t.textTitle,
+                                    fontSize = 12.sp,
+                                )
+                                Text(
+                                    "Rod: ${activeLoadout.rodName ?: "None"} · Angler Gear: ${activeLoadout.wornAnglerCount} worn",
+                                    color = t.textMuted,
+                                    fontSize = 10.5.sp,
+                                )
+                            }
+                        },
+                        onClick = {},
+                        enabled = false,
+                    )
+                    HorizontalDivider(color = t.borderSubtle)
+                    // Rod selection section
+                    if (ownedRods.isNotEmpty()) {
+                        DropdownMenuItem(
+                            text = { Text("ACTIVE ROD", color = t.accentText, fontSize = 10.sp, fontWeight = FontWeight.Bold) },
+                            onClick = {},
+                            enabled = false,
+                        )
+                        ownedRods.forEach { (rodItem, equipped) ->
+                            val spec = getRodSpecForItem(rodItem)
+                            val minLv = spec?.minFishingLevel ?: 0
+                            val unlocked = fishLv >= minLv
+                            val isSelected = activeLoadout.rodTemplateId == rodItem.templateId
+                            DropdownMenuItem(
+                                leadingIcon = {
+                                    FishingItemSpriteCanvas(rodItem.visuals, rodItem.templateId, Modifier.size(22.dp))
+                                },
+                                text = {
+                                    Column {
+                                        Text(
+                                            text = "${rodItem.name}${if (isSelected) " ✓" else if (equipped) " (Worn)" else ""}",
+                                            color = if (isSelected) RpgColors.Gold else if (unlocked) t.textPrimary else t.textDim,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                        )
+                                        Text(
+                                            text = if (unlocked) (spec?.perkSummary ?: "Fishing Rod") else "Requires Fishing Lv $minLv",
+                                            color = if (unlocked) t.textMuted else RpgColors.HpBright,
+                                            fontSize = 10.sp,
+                                        )
+                                    }
+                                },
+                                onClick = {
+                                    viewModel.selectPreferredRod(rodItem)
+                                    tackleMenuOpen = false
+                                },
+                            )
+                        }
+                        HorizontalDivider(color = t.borderSubtle)
+                    }
+                    // Lure selection section
+                    DropdownMenuItem(
+                        text = { Text("ACTIVE LURE / BAIT", color = t.accentText, fontSize = 10.sp, fontWeight = FontWeight.Bold) },
+                        onClick = {},
+                        enabled = false,
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                "Auto-Best Eligible Lure${if (p.fishingStats.preferredLureId == null) " ✓" else ""}",
+                                color = if (p.fishingStats.preferredLureId == null) RpgColors.Gold else t.textPrimary,
+                                fontSize = 12.sp,
+                            )
+                        },
+                        onClick = {
+                            viewModel.selectPreferredLure(null)
+                            tackleMenuOpen = false
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                "Bare Hook (Save Lures)${if (p.fishingStats.preferredLureId == "none") " ✓" else ""}",
+                                color = if (p.fishingStats.preferredLureId == "none") RpgColors.Gold else t.textSecondary,
+                                fontSize = 12.sp,
+                            )
+                        },
+                        onClick = {
+                            viewModel.selectPreferredLure("none")
+                            tackleMenuOpen = false
+                        },
+                    )
+                    ownedLures.forEach { (lureSpec, qty) ->
+                        val unlocked = fishLv >= lureSpec.minFishingLevel
+                        val isSelected = activeLoadout.baitId == lureSpec.templateId && p.fishingStats.preferredLureId != "none"
+                        DropdownMenuItem(
+                            leadingIcon = {
+                                FishingItemSpriteCanvas(null, lureSpec.templateId, Modifier.size(22.dp))
+                            },
+                            text = {
+                                Column {
+                                    Text(
+                                        text = "${lureSpec.name} x$qty${if (isSelected) " ✓" else ""}",
+                                        color = if (isSelected) RpgColors.Gold else if (unlocked) t.textPrimary else t.textDim,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                    )
+                                    Text(
+                                        text = if (unlocked) lureSpec.modifierSummary else "Requires Fishing Lv ${lureSpec.minFishingLevel}",
+                                        color = if (unlocked) RpgColors.EmeraldLight else RpgColors.HpBright,
+                                        fontSize = 10.sp,
+                                    )
+                                }
+                            },
+                            onClick = {
+                                viewModel.selectPreferredLure(lureSpec.templateId)
+                                tackleMenuOpen = false
+                            },
+                        )
+                    }
+                }
+            }
+        }
+        if (showShrine) {
+            RpgPrimaryButton(
+                text = "Purify Shrine",
+                onClick = { viewModel.resolveShrine(purify = true) },
+                compact = true,
+                accentColor = RpgColors.Emerald,
+                modifier = Modifier.testTag("hud_shrine_purify_button"),
+            )
+            RpgOutlineButton(
+                text = "Harvest Sap",
+                onClick = { viewModel.resolveShrine(purify = false) },
+                compact = true,
+                textColor = RpgColors.Violet,
+                borderColor = RpgColors.Violet,
+                modifier = Modifier.testTag("hud_shrine_harvest_button"),
+            )
+        }
+    }
+}
+
+@Composable
 private fun PlayTopHeader(
     zoneLabel: String,
     gold: Int,
@@ -450,21 +752,32 @@ private fun PlayTopHeader(
     weatherLabel: String,
     muted: Boolean,
     musicEnabled: Boolean,
+    dockCollapsed: Boolean,
+    showTutorial: Boolean,
+    onToggleTutorial: () -> Unit,
+    onMinimizeAll: () -> Unit,
+    onExpandAll: () -> Unit,
+    onToggleDock: () -> Unit,
+    onResetLayout: () -> Unit,
     onSave: () -> Unit,
     onToggleMute: () -> Unit,
     onToggleMusic: () -> Unit,
     onOpenSettings: () -> Unit,
     onRequestExit: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val t = LocalUiTokens.current
+    var hudMenuOpen by remember { mutableStateOf(false) }
+    var gameMenuOpen by remember { mutableStateOf(false) }
+
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier,
         shape = RoundedCornerShape(t.radiusMd),
-        color = t.bgHud,
+        color = t.bgHud.copy(alpha = 0.90f),
         border = BorderStroke(1.dp, t.borderDefault),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -474,35 +787,131 @@ private fun PlayTopHeader(
                     color = t.textTitle,
                     fontFamily = t.displayFontFamily(),
                     fontWeight = FontWeight.Bold,
-                    fontSize = 12.5.sp,
+                    fontSize = 14.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = "Day $dayCount · $clock · $weatherLabel",
-                    color = t.textMuted,
+                    color = t.textSecondary,
                     fontFamily = JetBrainsMonoFamily,
-                    fontSize = 9.5.sp,
+                    fontSize = 11.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            RpgChipBadge("${gold}g", RpgColors.Gold, fontSize = 10.5.sp)
-            HeaderIconBtn(Icons.Default.Save, "Save Game", "hud_save_button", onSave)
-            HeaderIconBtn(
-                icon = if (musicEnabled && !muted) Icons.Default.MusicNote else Icons.Default.MusicOff,
-                desc = "Toggle Music",
-                tag = "hud_music_button",
-                onClick = onToggleMusic,
-            )
-            HeaderIconBtn(
-                icon = if (muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                desc = "Mute Audio",
-                tag = "hud_mute_button",
-                onClick = onToggleMute,
-            )
-            HeaderIconBtn(Icons.Default.Settings, "Settings", "hud_settings_button", onOpenSettings)
-            HeaderIconBtn(Icons.AutoMirrored.Filled.ExitToApp, "Title Screen", "hud_exit_button", onRequestExit)
+
+            RpgChipBadge("${gold}g", RpgColors.Gold, fontSize = 12.sp)
+
+            Box {
+                HeaderIconBtn(Icons.Default.Tune, "HUD Panels & Layout", "hud_layout_menu_button") {
+                    hudMenuOpen = true
+                }
+                DropdownMenu(
+                    expanded = hudMenuOpen,
+                    onDismissRequest = { hudMenuOpen = false },
+                    modifier = Modifier.background(t.bgFrame),
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Minimize All Panels", color = t.textPrimary, fontSize = 14.sp) },
+                        leadingIcon = { Icon(Icons.Default.VisibilityOff, contentDescription = null, tint = t.accentText) },
+                        onClick = { hudMenuOpen = false; onMinimizeAll() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Expand All Panels", color = t.textPrimary, fontSize = 14.sp) },
+                        leadingIcon = { Icon(Icons.Default.Visibility, contentDescription = null, tint = t.accentText) },
+                        onClick = { hudMenuOpen = false; onExpandAll() },
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                if (dockCollapsed) "Show Bottom Menu Bar" else "Hide Bottom Menu Bar",
+                                color = t.textPrimary,
+                                fontSize = 14.sp,
+                            )
+                        },
+                        leadingIcon = { Icon(Icons.Default.Dock, contentDescription = null, tint = t.accentText) },
+                        onClick = { hudMenuOpen = false; onToggleDock() },
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                if (showTutorial) "Hide Beginner Tutorial" else "Show Beginner Tutorial",
+                                color = t.textPrimary,
+                                fontSize = 14.sp,
+                            )
+                        },
+                        leadingIcon = { Icon(Icons.Default.MenuBook, contentDescription = null, tint = RpgColors.Gold) },
+                        onClick = { hudMenuOpen = false; onToggleTutorial() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Reset Panel Positions", color = t.textPrimary, fontSize = 14.sp) },
+                        leadingIcon = { Icon(Icons.Default.RestartAlt, contentDescription = null, tint = RpgColors.Gold) },
+                        onClick = { hudMenuOpen = false; onResetLayout() },
+                    )
+                }
+            }
+
+            Box {
+                HeaderIconBtn(Icons.Default.MoreVert, "Game Menu", "hud_game_menu_button") {
+                    gameMenuOpen = true
+                }
+                DropdownMenu(
+                    expanded = gameMenuOpen,
+                    onDismissRequest = { gameMenuOpen = false },
+                    modifier = Modifier.background(t.bgFrame),
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Save Game", color = t.textPrimary, fontSize = 14.sp) },
+                        leadingIcon = { Icon(Icons.Default.Save, contentDescription = null, tint = t.accentText) },
+                        onClick = { gameMenuOpen = false; onSave() },
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                if (musicEnabled && !muted) "Music: On" else "Music: Off",
+                                color = t.textPrimary,
+                                fontSize = 14.sp,
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                if (musicEnabled && !muted) Icons.Default.MusicNote else Icons.Default.MusicOff,
+                                contentDescription = null,
+                                tint = t.textSecondary,
+                            )
+                        },
+                        onClick = { gameMenuOpen = false; onToggleMusic() },
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                if (muted) "Audio: Muted" else "Audio: On",
+                                color = t.textPrimary,
+                                fontSize = 14.sp,
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                if (muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                                contentDescription = null,
+                                tint = t.textSecondary,
+                            )
+                        },
+                        onClick = { gameMenuOpen = false; onToggleMute() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Settings", color = t.textPrimary, fontSize = 14.sp) },
+                        leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null, tint = t.textSecondary) },
+                        onClick = { gameMenuOpen = false; onOpenSettings() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Return to Title", color = RpgColors.HpBright, fontSize = 14.sp) },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null, tint = RpgColors.HpBright) },
+                        onClick = { gameMenuOpen = false; onRequestExit() },
+                    )
+                }
+            }
         }
     }
 }
@@ -517,65 +926,65 @@ private fun HeaderIconBtn(
     val t = LocalUiTokens.current
     Box(
         modifier = Modifier
-            .size(34.dp)
+            .size(40.dp)
             .clip(RoundedCornerShape(t.radiusSm))
-            .background(t.bgElevated.copy(alpha = 0.7f))
+            .background(t.bgElevated.copy(alpha = 0.78f))
             .border(1.dp, t.borderSubtle, RoundedCornerShape(t.radiusSm))
             .testTag(tag)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = desc, tint = t.textSecondary, modifier = Modifier.size(17.dp))
+        Icon(icon, contentDescription = desc, tint = t.textPrimary, modifier = Modifier.size(20.dp))
     }
 }
 
 @Composable
-private fun CameraMiniButton(
-    icon: ImageVector,
-    desc: String,
-    tag: String,
-    onClick: () -> Unit,
-) {
+private fun VitalsMinimizedSummary(uiState: GameUiSnapshot) {
     val t = LocalUiTokens.current
-    Box(
-        modifier = Modifier
-            .size(28.dp)
-            .clip(RoundedCornerShape(t.radiusSm))
-            .background(t.bgHud)
-            .border(1.dp, t.borderDefault, RoundedCornerShape(t.radiusSm))
-            .testTag(tag)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Icon(icon, contentDescription = desc, tint = t.textPrimary, modifier = Modifier.size(15.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Box(Modifier.size(8.dp).clip(CircleShape).background(RpgColors.HpBright))
+            Text(
+                text = "${uiState.hp.roundToInt()}",
+                color = t.textPrimary,
+                fontFamily = JetBrainsMonoFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp,
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Box(Modifier.size(8.dp).clip(CircleShape).background(RpgColors.MpBright))
+            Text(
+                text = "${uiState.mp.roundToInt()}",
+                color = t.textPrimary,
+                fontFamily = JetBrainsMonoFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp,
+            )
+        }
     }
 }
 
 @Composable
-private fun VitalsHudCard(
+private fun VitalsExpandedContent(
     uiState: GameUiSnapshot,
     onEat: () -> Unit,
     onDrink: () -> Unit,
     onRest: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val t = LocalUiTokens.current
-    Surface(
-        modifier = modifier.width(154.dp),
-        shape = RoundedCornerShape(t.radiusMd),
-        color = t.bgHud,
-        border = BorderStroke(1.dp, t.borderDefault),
-    ) {
-        Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            VitalMeterRow("HP", uiState.hp, uiState.maxHp, RpgColors.HpBright)
-            VitalMeterRow("MP", uiState.mp, uiState.maxMp, RpgColors.MpBright)
-            VitalMeterRow("ST", uiState.stamina, uiState.maxStamina, RpgColors.StamBright)
-            HorizontalDivider(color = t.borderSubtle, modifier = Modifier.padding(vertical = 1.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
-                NeedPill("Eat", uiState.hunger.roundToInt(), RpgColors.Orange, "hud_eat_button", onEat, Modifier.weight(1f))
-                NeedPill("Sip", uiState.hydration.roundToInt(), RpgColors.Cyan, "hud_drink_button", onDrink, Modifier.weight(1f))
-                NeedPill("Rest", uiState.rest.roundToInt(), RpgColors.Violet, "hud_rest_button", onRest, Modifier.weight(1f))
-            }
+    Column(modifier = Modifier.width(194.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        VitalMeterRow("HP", uiState.hp, uiState.maxHp, RpgColors.HpBright)
+        VitalMeterRow("MP", uiState.mp, uiState.maxMp, RpgColors.MpBright)
+        VitalMeterRow("ST", uiState.stamina, uiState.maxStamina, RpgColors.StamBright)
+        HorizontalDivider(color = t.borderSubtle, modifier = Modifier.padding(vertical = 1.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
+            NeedPill("Eat", uiState.hunger.roundToInt(), RpgColors.Orange, "hud_eat_button", onEat, Modifier.weight(1f))
+            NeedPill("Sip", uiState.hydration.roundToInt(), RpgColors.Cyan, "hud_drink_button", onDrink, Modifier.weight(1f))
+            NeedPill("Rest", uiState.rest.roundToInt(), RpgColors.Violet, "hud_rest_button", onRest, Modifier.weight(1f))
         }
     }
 }
@@ -583,17 +992,18 @@ private fun VitalsHudCard(
 @Composable
 private fun VitalMeterRow(label: String, value: Double, maxVal: Double, color: Color) {
     val t = LocalUiTokens.current
-    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(label, color = color, fontFamily = JetBrainsMonoFamily, fontWeight = FontWeight.Bold, fontSize = 9.5.sp)
+            Text(label, color = color, fontFamily = JetBrainsMonoFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             Text(
-                "${value.roundToInt()}/${maxVal.roundToInt()}",
+                text = "${value.roundToInt()}/${maxVal.roundToInt()}",
                 color = t.textPrimary,
                 fontFamily = JetBrainsMonoFamily,
-                fontSize = 9.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 12.sp,
             )
         }
-        RpgProgressBar(progress = (value / maxVal.coerceAtLeast(1.0)).toFloat(), color = color, height = 5.dp)
+        RpgProgressBar(progress = (value / maxVal.coerceAtLeast(1.0)).toFloat(), color = color, height = 6.dp)
     }
 }
 
@@ -609,50 +1019,209 @@ private fun NeedPill(
     val t = LocalUiTokens.current
     val low = pct < 25
     Surface(
-        modifier = modifier.testTag(tag).clickable(onClick = onClick),
+        modifier = modifier
+            .defaultMinSize(minHeight = 42.dp)
+            .testTag(tag)
+            .clickable(onClick = onClick),
         shape = RoundedCornerShape(t.radiusSm),
-        color = if (low) RpgColors.HpRed.copy(alpha = 0.25f) else t.bgElevated.copy(alpha = 0.8f),
-        border = BorderStroke(1.dp, if (low) RpgColors.HpBright else color.copy(alpha = 0.45f)),
+        color = if (low) RpgColors.HpRed.copy(alpha = 0.25f) else t.bgElevated.copy(alpha = 0.85f),
+        border = BorderStroke(1.dp, if (low) RpgColors.HpBright else color.copy(alpha = 0.5f)),
     ) {
         Column(
-            modifier = Modifier.padding(vertical = 3.dp, horizontal = 2.dp),
+            modifier = Modifier.padding(vertical = 4.dp, horizontal = 3.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
-            Text(label, color = color, fontFamily = JakartaFamily, fontWeight = FontWeight.Bold, fontSize = 9.sp, maxLines = 1)
-            Text("$pct%", color = if (low) RpgColors.HpBright else t.textSecondary, fontFamily = JetBrainsMonoFamily, fontSize = 8.5.sp)
+            Text(label, color = color, fontFamily = JakartaFamily, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, maxLines = 1)
+            Text("$pct%", color = if (low) RpgColors.HpBright else t.textPrimary, fontFamily = JetBrainsMonoFamily, fontSize = 11.sp)
         }
     }
 }
 
 @Composable
+private fun MinimapExpandedContent(
+    viewModel: GameViewModel,
+    uiState: GameUiSnapshot,
+    large: Boolean,
+    onToggleLarge: () -> Unit,
+) {
+    val t = LocalUiTokens.current
+    val mapSize = if (large) 156.dp else 118.dp
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(
+            modifier = Modifier
+                .size(mapSize)
+                .clip(RoundedCornerShape(t.radiusMd))
+                .background(t.bgCanvas)
+                .border(1.5.dp, t.borderStrong, RoundedCornerShape(t.radiusMd))
+                .testTag("hud_minimap")
+                .clickable { viewModel.openModal(ActiveModal.WORLD_MAP) },
+        ) {
+            MinimapCanvas(
+                session = viewModel.session,
+                renderTick = viewModel.renderTick,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(4.dp)
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(t.bgHud.copy(alpha = 0.88f))
+                    .clickable(onClick = onToggleLarge),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (large) Icons.Default.CloseFullscreen else Icons.Default.OpenInFull,
+                    contentDescription = "Resize Minimap",
+                    tint = t.textPrimary,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+            Text(
+                text = "${uiState.playerX.roundToInt()}, ${uiState.playerY.roundToInt()}",
+                color = t.textPrimary,
+                fontFamily = JetBrainsMonoFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 11.sp,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .background(t.bgCanvas.copy(alpha = 0.8f))
+                    .padding(horizontal = 5.dp, vertical = 2.dp),
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            CameraMiniButton(Icons.Default.RotateLeft, "Rotate Left", "cam_rot_left") { viewModel.rotateCamera(-1) }
+            CameraMiniButton(Icons.Default.RotateRight, "Rotate Right", "cam_rot_right") { viewModel.rotateCamera(1) }
+            CameraMiniButton(Icons.Default.Remove, "Zoom Out", "cam_zoom_out") { viewModel.adjustZoom(0.86) }
+            CameraMiniButton(Icons.Default.Add, "Zoom In", "cam_zoom_in") { viewModel.adjustZoom(1.16) }
+        }
+    }
+}
+
+@Composable
+private fun CameraMiniButton(
+    icon: ImageVector,
+    desc: String,
+    tag: String,
+    onClick: () -> Unit,
+) {
+    val t = LocalUiTokens.current
+    Box(
+        modifier = Modifier
+            .size(34.dp)
+            .clip(RoundedCornerShape(t.radiusSm))
+            .background(t.bgElevated.copy(alpha = 0.85f))
+            .border(1.dp, t.borderDefault, RoundedCornerShape(t.radiusSm))
+            .testTag(tag)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = desc, tint = t.textPrimary, modifier = Modifier.size(18.dp))
+    }
+}
+
+@Composable
 private fun BottomNavDock(
+    collapsed: Boolean,
     nearForge: Boolean,
+    onToggleCollapse: () -> Unit,
     onOpenCharacter: (CharacterTab) -> Unit,
     onOpenForge: () -> Unit,
     onOpenMap: () -> Unit,
 ) {
     val t = LocalUiTokens.current
+
+    if (collapsed) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
+                modifier = Modifier
+                    .defaultMinSize(minHeight = 44.dp)
+                    .testTag("dock_expand_button")
+                    .clickable(onClick = onToggleCollapse),
+                shape = RoundedCornerShape(t.radiusMd),
+                color = t.bgHud.copy(alpha = 0.90f),
+                border = BorderStroke(1.2.dp, t.borderStrong),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Show Menu Bar", tint = t.accentText, modifier = Modifier.size(18.dp))
+                    Text("Menu", color = t.textPrimary, fontFamily = JakartaFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+            }
+            if (nearForge) {
+                Surface(
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 44.dp)
+                        .testTag("dock_forge_quick")
+                        .clickable(onClick = onOpenForge),
+                    shape = RoundedCornerShape(t.radiusMd),
+                    color = t.accentSubtle,
+                    border = BorderStroke(1.2.dp, t.accentBorder),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Icon(Icons.Default.Hardware, contentDescription = "Forge", tint = t.accentText, modifier = Modifier.size(17.dp))
+                        Text("Forge", color = t.accentText, fontFamily = JakartaFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+        return
+    }
+
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(t.radiusMd),
-        color = t.bgHud,
+        color = t.bgHud.copy(alpha = 0.92f),
         border = BorderStroke(1.dp, t.borderStrong),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 4.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            DockBtn("Stats", Icons.Default.Person, false, "dock_stats") { onOpenCharacter(CharacterTab.STATS) }
-            DockBtn("Gear", Icons.Default.Checkroom, false, "dock_gear") { onOpenCharacter(CharacterTab.GEAR) }
-            DockBtn("Pack", Icons.Default.Backpack, false, "dock_pack") { onOpenCharacter(CharacterTab.PACK) }
-            DockBtn("Forge", Icons.Default.Hardware, nearForge, "dock_forge", onOpenForge)
-            DockBtn("Pets", Icons.Default.Pets, false, "dock_pets") { onOpenCharacter(CharacterTab.COMPANIONS) }
-            DockBtn("Spells", Icons.Default.AutoFixHigh, false, "dock_spells") { onOpenCharacter(CharacterTab.SPELLS) }
-            DockBtn("Quests", Icons.Default.Assignment, false, "dock_quests") { onOpenCharacter(CharacterTab.QUESTS) }
-            DockBtn("Map", Icons.Default.Map, false, "dock_map", onOpenMap)
+            // Collapse toggle pinned on the left
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(t.radiusSm))
+                    .background(t.bgElevated.copy(alpha = 0.78f))
+                    .border(1.dp, t.borderSubtle, RoundedCornerShape(t.radiusSm))
+                    .testTag("dock_collapse_button")
+                    .clickable(onClick = onToggleCollapse),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Hide Menu Bar", tint = t.textSecondary, modifier = Modifier.size(20.dp))
+            }
+
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                DockBtn("Stats", Icons.Default.Person, false, "dock_stats") { onOpenCharacter(CharacterTab.STATS) }
+                DockBtn("Gear", Icons.Default.Checkroom, false, "dock_gear") { onOpenCharacter(CharacterTab.GEAR) }
+                DockBtn("Pack", Icons.Default.Backpack, false, "dock_pack") { onOpenCharacter(CharacterTab.PACK) }
+                DockBtn("Forge", Icons.Default.Hardware, nearForge, "dock_forge", onOpenForge)
+                DockBtn("Pets", Icons.Default.Pets, false, "dock_pets") { onOpenCharacter(CharacterTab.COMPANIONS) }
+                DockBtn("Spells", Icons.Default.AutoFixHigh, false, "dock_spells") { onOpenCharacter(CharacterTab.SPELLS) }
+                DockBtn("Quests", Icons.Default.Assignment, false, "dock_quests") { onOpenCharacter(CharacterTab.QUESTS) }
+                DockBtn("Map", Icons.Default.Map, false, "dock_map", onOpenMap)
+            }
         }
     }
 }
@@ -668,15 +1237,15 @@ private fun DockBtn(
     val t = LocalUiTokens.current
     Surface(
         modifier = Modifier
-            .defaultMinSize(minWidth = 52.dp, minHeight = 44.dp)
+            .defaultMinSize(minWidth = 58.dp, minHeight = 46.dp)
             .testTag(tag)
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(t.radiusSm),
-        color = if (highlighted) t.accentSubtle else t.bgElevated.copy(alpha = 0.72f),
+        color = if (highlighted) t.accentSubtle else t.bgElevated.copy(alpha = 0.76f),
         border = BorderStroke(1.dp, if (highlighted) t.accentBorder else t.borderSubtle),
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
@@ -684,14 +1253,14 @@ private fun DockBtn(
                 imageVector = icon,
                 contentDescription = label,
                 tint = if (highlighted) t.accentText else t.textSecondary,
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(18.dp),
             )
             Text(
                 text = label,
                 color = if (highlighted) t.accentText else t.textPrimary,
                 fontFamily = JakartaFamily,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 9.5.sp,
+                fontSize = 11.5.sp,
                 maxLines = 1,
             )
         }

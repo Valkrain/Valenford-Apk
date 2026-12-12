@@ -49,16 +49,55 @@ enum class SkillCategory(val label: String) {
 }
 
 enum class SpellId(val wire: String) {
+    // Tier I — Cantrip (5 Basic + 3 Rare/Hidden)
     SPARK_DART("spark_dart"),
+    EMBER_FLICK("ember_flick"),
+    FROST_NIP("frost_nip"),
     MEND_FLESH("mend_flesh"),
+    UMBRAL_PIN("umbral_pin"),
+    LUMINA_ORB("lumina_orb"),
+    PEBBLE_LASH("pebble_lash"),
+    WHISPER_STEP("whisper_step"),
+
+    // Tier II — Initiate (5 Basic + 3 Rare/Hidden)
     ARCANE_BOLT("arcane_bolt"),
+    CINDER_LOB("cinder_lob"),
+    GALE_PUSH("gale_push"),
+    SANCTUARY_GRACE("sanctuary_grace"),
+    SIPHON_DART("siphon_dart"),
+    SUNFLARE_RING("sunflare_ring"),
+    BONE_VOLLEY("bone_volley"),
+    AETHER_STRIDE("aether_stride"),
+
+    // Tier III — Adept (5 Basic + 3 Rare/Hidden)
     FROST_SHARD("frost_shard"),
     VENOM_NOVA("venom_nova"),
     AETHER_WARD("aether_ward"),
+    RADIANT_LANCE("radiant_lance"),
+    DUSK_GRASP("dusk_grasp"),
+    PHASE_BLINK("phase_blink"),
+    MIRROR_WARD("mirror_ward"),
+    FROSTBITE_RING("frostbite_ring"),
+
+    // Tier IV — Master (5 Basic + 3 Rare/Hidden)
     CHAIN_LIGHTNING("chain_lightning"),
     SOUL_DRAIN("soul_drain"),
+    SOLAR_PILLAR("solar_pillar"),
+    TEMPEST_BARRAGE("tempest_barrage"),
+    MANA_CONDUIT("mana_conduit"),
+    ECLIPSE_RAY("eclipse_ray"),
+    SANCTIFIED_NOVA("sanctified_nova"),
+    CHRONOSTASIS_PULSE("chronostasis_pulse"),
+
+    // Tier V — Archmage (5 Basic + 3 Rare/Hidden)
     METEOR_CATACLYSM("meteor_cataclysm"),
-    ASTRAL_SOVEREIGN("astral_sovereign");
+    ASTRAL_SOVEREIGN("astral_sovereign"),
+    SERAPHIC_DAWN("seraphic_dawn"),
+    ABYSSAL_RIFT("abyssal_rift"),
+    STARFALL_VOLLEY("starfall_volley"),
+    VOID_SINGULARITY("void_singularity"),
+    PHOENIX_ASCENSION("phoenix_ascension"),
+    SOVEREIGN_OMNICAST("sovereign_omnicast");
 
     companion object {
         fun fromWire(v: String?): SpellId? =
@@ -74,14 +113,37 @@ enum class SpellTier(val label: String) {
     ARCHMAGE("Archmage");
 }
 
+enum class SpellSchool(val wire: String, val label: String, val colorHex: String) {
+    ELEMENTAL("elemental", "Elemental", "#fb923c"),
+    LIGHT("light", "Light", "#fbbf24"),
+    SHADOW("shadow", "Shadow", "#c084fc"),
+    UTILITY("utility", "Utility", "#38bdf8");
+
+    companion object {
+        fun fromWire(v: String?): SpellSchool =
+            entries.firstOrNull { it.wire == v } ?: UTILITY
+    }
+}
+
+enum class SpellAvailability(val wire: String, val label: String) {
+    BASIC("basic", "Basic"),
+    RARE_SCROLL("rare_scroll", "Lost Scroll"),
+    HIDDEN_SHRINE("hidden_shrine", "Shrine Mystery"),
+    SECRET_TUTOR("secret_tutor", "Secret Art");
+}
+
 enum class SpellKind(val wire: String) {
     PROJECTILE("projectile"),
+    MULTI_PROJ("multi_proj"),
     SELF_HEAL("self_heal"),
     AOE_PROJ("aoe_proj"),
     CHAIN_PROJ("chain_proj"),
     DRAIN_PROJ("drain_proj"),
     WARD("ward"),
-    NOVA_LANCE("nova_lance");
+    NOVA_LANCE("nova_lance"),
+    BLINK_STEP("blink_step"),
+    BUFF_AURA("buff_aura"),
+    RADIANT_PULSE("radiant_pulse");
 }
 
 enum class MaterialId(val wire: String) {
@@ -126,6 +188,9 @@ enum class ItemArchetype(val wire: String, val isWeapon: Boolean) {
     BATTLEAXE("battleaxe", true),
     GREATSWORD("greatsword", true),
     WARSTAFF("warstaff", true),
+    WAND("wand", true),
+    ARCANE_ORB("arcane_orb", true),
+    SCEPTER("scepter", true),
     BOW("bow", true),
 
     // Armor & Gear
@@ -148,7 +213,7 @@ enum class ItemArchetype(val wire: String, val isWeapon: Boolean) {
     BUCKLER("buckler", false),
     KITESHIELD("kiteshield", false),
     TOWERSHIELD("towershield", false),
-    GRIMOIRE("grimoire", false),
+    GRIMOIRE("grimoire", true),
     PARRYBLADE("parryblade", false),
     FISHING_ROD("fishing_rod", false),
     CLOAK("cloak", false),
@@ -157,7 +222,10 @@ enum class ItemArchetype(val wire: String, val isWeapon: Boolean) {
     CUFF_BRACELET("cuff_bracelet", false),
     RUNED_BANGLE("runed_bangle", false),
     PENDANT("pendant", false),
-    AMULET("amulet", false);
+    AMULET("amulet", false),
+    ANGLER_HAT("angler_hat", false),
+    WADER_BOOTS("wader_boots", false),
+    TACKLE_CHARM("tackle_charm", false);
 
     companion object {
         fun fromWire(v: String?): ItemArchetype? =
@@ -223,7 +291,12 @@ enum class BuffKind(val wire: String) {
     TREASURE_LUCK("treasure_luck"),
     IRON_STOMACH("iron_stomach"),
     WELL_FED_FEAST("well_fed_feast"),
-    MANA_CLARITY("mana_clarity");
+    MANA_CLARITY("mana_clarity"),
+    ABYSSAL_FORTUNE("abyssal_fortune"),
+    SIRENS_HEX("sirens_hex"),
+    AETHER_STRIDE("aether_stride"),
+    MIRROR_WARD("mirror_ward"),
+    PHOENIX_AEGIS("phoenix_aegis");
 
     companion object {
         fun fromWire(v: String?): BuffKind? =
@@ -449,12 +522,58 @@ enum class EnemyKind(val wire: String) {
     EMBER_SALAMANDER("ember_salamander"),
     THORN_SPRITE("thorn_sprite"),
     ASH_WYVERN("ash_wyvern"),
-    GLOOM_STALKER("gloom_stalker");
+    GLOOM_STALKER("gloom_stalker"),
+    // Expanded Tier Roster (Common, Wild, Mythic, Apex)
+    PEREGRINE_FALCON("peregrine_falcon"),
+    IRONBACK_BEAR("ironback_bear"),
+    STORMCREST_GRIFFIN("stormcrest_griffin"),
+    FROSTMANE_MANTICORE("frostmane_manticore"),
+    MOONVEIL_UNICORN("moonveil_unicorn"),
+    CINDERBORN_PHOENIX("cinderborn_phoenix"),
+    TIDEBOUND_LEVIATHAN("tidebound_leviathan"),
+    OBSIDIAN_BEHEMOTH("obsidian_behemoth"),
+    ASTRAL_SENTINEL("astral_sentinel"),
+    ELDER_VOID_DRAGON("elder_void_dragon");
 
     companion object {
         fun fromWire(v: String?): EnemyKind? =
             entries.firstOrNull { it.wire == v }
     }
+}
+
+enum class PetSignatureEffect(val wire: String) {
+    SWIFT_BURROW("swift_burrow"),
+    SCOUT_EYE("scout_eye"),
+    SHELL_GUARD("shell_guard"),
+    SLY_POUNCE("sly_pounce"),
+    TALON_DIVE("talon_dive"),
+    CARAPACE_THORNS("carapace_thorns"),
+    LUMEN_MEND("lumen_mend"),
+    ANTLER_CHARGE("antler_charge"),
+    CRAG_BASH("crag_bash"),
+    AETHER_SHOCK("aether_shock"),
+    TUSK_GORE("tusk_gore"),
+    PACK_HOWL("pack_howl"),
+    BEAR_ROAR("bear_roar"),
+    LANTERN_WARD("lantern_ward"),
+    STARLIGHT_HEAL("starlight_heal"),
+    BRINE_SURGE("brine_surge"),
+    PRISM_SHARD("prism_shard"),
+    BRIAR_SNARE("briar_snare"),
+    CINDER_SPIT("cinder_spit"),
+    BONE_CLEAVE("bone_cleave"),
+    GALE_SWOOP("gale_swoop"),
+    SHADOW_AMBUSH("shadow_ambush"),
+    FROST_QUILLS("frost_quills"),
+    WYVERN_BREATH("wyvern_breath"),
+    RUNE_QUAKE("rune_quake"),
+    PURIFY_PULSE("purify_pulse"),
+    PHOENIX_REBIRTH("phoenix_rebirth"),
+    SOUL_DRAIN("soul_drain"),
+    TIDAL_CRUSH("tidal_crush"),
+    MAGMA_SLAM("magma_slam"),
+    ASTRAL_AEGIS("astral_aegis"),
+    VOID_RIFT("void_rift");
 }
 
 enum class AiState(val wire: String) {
@@ -487,16 +606,31 @@ enum class CreatureRarity(val wire: String) {
     MYTHIC("Mythic"),
     APEX("Apex");
 
+    val label: String get() = wire
+
     companion object {
         fun fromWire(v: String?): CreatureRarity =
             entries.firstOrNull { it.wire == v } ?: COMMON
     }
 }
 
-enum class CompanionRole(val wire: String) {
-    MELEE("melee"),
-    RANGED("ranged"),
-    SUPPORT("support");
+enum class CompanionRole(val wire: String, val label: String) {
+    MELEE("melee", "Melee"),
+    RANGED("ranged", "Ranged"),
+    SUPPORT("support", "Support");
+}
+
+enum class FishFamily(val wire: String, val label: String, val colorHex: String) {
+    STREAM("stream", "Stream & Brook", "#60a5fa"),
+    MARSH_LAKE("marsh_lake", "Marsh & Lake", "#34d399"),
+    COAST_REEF("coast_reef", "Coastal & Reef", "#38bdf8"),
+    THERMAL_HIGHLAND("thermal_highland", "Thermal & Highland", "#fb923c"),
+    MYSTIC_ABYSSAL("mystic_abyssal", "Mystic & Abyssal", "#c084fc");
+
+    companion object {
+        fun fromWire(v: String?): FishFamily =
+            entries.firstOrNull { it.wire == v } ?: STREAM
+    }
 }
 
 enum class NpcRole(val wire: String) {

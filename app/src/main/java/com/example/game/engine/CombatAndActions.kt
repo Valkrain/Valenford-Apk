@@ -8,6 +8,7 @@ import com.example.game.model.*
 import com.example.game.world.BIOME_META
 import com.example.game.world.PLAYER_SPAWN
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.hypot
@@ -341,14 +342,17 @@ fun handleEnemyDeath(
 
     sfx.creatureSound(en.kind, CreatureAudioEvent.DEATH, calcAudioPan(en.x, p.x))
 
-    val activeComp = p.companions.firstOrNull { it.active }
-    if (activeComp != null) {
+    for (activeComp in getActiveCompanions(p)) {
         val rawCompXp = if (en.isBoss || en.isElite) 6.5 else max(1.4, getCreatureLevel(en) * 0.45)
         val xpRes = awardActiveCompanionXp(activeComp, rawCompXp)
         if (xpRes.levelsGained > 0) {
             sfx.skillUp()
             spawnFloatingText(session, activeComp.x, activeComp.y - 1.1, "${activeComp.name} Lv.${xpRes.newLevel}!", "#fbbf24", 1.8)
             setStatus(session, "${activeComp.name} reached Level ${xpRes.newLevel} (+${xpRes.hpGain.roundToInt()} HP, +${xpRes.dmgGain.roundToInt()} DMG)!")
+        } else if (xpRes.bondRankUp) {
+            sfx.skillUp()
+            spawnFloatingText(session, activeComp.x, activeComp.y - 1.35, "${activeComp.name} Bond Rk ${activeComp.bondRank}!", "#fbbf24", 1.7)
+            setStatus(session, "${activeComp.name}'s Bond rose to Rank ${activeComp.bondRank}/5!")
         }
     }
 
@@ -403,6 +407,17 @@ fun handleEnemyDeath(
     val mapChance = if (en.isBoss || en.isElite) 0.42 else 0.06
     if (Random.nextDouble() < mapChance) {
         dropItems += createItemFromTemplate("treasure_map", 1)
+    }
+
+    // Lost Spell Scroll drop from bosses, elites & mystic enemies
+    val scrollChance = when {
+        en.isBoss || en.isElite -> 0.58
+        en.kind in setOf(EnemyKind.LICH_LORD, EnemyKind.GOLEM, EnemyKind.ASH_WYVERN, EnemyKind.TIDE_DRAKE, EnemyKind.GLOOM_STALKER) -> 0.14
+        else -> 0.025
+    }
+    val scrollTier = if (en.isBoss || en.isElite) 3 else 2
+    rollLostSpellScrollDrop(en.zoneId, scrollTier, p.knownSpells, scrollChance)?.let { scroll ->
+        dropItems += scroll
     }
 
     if (en.kind == EnemyKind.LICH_LORD) {
@@ -548,10 +563,9 @@ fun resurrectPlayer(session: GameWorldSession, sourceLabel: String) {
     p.rest = max(p.rest, 75.0)
     p.invulnTimer = 2.0
 
-    val activeComp = p.companions.firstOrNull { it.active }
-    if (activeComp != null) {
+    getActiveCompanions(p).forEachIndexed { idx, activeComp ->
         activeComp.hp = activeComp.maxHp
-        activeComp.x = p.x + 1.0
+        activeComp.x = p.x + if (idx == 0) 1.0 else -1.0
         activeComp.y = p.y + 1.0
     }
 
@@ -650,6 +664,32 @@ fun harvestNode(
         p.stamina = min(p.maxStamina, p.stamina + 30.0)
         sfx.heal()
         spawnParticles(session, node.x, node.y, "#38bdf8", 10, 2.2)
+
+        // Check Hidden Shrine / Waystone Spell Mystery for this biome
+        val shrineSpell = SHRINE_WAYSTONE_SPELL_UNLOCKS.firstOrNull { it.biome == node.biome }
+        if (shrineSpell != null && shrineSpell.spellId !in p.knownSpells) {
+            val mag = p.skills[SkillId.MAGERY] ?: 0.0
+            val spDef = SPELL_MAP[shrineSpell.spellId]
+            if (spDef != null && mag >= shrineSpell.minMagery && p.fame >= shrineSpell.minFame) {
+                p.knownSpells += spDef.id
+                ensureQuickSpellSlotsValid(p)
+                val emptyIdx = p.quickSpellSlots.indexOfFirst { it == null }
+                if (emptyIdx >= 0) p.quickSpellSlots[emptyIdx] = spDef.id
+                if (spDef.id !in p.hintedSpells) p.hintedSpells += spDef.id
+                gainSkill(session, SkillId.MAGERY, 1.4, spDef.minMagery, callbacks)
+                awardFame(session, 18, "awakening ${spDef.name}")
+                sfx.skillUp()
+                spawnParticles(session, node.x, node.y, spDef.color, 20, 3.2)
+                spawnFloatingText(session, node.x, node.y - 1.5, "Awakened: ${spDef.name}!", spDef.color, 2.2)
+                setStatus(session, "${shrineSpell.flavorText} (${spDef.name} added to Grimoire!)")
+                return true
+            } else if (spDef != null) {
+                if (spDef.id !in p.hintedSpells) p.hintedSpells += spDef.id
+                val fameReq = if (shrineSpell.minFame > 0) " & Fame ${shrineSpell.minFame}+" else ""
+                setStatus(session, "${node.name} hums with a veiled spell mystery (requires Magery ${shrineSpell.minMagery.toInt()}+$fameReq). Clue recorded in Grimoire.")
+                return true
+            }
+        }
         setStatus(session, "${node.name} pulses with Aether (+HP/MP/Stam). Open World Atlas to fast-travel between attuned shrines.")
         return true
     }
@@ -702,6 +742,26 @@ fun harvestNode(
     }
 
     if (node.kind == NodeKind.SHRINE) {
+        // Also awaken Whispering Woods Shrine Mystery if eligible
+        val groveMystery = SHRINE_WAYSTONE_SPELL_UNLOCKS.firstOrNull { it.biome == node.biome }
+        if (groveMystery != null && groveMystery.spellId !in p.knownSpells) {
+            val spDef = SPELL_MAP[groveMystery.spellId]
+            val mag = p.skills[SkillId.MAGERY] ?: 0.0
+            if (spDef != null && mag >= groveMystery.minMagery && p.fame >= groveMystery.minFame) {
+                p.knownSpells += spDef.id
+                ensureQuickSpellSlotsValid(p)
+                val emptyIdx = p.quickSpellSlots.indexOfFirst { it == null }
+                if (emptyIdx >= 0) p.quickSpellSlots[emptyIdx] = spDef.id
+                if (spDef.id !in p.hintedSpells) p.hintedSpells += spDef.id
+                gainSkill(session, SkillId.MAGERY, 1.4, spDef.minMagery, callbacks)
+                sfx.skillUp()
+                spawnParticles(session, node.x, node.y, spDef.color, 18, 3.0)
+                spawnFloatingText(session, node.x, node.y - 1.5, "Awakened: ${spDef.name}!", spDef.color, 2.0)
+                setStatus(session, "${groveMystery.flavorText} (${spDef.name} added to Grimoire!)")
+            } else if (spDef != null && spDef.id !in p.hintedSpells) {
+                p.hintedSpells += spDef.id
+            }
+        }
         callbacks?.onOpenDialogue(
             NPC(
                 id = "__shrine_whispering",
@@ -794,13 +854,14 @@ fun harvestNode(
             addInventoryItem(session, map)
             extraSummary += " + Treasure Map"
         }
-        // Spell Scroll chance
-        val unlearned = SPELLS.filter { it.id !in p.knownSpells && !it.starterKnown && (p.skills[SkillId.MAGERY] ?: 0.0) + 12 >= it.minMagery }
-        if (unlearned.isNotEmpty() && Random.nextDouble() < 0.32) {
-            val learnedSpell = unlearned.random()
-            p.knownSpells += learnedSpell.id
-            if (p.pinnedSpells.size < 4 && learnedSpell.id !in p.pinnedSpells) p.pinnedSpells += learnedSpell.id
-            extraSummary += " + Spell: ${learnedSpell.name}!"
+        // Lost Spell Scroll drop chance (higher in secret/boss/locked chests)
+        val isArcaneChest = node.id.contains("secret", ignoreCase = true) ||
+            node.id.contains("boss", ignoreCase = true) ||
+            node.id.contains("scriptorium", ignoreCase = true)
+        val scrollChance = if (isArcaneChest) 0.72 else (0.34 + tier * 0.08)
+        rollLostSpellScrollDrop(session.currentZone, tier, p.knownSpells, scrollChance)?.let { scroll ->
+            addInventoryItem(session, scroll)
+            extraSummary += " + ${scroll.name}!"
         }
 
         sfx.chest()
@@ -892,6 +953,11 @@ fun performMeleeAttack(
 
     val wep = p.equipment[EquipSlot.WEAPON]
     val off = p.equipment[EquipSlot.OFFHAND]
+    if (isArcaneFocusItem(wep)) {
+        // Strict Mainhand Focus Exclusivity: Arcane focuses use the 3 Quick Spell buttons instead of melee
+        setStatus(session, "Wielding ${wep?.name ?: "Arcane Focus"} — cast with your 3 Spell Slots, or Swap to a weapon.")
+        return
+    }
     val isBow = wep?.visuals?.archetype == ItemArchetype.BOW
 
     if (isBow) {
@@ -995,10 +1061,10 @@ fun performMeleeAttack(
     val offParryDmg = if (off?.visuals?.archetype == ItemArchetype.PARRYBLADE) (off.damage ?: 2) else 0
     val ringAccDmg = listOfNotNull(p.equipment[EquipSlot.RING], p.equipment[EquipSlot.BRACELET], p.equipment[EquipSlot.NECKLACE])
         .sumOf { ((it.damage ?: 0) * getItemEffectiveMultiplier(it)).roundToInt() }
-    val activeCompBonus = getCompanionPlayerBonuses(p.companions.firstOrNull { it.active })
+    val activeCompBonus = getCombinedCompanionPlayerBonuses(getActiveCompanions(p))
     val raw = (wepRoll + offParryDmg + ringAccDmg + activeCompBonus.damageBonus + swordSkill * 0.25 + tacticsSkill * 0.12) *
         getItemEffectiveMultiplier(wep) * buffs.dmgMult * (if (powerStrike) 1.75 else 1.0)
-    val critChance = 0.08 + (wep?.critBonus ?: 0.0) + swordSkill * 0.002 + buffs.critBonus
+    val critChance = 0.08 + (wep?.critBonus ?: 0.0) + swordSkill * 0.002 + buffs.critBonus + activeCompBonus.critBonus
     val isCrit = Random.nextDouble() < critChance
     val finalDmg = max(2, (if (isCrit) raw * 1.65 else raw).roundToInt())
 
@@ -1060,6 +1126,9 @@ fun damageEnemy(
     callbacks: SimulationCallbacks? = null,
 ) {
     val p = session.player
+    if (session.activeTaming?.targetEnemyId == en.id) {
+        cancelTamingRitual(session, "Attacking ${en.name} broke the calming ritual!")
+    }
     en.hp -= dmg
     en.hitFlash = 0.22
     en.provoked = true
@@ -1133,6 +1202,13 @@ fun performArcaneBolt(
     }
     if (p.attackCooldown > 0.0) return
 
+    // Strict Mainhand Arcane Focus Gate
+    val focus = getEquippedArcaneFocus(p)
+    if (focus == null) {
+        setStatus(session, "Equip a Mainhand Arcane Focus (Wand, Crystal Orb, Scepter, Tome, or Staff) to cast spells!")
+        return
+    }
+
     val spellId = explicitSpellId ?: p.activeSpellId
     val spell = SPELL_MAP[spellId] ?: SPELL_MAP.getValue(SpellId.SPARK_DART)
     if (spell.id !in p.knownSpells) {
@@ -1141,12 +1217,13 @@ fun performArcaneBolt(
     }
 
     val magery = p.skills[SkillId.MAGERY] ?: 0.0
-    if (p.mp < spell.manaCost) {
-        setStatus(session, "Need ${spell.manaCost} MP to cast ${spell.name}!")
+    val manaCost = getEffectiveSpellManaCost(spell, p)
+    if (p.mp < manaCost) {
+        setStatus(session, "Need $manaCost MP to cast ${spell.name}!")
         return
     }
 
-    // Check Reagents
+    // Check Reagents (with Magery + Focus reagent conservation)
     if (spell.castReagents.isNotEmpty()) {
         for (req in spell.castReagents) {
             if (getInventoryResourceQty(p, req.templateId) < req.quantity) {
@@ -1155,7 +1232,7 @@ fun performArcaneBolt(
                 return
             }
         }
-        val saveChance = getSpellReagentSaveChance(spell, magery)
+        val saveChance = getEffectiveFocusReagentSave(spell, p)
         if (Random.nextDouble() >= saveChance) {
             for (req in spell.castReagents) {
                 consumeInventoryQty(p, req.templateId, req.quantity)
@@ -1163,89 +1240,263 @@ fun performArcaneBolt(
         }
     }
 
-    p.mp -= spell.manaCost
+    p.mp -= manaCost
     val buffs = getEffectiveBuffModifiers(p.activeBuffs, getDayPhaseInfo(session.timeOfDay).darkness > 0.35)
-    val power = (getSpellPower(spell, p) * buffs.spellMult).roundToInt()
-    val spdMod = (p.equipment[EquipSlot.WEAPON]?.speedMod ?: 1.0).coerceIn(0.8, 1.35)
+    val basePower = (getSpellPower(spell, p) * buffs.spellMult)
+    val isSpellCrit = Random.nextDouble() < (getEffectiveSpellCritChance(p) + buffs.critBonus * 0.5)
+    val power = (if (isSpellCrit) basePower * 1.55 else basePower).roundToInt()
+    val aoeRad = getEffectiveSpellAoeRadius(spell.aoeRadius, p)
+    val xpMult = getEffectiveFocusXpMult(p)
 
     p.actionKind = ActionKind.CAST
-    p.attackTimer = 0.3
-    p.actionDuration = 0.3
-    p.attackCooldown = spell.cooldown / spdMod
+    p.attackTimer = 0.28
+    p.actionDuration = 0.28
+    p.attackCooldown = getEffectiveSpellCooldown(spell, p)
+    if (Random.nextDouble() < 0.34) consumeWeaponDurability(session)
     sfx.cast(0f)
+
+    fun applySpellBuffIfPresent() {
+        val bKind = spell.buffKind ?: return
+        val dur = spell.buffDurationSec ?: 35.0
+        val summary = when (bKind) {
+            BuffKind.NIGHT_SIGHT -> "Pierces darkness · +12% Night Crit (${dur.toInt()}s)"
+            BuffKind.AETHER_STRIDE -> "+20% Move Speed · +35% Stam & MP Regen (${dur.toInt()}s)"
+            BuffKind.MIRROR_WARD -> "+12 Armor · +20% Spell Power · +25% Resist (${dur.toInt()}s)"
+            BuffKind.MANA_CLARITY -> "+25% MP Regen · +12% Spell Power (${dur.toInt()}s)"
+            BuffKind.PHOENIX_AEGIS -> "+25% Spell Power · Fire Immunity · +25 Max HP (${dur.toInt()}s)"
+            else -> "${spell.name} active (${dur.toInt()}s)"
+        }
+        p.activeBuffs.removeAll { it.kind == bKind }
+        p.activeBuffs += TimedBuff(
+            id = "spell_buff_${bKind.wire}_${System.nanoTime()}",
+            kind = bKind,
+            label = spell.name,
+            color = spell.color,
+            remainingSec = dur,
+            durationSec = dur,
+            summary = summary,
+        )
+    }
 
     when (spell.kind) {
         SpellKind.SELF_HEAL -> {
             p.hp = min(p.maxHp, p.hp + power)
+            if (spell.id == SpellId.SANCTUARY_GRACE) {
+                p.stamina = min(p.maxStamina, p.stamina + 25.0)
+            }
             sfx.heal()
-            spawnParticles(session, p.x, p.y, spell.color, 12, 2.2)
-            spawnFloatingText(session, p.x, p.y - 1.2, "+$power HP", spell.color, 1.2)
-            gainSkill(session, SkillId.MAGERY, 0.45, spell.minMagery, callbacks)
+            spawnParticles(session, p.x, p.y, spell.color, 14, 2.4)
+            spawnFloatingText(session, p.x, p.y - 1.2, "+$power HP${if (isSpellCrit) "!" else ""}", spell.color, 1.25)
+            gainSkill(session, SkillId.MAGERY, (0.45 + spell.minMagery * 0.006) * xpMult, spell.minMagery, callbacks)
         }
-        SpellKind.WARD -> {
-            p.hp = min(p.maxHp, p.hp + power)
-            p.stamina = min(p.maxStamina, p.stamina + 20.0)
-            p.invulnTimer = max(p.invulnTimer, spell.wardDuration ?: 1.8)
-            for (en in session.getActiveEnemies()) {
-                if (!en.dead && hypot(en.x - p.x, en.y - p.y) <= 2.8) {
-                    val dx = en.x - p.x
-                    val dy = en.y - p.y
-                    val len = max(0.1, hypot(dx, dy))
-                    en.knockbackVx = (dx / len) * 7.0
-                    en.knockbackVy = (dy / len) * 7.0
-                }
+        SpellKind.BUFF_AURA -> {
+            applySpellBuffIfPresent()
+            spell.manaRestore?.let { mGain ->
+                p.mp = min(p.maxMp, p.mp + mGain)
+            }
+            spell.wardDuration?.let { wDur ->
+                p.invulnTimer = max(p.invulnTimer, wDur)
             }
             sfx.heal()
             spawnParticles(session, p.x, p.y, spell.color, 16, 2.8)
-            spawnFloatingText(session, p.x, p.y - 1.3, "Runic Aegis (+$power HP)", spell.color, 1.4)
-            gainSkill(session, SkillId.MAGERY, 0.75, spell.minMagery, callbacks)
+            val txt = spell.manaRestore?.let { "${spell.name} (+$it MP)" } ?: spell.name
+            spawnFloatingText(session, p.x, p.y - 1.3, txt, spell.color, 1.5)
+            gainSkill(session, SkillId.MAGERY, (0.55 + spell.minMagery * 0.008) * xpMult, spell.minMagery, callbacks)
         }
-        SpellKind.NOVA_LANCE -> {
-            p.hp = min(p.maxHp, p.hp + 40.0)
-            val rad = spell.aoeRadius ?: 3.8
-            for (en in session.getActiveEnemies()) {
-                if (!en.dead && en.disposition != CreatureDisposition.FRIENDLY && hypot(en.x - p.x, en.y - p.y) <= rad) {
-                    damageEnemy(session, en, (power * 0.85), false, true, 0.0, callbacks)
+        SpellKind.BLINK_STEP -> {
+            val (dirX, dirY) = resolveAimVector(session, 9.0)
+            val maxDist = spell.blinkDistance ?: 3.5
+            val map = session.getActiveMap()
+            var targetX = p.x
+            var targetY = p.y
+            val steps = 10
+            for (s in 1..steps) {
+                val frac = s.toDouble() / steps
+                val cx = p.x + dirX * maxDist * frac
+                val cy = p.y + dirY * maxDist * frac
+                val tile = map.tiles.getOrNull(cy.roundToInt())?.getOrNull(cx.roundToInt())
+                if (tile == null || tile == TileType.WALL || tile == TileType.WATER) break
+                targetX = cx
+                targetY = cy
+            }
+            spawnParticles(session, p.x, p.y, spell.color, 12, 2.4)
+            p.x = targetX
+            p.y = targetY
+            p.invulnTimer = max(p.invulnTimer, spell.wardDuration ?: 0.5)
+            spawnParticles(session, p.x, p.y, spell.color, 16, 2.8)
+            if (aoeRad != null) {
+                for (en in session.getActiveEnemies()) {
+                    if (!en.dead && en.disposition != CreatureDisposition.FRIENDLY && hypot(en.x - p.x, en.y - p.y) <= aoeRad) {
+                        damageEnemy(session, en, power.toDouble(), isSpellCrit, true, spell.slowDuration ?: 0.0, callbacks)
+                    }
                 }
             }
+            spawnFloatingText(session, p.x, p.y - 1.2, spell.name, spell.color, 1.15)
+            gainSkill(session, SkillId.MAGERY, (0.52 + spell.minMagery * 0.008) * xpMult, spell.minMagery, callbacks)
+        }
+        SpellKind.RADIANT_PULSE -> {
+            val rad = aoeRad ?: 3.4
+            // Optional gravity pull (Void Singularity)
+            spell.pullRadius?.let { pullRad ->
+                for (en in session.getActiveEnemies()) {
+                    if (!en.dead && en.disposition != CreatureDisposition.FRIENDLY) {
+                        val d = hypot(en.x - p.x, en.y - p.y)
+                        if (d > 1.2 && d <= pullRad) {
+                            val dx = p.x - en.x
+                            val dy = p.y - en.y
+                            en.x += dx * 0.48
+                            en.y += dy * 0.48
+                        }
+                    }
+                }
+            }
+            for (en in session.getActiveEnemies()) {
+                if (!en.dead && en.disposition != CreatureDisposition.FRIENDLY && hypot(en.x - p.x, en.y - p.y) <= rad) {
+                    damageEnemy(session, en, power.toDouble(), isSpellCrit, (spell.knockbackPower ?: 0.0) > 0.0, spell.slowDuration ?: 0.0, callbacks)
+                    if ((spell.knockbackPower ?: 0.0) > 0.0) {
+                        val dx = en.x - p.x
+                        val dy = en.y - p.y
+                        val len = max(0.1, hypot(dx, dy))
+                        en.knockbackVx = (dx / len) * (spell.knockbackPower ?: 6.5)
+                        en.knockbackVy = (dy / len) * (spell.knockbackPower ?: 6.5)
+                    }
+                }
+            }
+            if (spell.id == SpellId.SANCTIFIED_NOVA) {
+                p.hp = min(p.maxHp, p.hp + 48.0)
+                sfx.heal()
+            }
+            applySpellBuffIfPresent()
+            spawnParticles(session, p.x, p.y, spell.color, 22, 3.4)
+            spawnFloatingText(session, p.x, p.y - 1.3, "${spell.name}${if (isSpellCrit) "!" else ""}", spell.color, 1.35)
+            gainSkill(session, SkillId.MAGERY, (0.65 + spell.minMagery * 0.009) * xpMult, spell.minMagery, callbacks)
+        }
+        SpellKind.WARD -> {
+            p.hp = min(p.maxHp, p.hp + power)
+            p.stamina = min(p.maxStamina, p.stamina + 24.0)
+            p.invulnTimer = max(p.invulnTimer, spell.wardDuration ?: 1.8)
+            val rad = aoeRad ?: 2.8
+            val kb = spell.knockbackPower ?: 7.0
+            for (en in session.getActiveEnemies()) {
+                if (!en.dead && en.disposition != CreatureDisposition.FRIENDLY && hypot(en.x - p.x, en.y - p.y) <= rad) {
+                    if (spell.aoeRadius != null) {
+                        damageEnemy(session, en, power * 0.78, isSpellCrit, true, 0.0, callbacks)
+                    }
+                    val dx = en.x - p.x
+                    val dy = en.y - p.y
+                    val len = max(0.1, hypot(dx, dy))
+                    en.knockbackVx = (dx / len) * kb
+                    en.knockbackVy = (dy / len) * kb
+                }
+            }
+            applySpellBuffIfPresent()
+            sfx.heal()
+            spawnParticles(session, p.x, p.y, spell.color, 18, 3.0)
+            spawnFloatingText(session, p.x, p.y - 1.3, "${spell.name} (+$power HP)", spell.color, 1.45)
+            gainSkill(session, SkillId.MAGERY, (0.75 + spell.minMagery * 0.008) * xpMult, spell.minMagery, callbacks)
+        }
+        SpellKind.NOVA_LANCE -> {
+            val healAmt = if (spell.id == SpellId.SOVEREIGN_OMNICAST) 55.0 else 45.0
+            p.hp = min(p.maxHp, p.hp + healAmt)
+            val rad = aoeRad ?: 3.8
+            for (en in session.getActiveEnemies()) {
+                if (!en.dead && en.disposition != CreatureDisposition.FRIENDLY && hypot(en.x - p.x, en.y - p.y) <= rad) {
+                    damageEnemy(session, en, (power * 0.85), isSpellCrit, true, 0.0, callbacks)
+                }
+            }
+            val (dirX, dirY) = resolveAimVector(session, 11.0)
+            val baseAngle = atan2(dirY, dirX)
+            val count = spell.multiCount ?: 1
+            val spread = if (count > 1) 0.24 else 0.0
+            for (i in 0 until count) {
+                val offset = if (count == 1) 0.0 else (i - (count - 1) / 2.0) * spread
+                val ang = baseAngle + offset
+                val vx = cos(ang) * 14.5
+                val vy = sin(ang) * 14.5
+                val lanceColor = when {
+                    spell.id != SpellId.SOVEREIGN_OMNICAST -> spell.color
+                    i == 0 -> "#fb923c"
+                    i == 1 -> "#fef08a"
+                    else -> "#c084fc"
+                }
+                session.projectiles += Projectile(
+                    id = "spell_${System.nanoTime()}_$i",
+                    x = p.x + cos(ang) * 0.55,
+                    y = p.y + sin(ang) * 0.55,
+                    vx = vx,
+                    vy = vy,
+                    damage = power.toDouble(),
+                    fromPlayer = true,
+                    color = lanceColor,
+                    radius = 0.58,
+                    ttl = 1.05,
+                    isCrit = isSpellCrit,
+                    spellId = spell.id,
+                    school = spell.school,
+                    aoeRadius = rad * 0.72,
+                    chainTargets = spell.chainTargets,
+                )
+            }
+            spawnParticles(session, p.x, p.y, spell.color, 22, 3.5)
+            gainSkill(session, SkillId.MAGERY, 1.15 * xpMult, spell.minMagery, callbacks)
+        }
+        SpellKind.MULTI_PROJ -> {
             val (dirX, dirY) = resolveAimVector(session, 10.5)
-            session.projectiles += Projectile(
-                id = "spell_${System.nanoTime()}",
-                x = p.x + dirX * 0.5,
-                y = p.y + dirY * 0.5,
-                vx = dirX * 14.0,
-                vy = dirY * 14.0,
-                damage = power.toDouble(),
-                fromPlayer = true,
-                color = spell.color,
-                radius = 0.55,
-                ttl = 1.0,
-                spellId = spell.id,
-                aoeRadius = rad,
-            )
-            spawnParticles(session, p.x, p.y, spell.color, 18, 3.2)
-            gainSkill(session, SkillId.MAGERY, 1.05, spell.minMagery, callbacks)
+            val baseAngle = atan2(dirY, dirX)
+            val count = spell.multiCount ?: 3
+            val spread = if (count >= 7) 0.14 else 0.19
+            for (i in 0 until count) {
+                val offset = (i - (count - 1) / 2.0) * spread
+                val ang = baseAngle + offset
+                session.projectiles += Projectile(
+                    id = "spell_${System.nanoTime()}_$i",
+                    x = p.x + cos(ang) * 0.5,
+                    y = p.y + sin(ang) * 0.5,
+                    vx = cos(ang) * 13.5,
+                    vy = sin(ang) * 13.5,
+                    damage = power.toDouble(),
+                    fromPlayer = true,
+                    color = spell.color,
+                    radius = 0.46,
+                    ttl = 1.0,
+                    isCrit = isSpellCrit,
+                    spellId = spell.id,
+                    school = spell.school,
+                    aoeRadius = aoeRad,
+                    slowDuration = spell.slowDuration,
+                    knockback = spell.knockbackPower ?: 0.0,
+                )
+            }
+            spawnParticles(session, p.x, p.y, spell.color, 10, 2.2)
+            gainSkill(session, SkillId.MAGERY, (0.45 + spell.minMagery * 0.01) * xpMult, spell.minMagery, callbacks)
         }
         else -> {
-            val (dirX, dirY) = resolveAimVector(session, 10.5)
+            val (dirX, dirY) = resolveAimVector(session, 10.8)
+            spell.manaRestore?.let { mGain ->
+                p.mp = min(p.maxMp, p.mp + mGain)
+                spawnFloatingText(session, p.x, p.y - 1.15, "+$mGain MP", "#60a5fa", 0.95)
+            }
             session.projectiles += Projectile(
                 id = "spell_${System.nanoTime()}",
                 x = p.x + dirX * 0.5,
                 y = p.y + dirY * 0.5,
-                vx = dirX * 13.0,
-                vy = dirY * 13.0,
+                vx = dirX * 13.2,
+                vy = dirY * 13.2,
                 damage = power.toDouble(),
                 fromPlayer = true,
                 color = spell.color,
                 radius = 0.52,
                 ttl = 1.05,
+                isCrit = isSpellCrit,
                 spellId = spell.id,
-                aoeRadius = spell.aoeRadius,
+                school = spell.school,
+                aoeRadius = aoeRad,
                 chainTargets = spell.chainTargets,
                 lifeStealRatio = spell.lifeStealRatio,
                 slowDuration = spell.slowDuration,
+                knockback = spell.knockbackPower ?: 0.0,
             )
-            gainSkill(session, SkillId.MAGERY, 0.35 + spell.minMagery * 0.01, spell.minMagery, callbacks)
+            gainSkill(session, SkillId.MAGERY, (0.36 + spell.minMagery * 0.01) * xpMult, spell.minMagery, callbacks)
         }
     }
 }
@@ -1299,74 +1550,7 @@ fun performTame(
     session: GameWorldSession,
     callbacks: SimulationCallbacks? = null,
 ) {
-    val p = session.player
-    if (p.isDead) {
-        setStatus(session, "Spirits cannot tame beasts — resurrect first.")
-        return
-    }
-    val target = session.getActiveEnemies()
-        .filter { !it.dead && hypot(it.x - p.x, it.y - p.y) <= 3.6 }
-        .minByOrNull { hypot(it.x - p.x, it.y - p.y) }
-    if (target == null) {
-        setStatus(session, "Move within 3.6 tiles of a wild beast to attempt Taming.")
-        return
-    }
-
-    val eval = evaluateTamingAttempt(target, p)
-    if (!eval.canAttempt) {
-        sfx.tame(false)
-        spawnFloatingText(session, target.x, target.y - 1.1, eval.shortTag, "#f87171", 1.2)
-        setStatus(session, "Cannot tame ${target.name}: ${eval.missingReasons.joinToString(" · ")}")
-        return
-    }
-
-    if (target.kind !in p.encounteredCreatures) {
-        p.encounteredCreatures += target.kind
-    }
-
-    val lureReq = eval.spec.requiredItem
-    if (lureReq != null && lureReq.consume) {
-        consumeInventoryQty(p, lureReq.templateId, lureReq.quantity)
-    }
-
-    val tamingSkill = p.skills[SkillId.TAMING] ?: 0.0
-    val xpGain = 0.65 + eval.spec.minTaming * 0.015
-    if (Random.nextDouble() > eval.successChance) {
-        gainSkill(session, SkillId.TAMING, xpGain * 0.45, eval.spec.minTaming, callbacks)
-        sfx.tame(false)
-        spawnFloatingText(session, target.x, target.y - 1.1, "Tame Failed (${(eval.successChance * 100).roundToInt()}%)", "#fb923c", 1.2)
-        setStatus(session, "${target.name} resisted taming (${(eval.successChance * 100).roundToInt()}% odds)! Try weakening it or crafting a stronger lure.")
-        return
-    }
-
-    // Success!
-    gainSkill(session, SkillId.TAMING, xpGain, eval.spec.minTaming, callbacks)
-    sfx.tame(true)
-
-    val existing = p.companions.firstOrNull { it.kind == target.kind }
-    if (existing != null) {
-        val upgrade = applyDuplicateTameTraining(existing, tamingSkill)
-        target.dead = true
-        target.respawnTimer = 45.0
-        val upgText = if (upgrade.upgraded) {
-            "Trained! +${upgrade.hpGain.roundToInt()} HP, +${upgrade.dmgGain.roundToInt()} DMG"
-        } else {
-            "Healed (${upgrade.tameCount}x Bond)"
-        }
-        spawnFloatingText(session, target.x, target.y - 1.2, upgText, "#34d399", 1.6)
-        setStatus(session, "Tame Mastery! ${existing.name} (#${upgrade.tameCount}): $upgText")
-    } else {
-        val hadActive = p.companions.any { it.active }
-        val newComp = createCompanionFromEnemy(target, tamingSkill, session.currentZone)
-        newComp.active = !hadActive
-        p.companions += newComp
-        target.dead = true
-        target.respawnTimer = 45.0
-        awardFame(session, if (target.isBoss || target.isElite) 25 else 8, "taming ${target.name}")
-        spawnParticles(session, target.x, target.y, "#34d399", 14, 2.5)
-        spawnFloatingText(session, target.x, target.y - 1.2, "Tamed ${target.name}!", "#34d399", 1.7)
-        setStatus(session, "Tamed ${target.name}! Manage active pets & stances in Character -> Companions.")
-    }
+    startTamingRitual(session, callbacks)
 }
 
 fun performFish(
@@ -1395,7 +1579,8 @@ fun performFish(
         return
     }
 
-    val gear = getPlayerFishingGearAndBait(p)
+    val dayPhase = getDayPhaseInfo(session.timeOfDay).phase
+    val gear = getPlayerFishingGearAndBait(p, session.weather, dayPhase)
     val spotX = spot.wx.toDouble()
     val spotY = spot.wy.toDouble()
     p.facing = computeFacingToward(p.x, p.y, spotX, spotY)
@@ -1412,10 +1597,12 @@ fun performFish(
         WeatherKind.STORM -> 0.84
         else -> 1.0
     }
-    session.fishingTimer = max(1.1, baseWait * (1.0 - gear.speedBonus) * weatherBoost)
+    session.fishingTimer = max(0.95, baseWait * (1.0 - gear.speedBonus) * weatherBoost)
     sfx.splash(calcAudioPan(spotX, p.x))
     spawnParticles(session, spotX, spotY, "#67e8f9", 8, 1.8)
-    setStatus(session, "Cast line${if (gear.baitName != null) " (${gear.baitName})" else ""}... Watch the bobber!")
+    val rodHint = gear.rodName?.let { " [$it]" } ?: ""
+    val lureHint = gear.baitName?.let { " + $it" } ?: " (Bare Hook)"
+    setStatus(session, "Cast line$rodHint$lureHint... Watch the bobber!")
 }
 
 fun completeFishingCatch(
@@ -1424,38 +1611,89 @@ fun completeFishingCatch(
 ) {
     val p = session.player
     session.fishingPhase = "idle"
-    val gear = getPlayerFishingGearAndBait(p)
+    val dayPhase = getDayPhaseInfo(session.timeOfDay).phase
+    val gear = getPlayerFishingGearAndBait(p, session.weather, dayPhase)
     if (gear.baitId != null) {
         consumeInventoryQty(p, gear.baitId, 1)
     }
     val fishSkill = p.skills[SkillId.FISHING] ?: 0.0
     val cartSkill = p.skills[SkillId.CARTOGRAPHY] ?: 0.0
-    val dayPhase = getDayPhaseInfo(session.timeOfDay).phase
-    val res = rollFishingCatch(fishSkill, cartSkill, session.fishingZone, dayPhase, gear)
+    val res = rollFishingCatch(fishSkill, cartSkill, session.fishingZone, dayPhase, gear, p.knownChronicles)
 
     sfx.fishCatch()
-    spawnParticles(session, session.fishingSpotX, session.fishingSpotY, res.colorHex, 12, 2.4)
-    spawnFloatingText(session, p.x, p.y - 1.25, res.floatText, res.colorHex, 1.6)
+    spawnParticles(session, session.fishingSpotX, session.fishingSpotY, res.colorHex, 14, 2.5)
+    spawnFloatingText(session, p.x, p.y - 1.25, res.floatText, res.colorHex, 1.65)
     gainSkill(session, SkillId.FISHING, res.xpGain, null, callbacks)
 
     if (res.gold > 0) p.gold += res.gold
     if (res.fame > 0) awardFame(session, res.fame, "fishing catch")
 
+    var statusMsg = res.statusMessage
     for (item in res.items) {
         addInventoryItem(session, item)
         if (item.templateId.startsWith("fish_")) {
             p.fishingStats.totalCaught += item.quantity
+            val isNew = !p.fishingStats.species.containsKey(item.templateId)
             val rec = p.fishingStats.species.getOrPut(item.templateId) { FishCatchRecord() }
             rec.count += item.quantity
-            val w = rollFishCatchWeightLb(item.templateId, fishSkill)
-            if (w > rec.heaviestLb) rec.heaviestLb = w
+            val w = rollFishCatchWeightLb(item.templateId, fishSkill, gear.trophyWeightBonus)
+            val isRecord = w > rec.heaviestLb
+            if (isRecord) rec.heaviestLb = w
+            val tag = when {
+                isNew -> " NEW SPECIES! (${w} lb)"
+                isRecord -> " New Record: ${w} lb!"
+                else -> " (${w} lb)"
+            }
+            statusMsg = "${res.statusMessage}$tag"
             advanceBountyProgress(session, ContractKind.FISH, item.templateId, item.quantity)
         }
     }
 
+    res.grantedBuff?.let { buff ->
+        p.activeBuffs.removeAll { it.kind == buff.kind }
+        p.activeBuffs += buff
+    }
+    if (res.triggerStorm && session.currentInterior == null) {
+        session.weather = WeatherKind.STORM
+    }
+
     when (res.kind) {
+        FishingCatchKind.TRASH -> p.fishingStats.trashCaught++
         FishingCatchKind.SUNKEN_TREASURE -> p.fishingStats.coffersOpened++
         FishingCatchKind.TREASURE_MAP -> p.fishingStats.mapsFished++
+        FishingCatchKind.LORE_SCROLL -> p.fishingStats.loreScrollsFound++
+        FishingCatchKind.CURSED_CATCH -> {
+            p.fishingStats.cursedCaught++
+            val spec = res.spawnEnemy
+            if (spec != null) {
+                val zone = session.getZone()
+                zone.enemies += Enemy(
+                    id = "fish_cursed_${System.nanoTime()}",
+                    kind = spec.kind,
+                    name = spec.name,
+                    disposition = spec.disposition,
+                    provoked = true,
+                    x = p.x + 1.2,
+                    y = p.y + 0.8,
+                    homeX = p.x + 1.2,
+                    homeY = p.y + 0.8,
+                    hp = spec.hp,
+                    maxHp = spec.hp,
+                    damage = spec.damage,
+                    speed = spec.speed,
+                    aggroRange = 9.0,
+                    attackRange = spec.attackRange,
+                    attackCooldown = 0.0,
+                    lootTable = spec.lootTable,
+                    goldDrop = spec.goldDrop,
+                    zoneId = session.currentZone,
+                    interiorId = session.currentInterior,
+                    aiState = AiState.CHASE,
+                )
+                session.rebuildPartition(session.currentZone)
+                sfx.creatureSound(spec.kind, CreatureAudioEvent.AGGRO, 0f)
+            }
+        }
         FishingCatchKind.RARE_ENEMY -> {
             p.fishingStats.monstersHooked++
             val spec = res.spawnEnemy
@@ -1491,7 +1729,7 @@ fun completeFishingCatch(
         else -> Unit
     }
 
-    setStatus(session, res.statusMessage)
+    setStatus(session, statusMsg)
 }
 
 fun useQuickConsumable(
@@ -1691,6 +1929,7 @@ fun enterBuilding(session: GameWorldSession, b: BuildingPortal) {
     p.targetX = null
     p.targetY = null
     session.fishingPhase = "idle"
+    session.activeTaming = null
     session.lockedEnemyId = null
     session.rebuildPartition(session.currentZone)
     sfx.door()
@@ -1707,6 +1946,7 @@ fun exitBuilding(session: GameWorldSession) {
     p.targetX = null
     p.targetY = null
     session.fishingPhase = "idle"
+    session.activeTaming = null
     session.lockedEnemyId = null
     session.rebuildPartition(session.currentZone)
     sfx.door()
@@ -1722,13 +1962,13 @@ fun travelViaPortal(session: GameWorldSession, portal: ZonePortal) {
     p.targetX = null
     p.targetY = null
     session.fishingPhase = "idle"
+    session.activeTaming = null
     session.lockedEnemyId = null
     session.autoMarchActive = false
     unlockRealmLore(session, portal.toZone)
 
-    val activeComp = p.companions.firstOrNull { it.active }
-    if (activeComp != null) {
-        activeComp.x = p.x + 1.0
+    getActiveCompanions(p).forEachIndexed { idx, activeComp ->
+        activeComp.x = p.x + if (idx == 0) 1.0 else -1.0
         activeComp.y = p.y + 0.8
     }
 

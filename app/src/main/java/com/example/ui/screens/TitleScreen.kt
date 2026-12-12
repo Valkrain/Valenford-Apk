@@ -48,7 +48,7 @@ fun TitleScreen(
     hasSave: Boolean,
     onContinue: () -> Unit,
     onDeleteSave: () -> Unit,
-    onStartNew: (CharacterAppearance, Boolean) -> Unit,
+    onStartNew: (CharacterAppearance) -> Unit,
     onOpenSettings: () -> Unit,
     onReplayCutscene: () -> Unit,
 ) {
@@ -67,7 +67,6 @@ fun TitleScreen(
     var origin by remember { mutableStateOf(CharacterOrigin.WARRIOR) }
     var customSkillA by remember { mutableStateOf(SkillId.SWORDSMANSHIP) }
     var customSkillB by remember { mutableStateOf(SkillId.TAMING) }
-    var playCutscene by remember { mutableStateOf(true) }
 
     val appearance = remember(name, gender, skinColor, hairStyle, hairColor, facialHair, eyeColor, origin, customSkillA, customSkillB) {
         CharacterAppearance(
@@ -156,14 +155,12 @@ fun TitleScreen(
                     if (picked == customSkillA) customSkillA = customSkillB
                     customSkillB = picked
                 },
-                playCutscene = playCutscene,
-                onToggleCutscene = { playCutscene = !playCutscene },
                 appearance = appearance,
                 previewEquipment = previewEquipment,
                 previewLoadout = previewLoadout,
                 originBlurb = originBlurb,
                 onBack = { step = 1 },
-                onStart = { onStartNew(appearance, playCutscene) },
+                onStart = { onStartNew(appearance) },
             )
         }
     }
@@ -548,8 +545,6 @@ private fun OriginStep(
     customSkillB: SkillId,
     onCustomSkillAChange: (SkillId) -> Unit,
     onCustomSkillBChange: (SkillId) -> Unit,
-    playCutscene: Boolean,
-    onToggleCutscene: () -> Unit,
     appearance: CharacterAppearance,
     previewEquipment: Map<EquipSlot, GameItem>,
     previewLoadout: StarterLoadout,
@@ -694,15 +689,6 @@ private fun OriginStep(
                         if (it.quantity > 1) "${it.quantity}x ${it.name}" else it.name
                     }
                     Text(packSummary, style = MaterialTheme.typography.bodySmall, color = t.textMuted, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth().clickable { onToggleCutscene() }.padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text("Play Opening Blacksmith Cutscene", style = MaterialTheme.typography.bodyMedium, color = t.textSecondary)
-                    Switch(checked = playCutscene, onCheckedChange = { onToggleCutscene() })
                 }
             }
 

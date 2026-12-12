@@ -443,11 +443,11 @@ val RESOURCE_ITEMS: Map<String, GameItem> = mapOf(
     ),
     "apprentice_grimoire" to GameItem(
         id = "tpl_apprentice_grimoire", templateId = "apprentice_grimoire", name = "Moonleaf Grimoire",
-        category = ItemCategory.EQUIPMENT, slot = EquipSlot.OFFHAND, stackable = false, quantity = 1, baseValue = 54,
-        quality = QualityTier.FINE, armor = 2, magicBonus = 9, critBonus = 0.02,
-        durability = 70, maxDurability = 70,
+        category = ItemCategory.EQUIPMENT, slot = EquipSlot.WEAPON, stackable = false, quantity = 1, baseValue = 58,
+        quality = QualityTier.FINE, damage = 4, armor = 2, magicBonus = 11, critBonus = 0.03,
+        durability = 75, maxDurability = 75,
         visuals = ItemVisuals(ItemArchetype.GRIMOIRE, MaterialId.OAK, VisualStyle.RUNED, TrimStyle.AZURE, "#28456c"),
-        description = "Runed offhand spellbook amplifying arcane bolts.",
+        description = "Mainhand Arcane Focus (Tome). Perk: +15% Spell Power · +25% Reagent Save · +15% Magery XP.",
     ),
     "parry_dirk" to GameItem(
         id = "tpl_parry_dirk", templateId = "parry_dirk", name = "Iron Main-Gauche",
@@ -563,7 +563,7 @@ val RESOURCE_ITEMS: Map<String, GameItem> = mapOf(
         buffSummary = "+20% Spell DMG · +50% MP Regen (8m)", buffColor = "#a855f7",
         description = "Luminous draught distilled from Fey-Pollen and sacred spring water. Grants +20% Spell Power & +50% Mana Regen for 8m.",
     ),
-)
+) + FISHING_EXPANSION_ITEM_TEMPLATES + MAGIC_EXPANSION_ITEM_TEMPLATES
 
 val ITEM_WEIGHTS: Map<String, Double> = mapOf(
     "copper_ore" to 1.5, "iron_ore" to 1.8, "mithril_ore" to 1.4, "obsidian_shard" to 1.6,
@@ -589,11 +589,12 @@ val ITEM_WEIGHTS: Map<String, Double> = mapOf(
     "valenford_hearth_pie" to 0.7, "elderwood_venison_stew" to 0.8, "ironcrag_miner_stout" to 0.8,
     "sunlit_saffron_bisque" to 0.8, "caldera_cinder_chili" to 0.8, "ruins_astral_nectar" to 0.6,
     "dwarven_coal" to 0.5, "blighted_heartwood" to 0.8, "tax_ledger" to 0.4,
-)
+) + FISHING_EXPANSION_ITEM_WEIGHTS + MAGIC_EXPANSION_ITEM_WEIGHTS
 
 private val EQUIPMENT_BASE_WEIGHTS: Map<ItemArchetype, Double> = mapOf(
     ItemArchetype.DAGGER to 1.5, ItemArchetype.SHORTSWORD to 3.0, ItemArchetype.BROADSWORD to 4.5,
     ItemArchetype.BATTLEAXE to 6.0, ItemArchetype.GREATSWORD to 8.5, ItemArchetype.WARSTAFF to 4.0,
+    ItemArchetype.WAND to 1.2, ItemArchetype.ARCANE_ORB to 2.0, ItemArchetype.SCEPTER to 2.8,
     ItemArchetype.BOW to 2.6, ItemArchetype.TUNIC to 3.0, ItemArchetype.JERKIN to 4.5,
     ItemArchetype.HAUBERK to 9.0, ItemArchetype.PLATE to 14.0, ItemArchetype.CAP to 1.0,
     ItemArchetype.HOOD to 1.2, ItemArchetype.IRONHELM to 3.2, ItemArchetype.GREATHELM to 4.8,
@@ -604,6 +605,7 @@ private val EQUIPMENT_BASE_WEIGHTS: Map<ItemArchetype, Double> = mapOf(
     ItemArchetype.PARRYBLADE to 1.8, ItemArchetype.FISHING_ROD to 1.6, ItemArchetype.CLOAK to 1.8,
     ItemArchetype.SIGNET_RING to 0.2, ItemArchetype.GEM_RING to 0.2, ItemArchetype.CUFF_BRACELET to 0.4,
     ItemArchetype.RUNED_BANGLE to 0.4, ItemArchetype.PENDANT to 0.3, ItemArchetype.AMULET to 0.4,
+    ItemArchetype.ANGLER_HAT to 0.9, ItemArchetype.WADER_BOOTS to 2.6, ItemArchetype.TACKLE_CHARM to 0.3,
 )
 
 private val MATERIAL_WEIGHT_MULT: Map<MaterialId, Double> = mapOf(
@@ -678,8 +680,7 @@ data class EncumbranceInfo(
 )
 
 fun getPlayerMaxCarryWeight(player: PlayerState): Int {
-    val activeComp = player.companions.firstOrNull { it.active }
-    val compBonus = getCompanionPlayerBonuses(activeComp).carryBonusLb
+    val compBonus = getCombinedCompanionPlayerBonuses(getActiveCompanions(player)).carryBonusLb
     val buffBonus = getEffectiveBuffModifiers(player.activeBuffs).carryWeightBonus
     return getMaxCarryWeight(
         player.maxHp,
@@ -996,14 +997,14 @@ val SKILL_STARTER_GRANTS: Map<SkillId, SkillStarterGrant> = mapOf(
         listOf(ItemQuantity("copper_ingot", 2), ItemQuantity("bandage", 2)),
     ),
     SkillId.MAGERY to SkillStarterGrant(
-        SkillId.MAGERY, 15.0, 0, "Apprentice warstaff, spell grimoire & mana draughts",
+        SkillId.MAGERY, 15.0, 0, "Apprentice staff, spare oak wand & mana draughts",
         listOf(
             makeStarterItem("skill_mage_wep", "oak_warstaff", "Oak Apprentice Staff", EquipSlot.WEAPON,
                 ItemVisuals(ItemArchetype.WARSTAFF, MaterialId.OAK, VisualStyle.RUNED, TrimStyle.AZURE, "#28456c"),
-                36, "Runed focus staff for channeling arcane bolts.", damage = 11, magicBonus = 12, speedMod = 1.04),
-            makeStarterItem("skill_mage_off", "apprentice_grimoire", "Novice Spell Grimoire", EquipSlot.OFFHAND,
+                36, "Mainhand Arcane Focus (Staff). Perk: +24% Elemental & Shadow Power · +25 Max Mana.", damage = 11, magicBonus = 12, speedMod = 1.04),
+            makeStarterItem("skill_mage_tome", "apprentice_grimoire", "Novice Spell Grimoire", EquipSlot.WEAPON,
                 ItemVisuals(ItemArchetype.GRIMOIRE, MaterialId.OAK, VisualStyle.RUNED, TrimStyle.AZURE, "#28456c"),
-                32, "Bound treatise amplifying arcane potency.", armor = 2, magicBonus = 7),
+                36, "Mainhand Arcane Focus (Tome). Perk: +15% Spell Power · +25% Reagent Save · +15% Magery XP.", damage = 4, armor = 2, magicBonus = 10),
         ),
         listOf(ItemQuantity("mana_potion", 3), ItemQuantity("arcane_herb", 3)),
     ),
@@ -1300,12 +1301,12 @@ fun createStarterLoadout(appearance: CharacterAppearance): StarterLoadout {
                 equipment[EquipSlot.WEAPON] = makeStarterItem(
                     "cast_wep", "oak_warstaff", "Oak Apprentice Staff", EquipSlot.WEAPON,
                     ItemVisuals(ItemArchetype.WARSTAFF, MaterialId.OAK, VisualStyle.RUNED, TrimStyle.AZURE, "#28456c"),
-                    38, "Runed stave attuned to arcane bolts.", damage = 11, critBonus = 0.05, magicBonus = 13, speedMod = 1.05,
+                    38, "Mainhand Arcane Focus (Staff). Perk: +24% Elemental & Shadow Power · +25 Max Mana.", damage = 11, critBonus = 0.05, magicBonus = 13, speedMod = 1.05,
                 )
-                equipment[EquipSlot.OFFHAND] = makeStarterItem(
-                    "cast_off", "apprentice_grimoire", "Novice Spell Grimoire", EquipSlot.OFFHAND,
+                extraUnstackableGear += makeStarterItem(
+                    "cast_tome_pack", "apprentice_grimoire", "Novice Spell Grimoire", EquipSlot.WEAPON,
                     ItemVisuals(ItemArchetype.GRIMOIRE, MaterialId.OAK, VisualStyle.RUNED, TrimStyle.AZURE, "#28456c"),
-                    32, "Annotated treatise on Valenford arcane bolts.", armor = 2, magicBonus = 8,
+                    36, "Mainhand Arcane Focus (Tome). Perk: +15% Spell Power · +25% Reagent Save · +15% Magery XP.", damage = 4, armor = 2, magicBonus = 10,
                 )
                 equipment[EquipSlot.HEAD] = makeStarterItem(
                     "cast_head", "scholar_hood", "Scholar Hood", EquipSlot.HEAD,
@@ -1410,12 +1411,37 @@ fun normalizeEquipSlot(rawSlot: String?): EquipSlot? = when (rawSlot) {
 fun normalizePlayerEquipment(player: PlayerState) {
     val entries = player.equipment.entries.toList()
     val normalized = mutableMapOf<EquipSlot, GameItem>()
+    val displacedFocuses = mutableListOf<GameItem>()
     for ((k, item) in entries) {
-        val mapped = item.slot ?: k
-        normalized[mapped] = item.copy(slot = mapped)
+        val isFocus = isArcaneFocusItem(item)
+        val mapped = if (isFocus) EquipSlot.WEAPON else (item.slot ?: k)
+        val fixed = item.copy(slot = mapped)
+        if (isFocus && normalized.containsKey(EquipSlot.WEAPON)) {
+            displacedFocuses += fixed
+        } else {
+            normalized[mapped] = fixed
+        }
     }
     player.equipment.clear()
     player.equipment.putAll(normalized)
+    // Also normalize any legacy offhand Grimoires sitting in inventory/altOffhand
+    for (i in player.inventory.indices) {
+        val it = player.inventory[i]
+        if (isArcaneFocusItem(it) && it.slot != EquipSlot.WEAPON) {
+            player.inventory[i] = it.copy(slot = EquipSlot.WEAPON)
+        }
+    }
+    player.altOffhand?.let { off ->
+        if (isArcaneFocusItem(off)) {
+            val fixed = off.copy(slot = EquipSlot.WEAPON)
+            player.altOffhand = null
+            if (player.altWeapon == null) player.altWeapon = fixed else displacedFocuses += fixed
+        }
+    }
+    if (displacedFocuses.isNotEmpty()) {
+        player.inventory.addAll(displacedFocuses)
+    }
+    ensureQuickSpellSlotsValid(player)
 }
 
 data class MarketEventTemplate(
@@ -1451,22 +1477,37 @@ val MARKET_EVENTS: List<MarketEventTemplate> = listOf(
 val MERCHANT_CATALOGS: Map<MarketKind, List<String>> = mapOf(
     MarketKind.SMITH_SUPPLY to listOf(
         "copper_ore", "iron_ore", "coal", "copper_ingot", "iron_ingot", "oak_timber", "cured_hide",
-        "hearth_bread", "spring_waterskin", "taming_treat", "bait_grub", "copper_arrow",
-        "lockpick", "repair_kit", "campfire_kit", "waystone_charge",
+        "hearth_bread", "spring_waterskin", "taming_treat", "oak_wand",
+        "oak_fishing_rod", "copper_fishing_rod", "steel_fishing_rod",
+        "angler_straw_hat", "angler_bobber_charm",
+        "bait_grub", "lure_cricket_paste", "lure_copper", "lure_magnet_hook", "lure_cinder_spoon",
+        "copper_arrow", "lockpick", "repair_kit", "campfire_kit", "waystone_charge",
         "valenford_hearth_pie", "ironcrag_miner_stout", "caldera_cinder_chili",
     ),
     MarketKind.ARMORY to listOf(
         "ranger_hood", "traveler_trousers", "iron_greaves", "leather_bracers", "iron_gauntlets", "parry_dirk",
+        "oak_wand", "copper_scepter", "yew_warstaff",
+        "yew_fishing_rod", "angler_oilskin_hat", "angler_tidecaller_bicorne",
+        "angler_marsh_waders", "angler_river_boots", "angler_stormtide_waders",
         "iron_ingot", "steel_ingot", "cured_hide", "yew_timber", "bandage", "trail_rations",
-        "spring_waterskin", "taming_treat", "silken_snare", "ember_lure", "bait_grub", "lure_copper",
+        "spring_waterskin", "taming_treat", "silken_snare", "ember_lure",
+        "bait_grub", "lure_copper", "lure_sardine_plug", "lure_magnet_hook", "lure_mithril",
         "copper_arrow", "iron_arrow", "lockpick", "repair_kit", "leather_saddlebag",
         "campfire_kit", "waystone_charge", "valenford_hearth_pie", "elderwood_venison_stew", "sunlit_saffron_bisque",
     ),
     MarketKind.ALCHEMIST to listOf(
-        "apprentice_grimoire", "copper_ring", "silver_bracelet", "amber_pendant",
+        "oak_wand", "yew_wand", "mithril_wand",
+        "crystal_orb_focus", "mithril_orb_focus", "obsidian_orb_focus",
+        "copper_scepter", "mithril_scepter",
+        "apprentice_grimoire", "yew_grimoire", "obsidian_grimoire",
+        "yew_warstaff", "obsidian_warstaff",
+        "copper_ring", "silver_bracelet", "amber_pendant",
+        "mithril_fishing_rod", "astral_fishing_rod",
+        "angler_seaglass_pendant", "angler_kraken_talisman", "angler_abyssal_crown", "angler_astral_locket",
         "healing_potion", "mana_potion", "bandage", "arcane_herb", "fey_dust", "spider_venom",
         "ectoplasm", "wyvern_scale", "obsidian_shard", "spiced_cider", "trail_rations", "wild_berries",
-        "taming_treat", "rune_tether", "ember_lure", "soul_seal", "lure_fey", "treasure_map",
+        "taming_treat", "rune_tether", "ember_lure", "soul_seal",
+        "lure_fey", "lure_siren_chum", "lure_astral_star", "treasure_map",
         "elixir_fire_ward", "elixir_frost_skin", "elixir_stamina_surge", "elixir_venom_edge",
         "lantern_oil", "blank_runestone", "waystone_charge", "campfire_kit", "ruins_astral_nectar",
     ),

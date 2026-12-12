@@ -24,6 +24,7 @@ import com.example.game.model.GameItem
 import com.example.game.model.HairStyle
 import com.example.game.model.ItemArchetype
 import com.example.game.model.ItemVisuals
+import com.example.game.model.MaterialId
 import com.example.game.model.VisualStyle
 import kotlin.math.PI
 import kotlin.math.abs
@@ -96,18 +97,62 @@ fun drawPixelItem(
             for (i in 0 until 12) {
                 px(canvas, ox, oy, p, 3f + i * 0.7f, 13f - i * 0.8f, 1.4f, 1.4f, mat.primaryColor)
             }
-            px(canvas, ox, oy, p, 10f, 2f, 4f, 4f, trimCol)
+            px(canvas, ox, oy, p, 9.6f, 1.8f, 4.6f, 4.6f, trimCol)
             px(
                 canvas,
                 ox,
                 oy,
                 p,
-                11f,
-                3f,
-                2f,
-                2f,
+                10.8f,
+                3.0f,
+                2.2f,
+                2.2f,
                 if (visuals.style == VisualStyle.RUNED) "#60a5fa" else visuals.dyeColor,
             )
+            px(canvas, ox, oy, p, 11.4f, 3.4f, 1.0f, 1.0f, "#ffffff")
+        }
+
+        ItemArchetype.WAND -> {
+            // Sleek tapered wand shaft with glowing star-tip & grip wrap
+            px(canvas, ox, oy, p, 2.4f, 12.2f, 2.2f, 2.0f, trimCol)
+            for (i in 0 until 10) {
+                val w = if (i < 3) 1.5f else if (i < 7) 1.2f else 0.95f
+                val col = if (i < 3) visuals.dyeColor else mat.primaryColor
+                px(canvas, ox, oy, p, 3.6f + i * 0.82f, 11.8f - i * 0.85f, w, w, col)
+            }
+            val tipCol = if (visuals.style == VisualStyle.RUNED) "#38bdf8" else visuals.dyeColor
+            px(canvas, ox, oy, p, 11.4f, 2.2f, 2.8f, 2.8f, tipCol)
+            px(canvas, ox, oy, p, 12.1f, 2.9f, 1.4f, 1.4f, "#ffffff")
+            px(canvas, ox, oy, p, 10.6f, 1.6f, 1.0f, 1.0f, trimCol)
+            px(canvas, ox, oy, p, 13.8f, 4.6f, 1.0f, 1.0f, trimCol)
+        }
+
+        ItemArchetype.ARCANE_ORB -> {
+            // Floating glowing crystal orb cradled in metallic filigree rings
+            val glowCol = if (visuals.material == MaterialId.OBSIDIAN) "#c084fc" else visuals.dyeColor
+            px(canvas, ox, oy, p, 3.4f, 3.4f, 9.2f, 9.2f, glowCol, alpha = 0.25f)
+            px(canvas, ox, oy, p, 4.2f, 3.2f, 7.6f, 7.6f, glowCol)
+            px(canvas, ox, oy, p, 3.4f, 4.2f, 9.2f, 5.6f, glowCol)
+            px(canvas, ox, oy, p, 5.2f, 4.2f, 4.6f, 4.6f, mat.highlightColor)
+            px(canvas, ox, oy, p, 5.8f, 4.6f, 2.2f, 2.2f, "#ffffff")
+            // Filigree cradle pedestal underneath
+            px(canvas, ox, oy, p, 4.2f, 10.6f, 7.6f, 1.6f, trimCol)
+            px(canvas, ox, oy, p, 5.6f, 12.2f, 4.8f, 1.8f, mat.primaryColor)
+            px(canvas, ox, oy, p, 3.6f, 8.8f, 1.2f, 2.2f, trimCol)
+            px(canvas, ox, oy, p, 11.2f, 8.8f, 1.2f, 2.2f, trimCol)
+        }
+
+        ItemArchetype.SCEPTER -> {
+            // Ornate ceremonial scepter with crescent crown & glowing jewel core
+            px(canvas, ox, oy, p, 3.0f, 12.4f, 2.2f, 2.0f, trimCol)
+            for (i in 0 until 9) {
+                px(canvas, ox, oy, p, 4.2f + i * 0.72f, 11.6f - i * 0.80f, 1.6f, 1.6f, mat.primaryColor)
+            }
+            // Crowned scepter head
+            px(canvas, ox, oy, p, 8.8f, 2.2f, 5.2f, 4.8f, trimCol)
+            px(canvas, ox, oy, p, 9.8f, 1.2f, 3.2f, 1.4f, mat.highlightColor)
+            px(canvas, ox, oy, p, 10.0f, 3.2f, 2.8f, 2.8f, visuals.dyeColor)
+            px(canvas, ox, oy, p, 10.8f, 3.8f, 1.2f, 1.2f, "#ffffff")
         }
 
         ItemArchetype.JERKIN,
@@ -264,15 +309,23 @@ fun drawPixelItem(
         }
 
         ItemArchetype.FISHING_ROD -> {
-            px(canvas, ox, oy, p, 2.5f, 12f, 2.5f, 2f, visuals.dyeColor)
-            px(canvas, ox, oy, p, 4.5f, 10.5f, 1.8f, 1.8f, trimCol)
+            val isArcaneRod = visuals.style == VisualStyle.RUNED || visuals.material == MaterialId.MITHRIL || visuals.material == MaterialId.OBSIDIAN
+            px(canvas, ox, oy, p, 2.2f, 11.8f, 2.6f, 2.2f, visuals.dyeColor)
+            px(canvas, ox, oy, p, 4.3f, 10.2f, 2.0f, 2.0f, trimCol)
+            px(canvas, ox, oy, p, 4.8f, 10.7f, 1.0f, 1.0f, mat.highlightColor)
             for (i in 0 until 10) {
-                val w = if (i < 4) 1.3f else if (i < 8) 1.0f else 0.7f
+                val w = if (i < 4) 1.3f else if (i < 8) 1.0f else 0.75f
                 px(canvas, ox, oy, p, 3.8f + i * 0.85f, 11.2f - i * 0.92f, w, w, mat.primaryColor)
+                if (i == 3 || i == 6) {
+                    px(canvas, ox, oy, p, 4.1f + i * 0.85f, 10.9f - i * 0.92f, 0.7f, 0.7f, trimCol)
+                }
             }
-            px(canvas, ox, oy, p, 12.2f, 3.2f, 0.5f, 5.2f, "#e2e8f0")
-            px(canvas, ox, oy, p, 11.6f, 8.2f, 1.8f, 1.2f, "#ef4444")
-            px(canvas, ox, oy, p, 11.6f, 9.4f, 1.8f, 1.0f, "#f8fafc")
+            px(canvas, ox, oy, p, 12.2f, 3.2f, 0.55f, 5.2f, if (isArcaneRod) "#7dd3fc" else "#e2e8f0")
+            if (isArcaneRod) {
+                px(canvas, ox, oy, p, 11.4f, 2.0f, 1.8f, 1.6f, if (visuals.material == MaterialId.OBSIDIAN) "#c084fc" else "#38bdf8")
+            }
+            px(canvas, ox, oy, p, 11.5f, 8.2f, 1.9f, 1.2f, if (visuals.material == MaterialId.OBSIDIAN) "#a855f7" else "#ef4444")
+            px(canvas, ox, oy, p, 11.5f, 9.4f, 1.9f, 1.0f, "#f8fafc")
         }
 
         ItemArchetype.CLOAK -> {
@@ -310,6 +363,60 @@ fun drawPixelItem(
             px(canvas, ox, oy, p, 5.6f, 7.5f, 4.8f, 5.2f, mat.primaryColor)
             px(canvas, ox, oy, p, 6.6f, 8.5f, 2.8f, 3.2f, if (arch == ItemArchetype.AMULET) "#7dd3fc" else visuals.dyeColor)
             px(canvas, ox, oy, p, 6.2f, 7.5f, 3.6f, 1f, mat.highlightColor)
+        }
+
+        ItemArchetype.ANGLER_HAT -> {
+            when (visuals.style) {
+                VisualStyle.RUNED -> { // Abyssal Lantern Crown
+                    px(canvas, ox, oy, p, 3.2f, 8.0f, 9.6f, 2.2f, mat.primaryColor)
+                    px(canvas, ox, oy, p, 3.5f, 5.0f, 1.8f, 3.2f, mat.highlightColor)
+                    px(canvas, ox, oy, p, 7.1f, 3.8f, 1.8f, 4.4f, mat.highlightColor)
+                    px(canvas, ox, oy, p, 10.7f, 5.0f, 1.8f, 3.2f, mat.highlightColor)
+                    px(canvas, ox, oy, p, 6.6f, 8.3f, 2.8f, 2.6f, "#38bdf8")
+                    px(canvas, ox, oy, p, 7.2f, 8.8f, 1.6f, 1.6f, "#e0f2fe")
+                }
+                VisualStyle.CRESCENT -> { // Tidecaller Bicorne
+                    px(canvas, ox, oy, p, 1.8f, 8.2f, 12.4f, 2.6f, visuals.dyeColor)
+                    px(canvas, ox, oy, p, 3.6f, 5.2f, 8.8f, 3.4f, visuals.dyeColor)
+                    px(canvas, ox, oy, p, 5.5f, 4.2f, 5.0f, 1.4f, visuals.dyeColor)
+                    px(canvas, ox, oy, p, 2.2f, 8.0f, 11.6f, 0.9f, trimCol)
+                    px(canvas, ox, oy, p, 7.2f, 5.8f, 1.6f, 1.8f, "#fbbf24")
+                }
+                VisualStyle.SERRATED -> { // Waxed Oilskin Sou'wester
+                    px(canvas, ox, oy, p, 2.0f, 9.2f, 12.0f, 2.4f, visuals.dyeColor)
+                    px(canvas, ox, oy, p, 4.2f, 5.2f, 7.6f, 4.2f, visuals.dyeColor)
+                    px(canvas, ox, oy, p, 4.2f, 8.2f, 7.6f, 1.1f, trimCol)
+                    px(canvas, ox, oy, p, 10.4f, 9.8f, 2.6f, 2.6f, "#ca8a04")
+                }
+                else -> { // Woven Straw Angler Hat
+                    px(canvas, ox, oy, p, 1.6f, 9.4f, 12.8f, 2.0f, visuals.dyeColor)
+                    px(canvas, ox, oy, p, 4.4f, 5.6f, 7.2f, 4.0f, visuals.dyeColor)
+                    px(canvas, ox, oy, p, 4.4f, 8.3f, 7.2f, 1.2f, trimCol)
+                    px(canvas, ox, oy, p, 5.4f, 6.2f, 5.2f, 0.8f, "#fef08a")
+                }
+            }
+        }
+
+        ItemArchetype.WADER_BOOTS -> {
+            px(canvas, ox, oy, p, 3.2f, 3.2f, 3.8f, 9.8f, visuals.dyeColor)
+            px(canvas, ox, oy, p, 9.0f, 3.2f, 3.8f, 9.8f, visuals.dyeColor)
+            px(canvas, ox, oy, p, 3.0f, 3.2f, 4.2f, 1.8f, trimCol)
+            px(canvas, ox, oy, p, 8.8f, 3.2f, 4.2f, 1.8f, trimCol)
+            px(canvas, ox, oy, p, 2.6f, 11.4f, 4.8f, 2.2f, mat.shadowColor)
+            px(canvas, ox, oy, p, 8.6f, 11.4f, 4.8f, 2.2f, mat.shadowColor)
+            if (visuals.style == VisualStyle.RUNED) {
+                px(canvas, ox, oy, p, 4.4f, 6.6f, 1.4f, 2.0f, "#7dd3fc")
+                px(canvas, ox, oy, p, 10.2f, 6.6f, 1.4f, 2.0f, "#7dd3fc")
+            }
+        }
+
+        ItemArchetype.TACKLE_CHARM -> {
+            px(canvas, ox, oy, p, 4.2f, 2.4f, 1.2f, 4.2f, trimCol)
+            px(canvas, ox, oy, p, 10.6f, 2.4f, 1.2f, 4.2f, trimCol)
+            px(canvas, ox, oy, p, 5.2f, 5.8f, 5.6f, 1.2f, trimCol)
+            px(canvas, ox, oy, p, 5.5f, 7.0f, 5.0f, 2.8f, visuals.dyeColor)
+            px(canvas, ox, oy, p, 5.5f, 9.8f, 5.0f, 2.6f, if (visuals.style == VisualStyle.RUNED) "#38bdf8" else "#f8fafc")
+            px(canvas, ox, oy, p, 7.0f, 8.6f, 2.0f, 1.8f, trimCol)
         }
     }
 }
@@ -583,13 +690,27 @@ fun drawPixelCharacter(
 
     px(canvas, bodyX, bodyY, p, 4.5f + leg1X, 13f + leg1Y * 0.75f, 2f, 4.5f, legColA)
     px(canvas, bodyX, bodyY, p, 7.5f + leg2X, 13f + leg2Y * 0.75f, 2f, 4.5f, legColB)
-    if (legs != null && (legs.archetype == ItemArchetype.PLATE_GREAVES || legs.archetype == ItemArchetype.CHAIN_LEGGINGS)) {
-        val legTrim = getTrimColorHex(legs.trim) ?: legsMat!!.highlightColor
-        px(canvas, bodyX, bodyY, p, 4.3f + leg1X, 14.3f + leg1Y * 0.85f, 2.3f, 1.1f, legTrim)
-        px(canvas, bodyX, bodyY, p, 7.4f + leg2X, 14.3f + leg2Y * 0.85f, 2.3f, 1.1f, legTrim)
+    if (legs != null && legs.archetype == ItemArchetype.WADER_BOOTS) {
+        val wTrim = getTrimColorHex(legs.trim) ?: legsMat!!.highlightColor
+        px(canvas, bodyX, bodyY, p, 4.2f + leg1X, 13.6f + leg1Y * 0.78f, 2.5f, 3.4f, legs.dyeColor)
+        px(canvas, bodyX, bodyY, p, 7.3f + leg2X, 13.6f + leg2Y * 0.78f, 2.5f, 3.4f, legs.dyeColor)
+        px(canvas, bodyX, bodyY, p, 4.0f + leg1X, 13.4f + leg1Y * 0.78f, 2.8f, 0.9f, wTrim)
+        px(canvas, bodyX, bodyY, p, 7.2f + leg2X, 13.4f + leg2Y * 0.78f, 2.8f, 0.9f, wTrim)
+        px(canvas, bodyX, bodyY, p, 4.0f + leg1X * 1.08f, 16.5f + leg1Y, 2.8f, 1.6f, "#1e293b")
+        px(canvas, bodyX, bodyY, p, 7.2f + leg2X * 1.08f, 16.5f + leg2Y, 2.8f, 1.6f, "#1e293b")
+        if (legs.style == VisualStyle.RUNED) {
+            px(canvas, bodyX, bodyY, p, 5.0f + leg1X, 14.8f + leg1Y * 0.85f, 0.9f, 1.1f, "#7dd3fc")
+            px(canvas, bodyX, bodyY, p, 8.1f + leg2X, 14.8f + leg2Y * 0.85f, 0.9f, 1.1f, "#7dd3fc")
+        }
+    } else {
+        if (legs != null && (legs.archetype == ItemArchetype.PLATE_GREAVES || legs.archetype == ItemArchetype.CHAIN_LEGGINGS)) {
+            val legTrim = getTrimColorHex(legs.trim) ?: legsMat!!.highlightColor
+            px(canvas, bodyX, bodyY, p, 4.3f + leg1X, 14.3f + leg1Y * 0.85f, 2.3f, 1.1f, legTrim)
+            px(canvas, bodyX, bodyY, p, 7.4f + leg2X, 14.3f + leg2Y * 0.85f, 2.3f, 1.1f, legTrim)
+        }
+        px(canvas, bodyX, bodyY, p, 4.2f + leg1X * 1.08f, 16.5f + leg1Y, 2.5f, 1.5f, bootColA)
+        px(canvas, bodyX, bodyY, p, 7.3f + leg2X * 1.08f, 16.5f + leg2Y, 2.5f, 1.5f, bootColB)
     }
-    px(canvas, bodyX, bodyY, p, 4.2f + leg1X * 1.08f, 16.5f + leg1Y, 2.5f, 1.5f, bootColA)
-    px(canvas, bodyX, bodyY, p, 7.3f + leg2X * 1.08f, 16.5f + leg2Y, 2.5f, 1.5f, bootColB)
 
     // 3. Chest Armor
     val isFemale = appearance.gender == CharacterGender.FEMALE
@@ -630,22 +751,30 @@ fun drawPixelCharacter(
         px(canvas, bodyX, torsoY, p, 6.5f, 8.5f, 1f, 2f, "#7dd3fc")
     }
 
-    // 3b. Necklace / Pendant
+    // 3b. Necklace / Pendant / Tackle Charm
     if (necklace != null) {
         val nMat = MATERIALS.getValue(necklace.material)
         val nTrim = getTrimColorHex(necklace.trim) ?: nMat.highlightColor
         px(canvas, bodyX, torsoY, p, 5.2f, 7.0f, 3.6f, 0.75f, nTrim)
-        px(
-            canvas,
-            bodyX,
-            torsoY,
-            p,
-            6.4f,
-            7.6f,
-            1.2f,
-            1.2f,
-            if (necklace.archetype == ItemArchetype.AMULET || necklace.style == VisualStyle.RUNED) "#7dd3fc" else necklace.dyeColor,
-        )
+        if (necklace.archetype == ItemArchetype.TACKLE_CHARM) {
+            px(canvas, bodyX, torsoY, p, 6.1f, 7.6f, 1.8f, 1.1f, necklace.dyeColor)
+            px(
+                canvas, bodyX, torsoY, p, 6.1f, 8.7f, 1.8f, 0.9f,
+                if (necklace.style == VisualStyle.RUNED) "#7dd3fc" else "#f8fafc",
+            )
+        } else {
+            px(
+                canvas,
+                bodyX,
+                torsoY,
+                p,
+                6.4f,
+                7.6f,
+                1.2f,
+                1.2f,
+                if (necklace.archetype == ItemArchetype.AMULET || necklace.style == VisualStyle.RUNED) "#7dd3fc" else necklace.dyeColor,
+            )
+        }
     }
 
     // Arms & Hands
@@ -818,6 +947,35 @@ fun drawPixelCharacter(
                 px(canvas, bodyX, headY, p, 6.4f, -0.3f, 1.2f, 2f, "#e5b94c")
                 px(canvas, bodyX, headY, p, 8.8f, 0.2f, 1.2f, 1.5f, "#e5b94c")
             }
+            ItemArchetype.ANGLER_HAT -> {
+                when (helm.style) {
+                    VisualStyle.RUNED -> { // Abyssal Lantern Crown
+                        px(canvas, bodyX, headY, p, 3.8f, 1.5f, 6.4f, 1.4f, hMat.primaryColor)
+                        px(canvas, bodyX, headY, p, 4.0f, 0.1f, 1.1f, 1.6f, hMat.highlightColor)
+                        px(canvas, bodyX, headY, p, 6.45f, -0.5f, 1.1f, 2.2f, hMat.highlightColor)
+                        px(canvas, bodyX, headY, p, 8.9f, 0.1f, 1.1f, 1.6f, hMat.highlightColor)
+                        px(canvas, bodyX, headY, p, 6.2f, 1.6f, 1.6f, 1.4f, "#38bdf8")
+                        px(canvas, bodyX, headY, p, 6.55f, 1.85f, 0.9f, 0.9f, "#e0f2fe")
+                    }
+                    VisualStyle.CRESCENT -> { // Tidecaller Bicorne
+                        px(canvas, bodyX, headY, p, 2.0f, 1.4f, 10.0f, 1.7f, helm.dyeColor)
+                        px(canvas, bodyX, headY, p, 3.6f, 0.1f, 6.8f, 1.6f, helm.dyeColor)
+                        px(canvas, bodyX, headY, p, 2.2f, 1.3f, 9.6f, 0.6f, hTrim)
+                        px(canvas, bodyX, headY, p, 6.4f, 0.5f, 1.2f, 1.1f, "#fbbf24")
+                    }
+                    VisualStyle.SERRATED -> { // Waxed Oilskin Sou'wester
+                        px(canvas, bodyX, headY, p, 2.4f, 1.8f, 9.2f, 1.5f, helm.dyeColor)
+                        px(canvas, bodyX, headY, p, 4.0f, 0.3f, 6.0f, 1.8f, helm.dyeColor)
+                        px(canvas, bodyX, headY, p, 4.0f, 1.5f, 6.0f, 0.6f, hTrim)
+                        px(canvas, bodyX, headY, p, if (dir > 0f) 2.2f else 9.8f, 2.6f, 2.0f, 1.8f, "#ca8a04")
+                    }
+                    else -> { // Woven Straw Angler Hat
+                        px(canvas, bodyX, headY, p, 1.8f, 1.8f, 10.4f, 1.3f, helm.dyeColor)
+                        px(canvas, bodyX, headY, p, 4.2f, 0.4f, 5.6f, 1.6f, helm.dyeColor)
+                        px(canvas, bodyX, headY, p, 4.2f, 1.4f, 5.6f, 0.6f, hTrim)
+                    }
+                }
+            }
             else -> {}
         }
         if (helm.style == VisualStyle.CRESCENT) {
@@ -912,11 +1070,15 @@ fun drawPixelCharacter(
             ItemArchetype.FISHING_ROD -> {
                 val offHandX = bodyX + ((if (dir > 0f) 3.0f else 10.8f) + offShiftX) * p
                 val offHandY = torsoY + (10.5f + offShiftY) * p
+                val isArcane = offhand.style == VisualStyle.RUNED || offhand.material == MaterialId.MITHRIL || offhand.material == MaterialId.OBSIDIAN
                 canvas.save()
                 canvas.translate(offHandX, offHandY)
                 canvas.rotate(dir * -0.48f * RAD_TO_DEG)
-                px(canvas, 0f, 0f, p, -0.45f, -10.5f, 0.9f, 11.5f, sMat.primaryColor)
-                px(canvas, 0f, 0f, p, -0.9f, -1.5f, 1.8f, 1.5f, sTrim)
+                px(canvas, 0f, 0f, p, -0.45f, -11.0f, 0.9f, 12.0f, sMat.primaryColor)
+                px(canvas, 0f, 0f, p, -0.95f, -1.6f, 1.9f, 1.6f, sTrim)
+                if (isArcane) {
+                    px(canvas, 0f, 0f, p, -0.8f, -11.8f, 1.6f, 1.4f, if (offhand.material == MaterialId.OBSIDIAN) "#c084fc" else "#38bdf8")
+                }
                 canvas.restore()
             }
             else -> {
@@ -957,8 +1119,35 @@ fun drawPixelCharacter(
         when (weapon.archetype) {
             ItemArchetype.WARSTAFF -> {
                 px(canvas, 0f, 0f, p, -0.6f, -11f, 1.2f, 13f, wMat.primaryColor)
-                px(canvas, 0f, 0f, p, -1.5f, -13f, 3f, 3f, wTrim)
-                px(canvas, 0f, 0f, p, -0.8f, -12.3f, 1.6f, 1.6f, if (weapon.style == VisualStyle.RUNED) "#60a5fa" else weapon.dyeColor)
+                px(canvas, 0f, 0f, p, -1.6f, -13.2f, 3.2f, 3.2f, wTrim)
+                px(canvas, 0f, 0f, p, -0.9f, -12.5f, 1.8f, 1.8f, if (weapon.style == VisualStyle.RUNED) "#60a5fa" else weapon.dyeColor)
+                px(canvas, 0f, 0f, p, -0.4f, -12.1f, 0.8f, 0.8f, "#ffffff")
+            }
+            ItemArchetype.WAND -> {
+                px(canvas, 0f, 0f, p, -0.45f, -7.2f, 0.9f, 8.2f, wMat.primaryColor)
+                px(canvas, 0f, 0f, p, -0.6f, -0.8f, 1.2f, 1.8f, weapon.dyeColor)
+                px(canvas, 0f, 0f, p, -1.0f, -8.8f, 2.0f, 2.0f, if (weapon.style == VisualStyle.RUNED) "#38bdf8" else weapon.dyeColor)
+                px(canvas, 0f, 0f, p, -0.5f, -8.3f, 1.0f, 1.0f, "#ffffff")
+            }
+            ItemArchetype.ARCANE_ORB -> {
+                val orbFloatY = -3.4f + sin(t * 4.5f) * 0.55f
+                val orbCol = if (weapon.material == MaterialId.OBSIDIAN) "#c084fc" else weapon.dyeColor
+                px(canvas, 0f, 0f, p, -2.0f, orbFloatY - 2.0f, 4.0f, 4.0f, orbCol, alpha = 0.28f)
+                px(canvas, 0f, 0f, p, -1.4f, orbFloatY - 1.4f, 2.8f, 2.8f, orbCol)
+                px(canvas, 0f, 0f, p, -0.8f, orbFloatY - 0.9f, 1.2f, 1.2f, "#ffffff")
+                px(canvas, 0f, 0f, p, -1.3f, -1.0f, 2.6f, 1.0f, wTrim)
+            }
+            ItemArchetype.SCEPTER -> {
+                px(canvas, 0f, 0f, p, -0.6f, -8.5f, 1.2f, 10.0f, wMat.primaryColor)
+                px(canvas, 0f, 0f, p, -1.8f, -10.8f, 3.6f, 2.8f, wTrim)
+                px(canvas, 0f, 0f, p, -1.0f, -10.2f, 2.0f, 1.8f, weapon.dyeColor)
+                px(canvas, 0f, 0f, p, -0.5f, -9.8f, 1.0f, 0.9f, "#ffffff")
+            }
+            ItemArchetype.GRIMOIRE -> {
+                val bookFloatY = -3.6f + sin(t * 3.8f) * 0.4f
+                px(canvas, 0f, 0f, p, -1.8f, bookFloatY, 3.6f, 4.0f, weapon.dyeColor)
+                px(canvas, 0f, 0f, p, -1.8f, bookFloatY, 0.8f, 4.0f, wTrim)
+                px(canvas, 0f, 0f, p, -0.4f, bookFloatY + 0.9f, 1.6f, 2.2f, if (weapon.style == VisualStyle.RUNED) "#7dd3fc" else "#fef08a")
             }
             ItemArchetype.BOW -> {
                 px(canvas, 0f, 0f, p, 0.8f, -9.5f, 1.2f, 10.5f, wMat.primaryColor)

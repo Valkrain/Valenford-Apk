@@ -180,17 +180,17 @@ class AmbientAudioEngine(private val synth: PcmSynth) {
             else -> 1.0f
         }
 
-        dayWindBed?.targetGain = (w.day * 0.13 + w.breeze * 0.05).toFloat() * biomeWindBoost * quietMult
+        dayWindBed?.targetGain = (w.day * 0.20 + w.breeze * 0.08).toFloat() * biomeWindBoost * quietMult
         leafShimmerBed?.targetGain =
             if (ctx.biome == BiomeId.WOODS || ctx.biome == BiomeId.VALENFORD) {
-                (w.day * 0.036 * w.breeze).toFloat() * quietMult
+                (w.day * 0.062 * w.breeze).toFloat() * quietMult
             } else {
                 0f
             }
-        nightAirBed?.targetGain = (w.night * 0.11 + w.dusk * 0.04).toFloat() * quietMult
+        nightAirBed?.targetGain = (w.night * 0.18 + w.dusk * 0.07).toFloat() * quietMult
         nightLeafBed?.targetGain =
             if (ctx.biome == BiomeId.WOODS || ctx.biome == BiomeId.VALENFORD) {
-                (w.night * 0.025).toFloat() * quietMult
+                (w.night * 0.045).toFloat() * quietMult
             } else {
                 0f
             }
@@ -198,50 +198,50 @@ class AmbientAudioEngine(private val synth: PcmSynth) {
         when (ctx.biome) {
             BiomeId.COAST -> {
                 biomeBed?.dynamicCutoffHz = 460f
-                biomeBed?.targetGain = 0.095f * quietMult
+                biomeBed?.targetGain = 0.16f * quietMult
             }
             BiomeId.CALDERA -> {
                 biomeBed?.dynamicCutoffHz = 165f
-                biomeBed?.targetGain = 0.085f * quietMult
+                biomeBed?.targetGain = 0.15f * quietMult
             }
             BiomeId.IRONCRAG -> {
                 biomeBed?.dynamicCutoffHz = 360f
-                biomeBed?.targetGain = 0.058f * quietMult
+                biomeBed?.targetGain = 0.10f * quietMult
             }
             BiomeId.RUINS -> {
                 biomeBed?.dynamicCutoffHz = 230f
-                biomeBed?.targetGain = 0.048f * quietMult
+                biomeBed?.targetGain = 0.085f * quietMult
             }
             BiomeId.WOODS -> {
                 biomeBed?.dynamicCutoffHz = 620f
-                biomeBed?.targetGain = 0.032f * quietMult
+                biomeBed?.targetGain = 0.058f * quietMult
             }
             BiomeId.VALENFORD -> {
                 biomeBed?.dynamicCutoffHz = 510f
-                biomeBed?.targetGain = 0.022f * quietMult
+                biomeBed?.targetGain = 0.042f * quietMult
             }
         }
 
         when (ctx.weather) {
             WeatherKind.RAIN -> {
                 weatherBed?.dynamicCutoffHz = 1950f
-                weatherBed?.targetGain = 0.145f * quietMult
+                weatherBed?.targetGain = 0.24f * quietMult
             }
             WeatherKind.STORM -> {
                 weatherBed?.dynamicCutoffHz = 2400f
-                weatherBed?.targetGain = 0.21f * quietMult
+                weatherBed?.targetGain = 0.34f * quietMult
             }
             WeatherKind.BLIZZARD -> {
                 weatherBed?.dynamicCutoffHz = 720f
-                weatherBed?.targetGain = 0.175f * quietMult
+                weatherBed?.targetGain = 0.28f * quietMult
             }
             WeatherKind.FOG -> {
                 weatherBed?.dynamicCutoffHz = 380f
-                weatherBed?.targetGain = 0.045f * quietMult
+                weatherBed?.targetGain = 0.08f * quietMult
             }
             WeatherKind.HEATWAVE -> {
                 weatherBed?.dynamicCutoffHz = 290f
-                weatherBed?.targetGain = 0.055f * quietMult
+                weatherBed?.targetGain = 0.095f * quietMult
             }
             WeatherKind.CLEAR -> {
                 weatherBed?.targetGain = 0f
@@ -332,7 +332,7 @@ class AmbientAudioEngine(private val synth: PcmSynth) {
         val pan = Random.nextFloat() * 1.4f - 0.7f
         val style = if (Random.nextInt(6) == lastSongPhase) (Random.nextInt(5) + 1 + lastSongPhase) % 6 else Random.nextInt(6)
         lastSongPhase = style
-        val g = 0.042f * scale
+        val g = 0.082f * scale
         when (style) {
             0 -> {
                 // Songbird sweet 3-note trill
@@ -377,7 +377,7 @@ class AmbientAudioEngine(private val synth: PcmSynth) {
 
     private fun playDistantBird(scale: Float) {
         val pan = if (Random.nextBoolean()) -0.68f else 0.68f
-        val g = 0.028f * scale
+        val g = 0.055f * scale
         if (Random.nextBoolean()) {
             // Wood dove coo-ooo
             synth.playTone(Waveform.SINE, 520f, 470f, 0.26f, g, pan = pan, bus = AudioBus.AMBIENT)
@@ -393,7 +393,7 @@ class AmbientAudioEngine(private val synth: PcmSynth) {
         val pan = Random.nextFloat() * 1.5f - 0.75f
         val base = floatArrayOf(3980f, 4240f, 4480f, 3760f)[Random.nextInt(4)]
         val pulses = 3 + Random.nextInt(2)
-        val g = 0.022f * scale
+        val g = 0.044f * scale
         for (i in 0 until pulses) {
             synth.playTone(
                 waveform = Waveform.SINE,
@@ -410,7 +410,7 @@ class AmbientAudioEngine(private val synth: PcmSynth) {
 
     private fun playKatydid(scale: Float) {
         val pan = Random.nextFloat() * 1.4f - 0.7f
-        val g = 0.024f * scale
+        val g = 0.046f * scale
         for (i in 0 until 3) {
             synth.playTone(
                 waveform = Waveform.BUFFER,
@@ -431,7 +431,7 @@ class AmbientAudioEngine(private val synth: PcmSynth) {
     private fun playOwl(scale: Float) {
         val pan = Random.nextFloat() * 1.3f - 0.65f
         val style = Random.nextInt(3)
-        val g = 0.05f * scale
+        val g = 0.095f * scale
         when (style) {
             0 -> {
                 // Tawny hoot: hoo ... h-hoo-ooo
@@ -454,7 +454,7 @@ class AmbientAudioEngine(private val synth: PcmSynth) {
 
     private fun playNightjar(scale: Float) {
         val pan = Random.nextFloat() * 1.2f - 0.6f
-        val g = 0.025f * scale
+        val g = 0.050f * scale
         for (i in 0 until 6) {
             synth.playTone(Waveform.TRIANGLE, 1180f, 1100f, 0.075f, g * (0.7f + 0.06f * i), delaySec = i * 0.09f, pan = pan, filterType = FilterKind.BANDPASS, filterFreq = 1300f, bus = AudioBus.AMBIENT)
         }
@@ -462,7 +462,7 @@ class AmbientAudioEngine(private val synth: PcmSynth) {
 
     private fun playFrog(scale: Float) {
         val pan = Random.nextFloat() * 1.3f - 0.65f
-        val g = 0.042f * scale
+        val g = 0.082f * scale
         synth.playTone(Waveform.SAWTOOTH, 155f, 215f, 0.14f, g, pan = pan, filterType = FilterKind.BANDPASS, filterFreq = 620f, filterQ = 3.2f, bus = AudioBus.AMBIENT)
         synth.playTone(Waveform.SAWTOOTH, 150f, 205f, 0.15f, g * 0.85f, delaySec = 0.19f, pan = pan, filterType = FilterKind.BANDPASS, filterFreq = 580f, filterQ = 3.2f, bus = AudioBus.AMBIENT)
     }
@@ -473,7 +473,7 @@ class AmbientAudioEngine(private val synth: PcmSynth) {
             waveform = Waveform.BUFFER,
             freqStart = 1000f,
             durationSec = 2.1f,
-            gain = 0.075f * scale,
+            gain = 0.14f * scale,
             attackSec = 0.7f,
             pan = pan,
             filterType = FilterKind.BANDPASS,
@@ -490,7 +490,7 @@ class AmbientAudioEngine(private val synth: PcmSynth) {
             waveform = Waveform.BUFFER,
             freqStart = 1000f,
             durationSec = 2.6f,
-            gain = 0.24f * scale,
+            gain = 0.42f * scale,
             attackSec = 0.16f,
             pan = Random.nextFloat() * 0.8f - 0.4f,
             filterType = FilterKind.LOWPASS,
@@ -507,7 +507,7 @@ class AmbientAudioEngine(private val synth: PcmSynth) {
             waveform = Waveform.BUFFER,
             freqStart = 1000f,
             durationSec = 0.75f,
-            gain = 0.036f * scale,
+            gain = 0.072f * scale,
             attackSec = 0.18f,
             pan = Random.nextFloat() * 1.2f - 0.6f,
             filterType = FilterKind.BANDPASS,

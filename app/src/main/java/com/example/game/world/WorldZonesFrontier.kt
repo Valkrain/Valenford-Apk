@@ -168,6 +168,9 @@ internal fun generateCoastZone(rng: SeededRng): ZoneData {
     listOf(148 to 96, 232 to 108, 268 to 168, 108 to 174).forEach { (sx, sy) ->
         z.spawnEnemy(EnemyKind.STAG, "Crown Stag", sx.toDouble(), sy.toDouble(), 58.0, 9.0, 2.55, listOf("roasted_venison", "cured_hide"), 5 to 11, disposition = CreatureDisposition.NEUTRAL, wanderRadius = 6.0)
     }
+    listOf(64 to 264, 286 to 268, 342 to 246).forEach { (lx, ly) ->
+        z.spawnEnemy(EnemyKind.TIDEBOUND_LEVIATHAN, "Tidebound Leviathan", lx.toDouble(), ly.toDouble(), 240.0, 24.0, 2.35, listOf("mithril_ore", "silken_snare", "soul_seal", "fey_dust"), 58 to 96, disposition = CreatureDisposition.HOSTILE, wanderRadius = 5.5)
+    }
 
     z.spawnEnemy(EnemyKind.CRAB, "Cavern Coralback", 4.0, 10.0, 52.0, 9.0, 1.9, listOf("spring_waterskin", "cured_hide"), 8 to 16, interiorId = "interior_coast_cavern", wanderRadius = 2.2)
     z.spawnEnemy(EnemyKind.BANDIT, "Cavern Freebooter", 16.0, 10.0, 76.0, 12.0, 2.3, listOf("copper_ingot", "spiced_cider", "treasure_map"), 16 to 30, interiorId = "interior_coast_cavern", wanderRadius = 2.2)
@@ -303,6 +306,16 @@ internal fun generateCalderaZone(rng: SeededRng): ZoneData {
     listOf(182 to 192, 196 to 192, 184 to 258).forEach { (wx, wy) ->
         z.spawnEnemy(EnemyKind.LANTERN_WISP, "Sanctuary Wisp", wx.toDouble(), wy.toDouble(), 40.0, 6.0, 1.4, listOf("arcane_herb", "mana_potion"), 2 to 6, disposition = CreatureDisposition.FRIENDLY, wanderRadius = 4.5)
     }
+    listOf(84 to 156, 264 to 228, 152 to 98).forEach { (mx, my) ->
+        z.spawnEnemy(EnemyKind.FROSTMANE_MANTICORE, "Ash-Ridge Manticore", mx.toDouble(), my.toDouble(), 156.0, 21.0, 2.5, listOf("obsidian_shard", "ember_lure", "mithril_ore"), 32 to 58, disposition = CreatureDisposition.HOSTILE, wanderRadius = 5.5)
+    }
+    listOf(144 to 242, 266 to 124, 96 to 68).forEach { (px, py) ->
+        z.spawnEnemy(EnemyKind.CINDERBORN_PHOENIX, "Cinderborn Phoenix", px.toDouble(), py.toDouble(), 215.0, 23.0, 2.65, listOf("ember_lure", "wyvern_scale", "fey_dust", "mana_potion"), 54 to 92, disposition = CreatureDisposition.HOSTILE, wanderRadius = 6.0)
+    }
+    listOf(238 to 288, 318 to 156, 72 to 232).forEach { (bx, by) ->
+        z.spawnEnemy(EnemyKind.OBSIDIAN_BEHEMOTH, "Obsidian Behemoth", bx.toDouble(), by.toDouble(), 285.0, 27.0, 1.65, listOf("mithril_ingot", "obsidian_shard", "wyvern_scale"), 68 to 115, disposition = CreatureDisposition.HOSTILE, wanderRadius = 4.5)
+    }
+    z.spawnEnemy(EnemyKind.ELDER_VOID_DRAGON, "Elder Void-Dragon", 322.0, 62.0, 345.0, 30.0, 2.4, listOf("soul_seal", "mithril_ingot", "obsidian_shard", "wyvern_scale"), 115 to 190, isBoss = true, wanderRadius = 5.0)
 
     z.spawnEnemy(EnemyKind.EMBER_SALAMANDER, "Sanctum Salamander", 4.0, 10.0, 92.0, 15.0, 2.35, listOf("coal", "obsidian_shard", "wyvern_scale"), 18 to 34, interiorId = "interior_caldera_sanctum", wanderRadius = 2.2)
     z.spawnEnemy(EnemyKind.GOLEM, "Sanctum Obsidian Guard", 16.0, 10.0, 155.0, 21.0, 1.5, listOf("obsidian_shard", "mithril_ore", "coal"), 30 to 56, interiorId = "interior_caldera_sanctum", wanderRadius = 2.2)
@@ -456,6 +469,13 @@ internal fun generateRuinsZone(rng: SeededRng): ZoneData {
     listOf(166 to 182, 186 to 42, 192 to 124, 82 to 192).forEach { (wx, wy) ->
         z.spawnEnemy(EnemyKind.LANTERN_WISP, "Sanctuary Wisp", wx.toDouble(), wy.toDouble(), 40.0, 6.0, 1.4, listOf("arcane_herb", "mana_potion"), 2 to 6, disposition = CreatureDisposition.FRIENDLY, wanderRadius = 4.5)
     }
+    listOf(76 to 118, 294 to 224).forEach { (ux, uy) ->
+        z.spawnEnemy(EnemyKind.MOONVEIL_UNICORN, "Moonveil Unicorn", ux.toDouble(), uy.toDouble(), 152.0, 19.0, 2.7, listOf("fey_dust", "arcane_herb", "mana_potion"), 30 to 56, disposition = CreatureDisposition.NEUTRAL, wanderRadius = 6.0)
+    }
+    listOf(148 to 96, 248 to 156, 126 to 288, 286 to 274).forEach { (ax, ay) ->
+        z.spawnEnemy(EnemyKind.ASTRAL_SENTINEL, "Astral Sentinel", ax.toDouble(), ay.toDouble(), 255.0, 25.0, 2.1, listOf("ectoplasm", "mithril_ingot", "soul_seal", "mana_potion"), 66 to 110, disposition = CreatureDisposition.HOSTILE, wanderRadius = 5.0)
+    }
+    z.spawnEnemy(EnemyKind.ELDER_VOID_DRAGON, "Vaelith, Elder Void-Dragon", 312.0, 292.0, 350.0, 31.0, 2.4, listOf("soul_seal", "mithril_ingot", "obsidian_shard", "ectoplasm"), 125 to 200, isBoss = true, wanderRadius = 5.0)
 
     z.spawnEnemy(EnemyKind.SKELETON, "Catacomb Guard", 4.0, 10.0, 108.0, 18.0, 2.25, listOf("steel_ingot", "ectoplasm", "healing_potion"), 24 to 46, interiorId = "interior_ruins_catacombs", wanderRadius = 2.2)
     z.spawnEnemy(EnemyKind.GLOOM_STALKER, "Crypt Wraith-Hound", 16.0, 10.0, 98.0, 17.0, 2.85, listOf("ectoplasm", "obsidian_shard", "mana_potion"), 24 to 44, interiorId = "interior_ruins_catacombs", wanderRadius = 2.2)

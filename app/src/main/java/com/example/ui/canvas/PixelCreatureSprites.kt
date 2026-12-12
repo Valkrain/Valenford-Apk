@@ -59,12 +59,22 @@ fun drawEnemy(
         enemy.kind == EnemyKind.CRAB ||
         enemy.kind == EnemyKind.LUMIMOTH ||
         enemy.kind == EnemyKind.JELLY_WISP ||
-        enemy.kind == EnemyKind.LANTERN_WISP
+        enemy.kind == EnemyKind.LANTERN_WISP ||
+        enemy.kind == EnemyKind.PEREGRINE_FALCON
     val largeKinds = enemy.kind == EnemyKind.STAG ||
         enemy.kind == EnemyKind.STAR_FAWN ||
         enemy.kind == EnemyKind.TIDE_DRAKE ||
         enemy.kind == EnemyKind.ASH_WYVERN ||
-        enemy.kind == EnemyKind.GOLEM
+        enemy.kind == EnemyKind.GOLEM ||
+        enemy.kind == EnemyKind.IRONBACK_BEAR ||
+        enemy.kind == EnemyKind.STORMCREST_GRIFFIN ||
+        enemy.kind == EnemyKind.FROSTMANE_MANTICORE ||
+        enemy.kind == EnemyKind.MOONVEIL_UNICORN ||
+        enemy.kind == EnemyKind.CINDERBORN_PHOENIX ||
+        enemy.kind == EnemyKind.TIDEBOUND_LEVIATHAN ||
+        enemy.kind == EnemyKind.OBSIDIAN_BEHEMOTH ||
+        enemy.kind == EnemyKind.ASTRAL_SENTINEL ||
+        enemy.kind == EnemyKind.ELDER_VOID_DRAGON
     val p = when {
         enemy.isBoss -> 3.2f
         enemy.isElite -> 2.75f
@@ -78,15 +88,15 @@ fun drawEnemy(
     var bob = sin((enemy.walkCycle * 2.0).toFloat()) * 1.4f
     when (enemy.kind) {
         EnemyKind.HARE -> bob = -kotlin.math.abs(sin((enemy.walkCycle * 2.2).toFloat())) * 3.2f
-        EnemyKind.LUMIMOTH, EnemyKind.SEABIRD -> {
+        EnemyKind.LUMIMOTH, EnemyKind.SEABIRD, EnemyKind.PEREGRINE_FALCON -> {
             hoverY = -9f + sin(time * 4.2f + enemy.homeX.toFloat()) * 3.5f
             bob = 0f
         }
-        EnemyKind.JELLY_WISP, EnemyKind.LANTERN_WISP -> {
+        EnemyKind.JELLY_WISP, EnemyKind.LANTERN_WISP, EnemyKind.ASTRAL_SENTINEL -> {
             hoverY = -8f + sin(time * 3.4f + enemy.homeY.toFloat()) * 3.8f
             bob = 0f
         }
-        EnemyKind.ASH_WYVERN -> {
+        EnemyKind.ASH_WYVERN, EnemyKind.STORMCREST_GRIFFIN, EnemyKind.CINDERBORN_PHOENIX, EnemyKind.ELDER_VOID_DRAGON -> {
             hoverY = -7f + sin(time * 4.8f + enemy.homeX.toFloat()) * 3.0f
             bob = 0f
         }
@@ -371,6 +381,17 @@ fun drawEnemy(
             r(6.5f, 12.5f, 2f, 3f, "#27272a")
             r(9.5f, 4f, 1.4f, 6f, if (enemy.kind == EnemyKind.BANDIT_ARCHER) "#8d5b34" else "#a1a1aa")
         }
+        EnemyKind.PEREGRINE_FALCON,
+        EnemyKind.IRONBACK_BEAR,
+        EnemyKind.STORMCREST_GRIFFIN,
+        EnemyKind.FROSTMANE_MANTICORE,
+        EnemyKind.MOONVEIL_UNICORN,
+        EnemyKind.CINDERBORN_PHOENIX,
+        EnemyKind.TIDEBOUND_LEVIATHAN,
+        EnemyKind.OBSIDIAN_BEHEMOTH,
+        EnemyKind.ASTRAL_SENTINEL,
+        EnemyKind.ELDER_VOID_DRAGON,
+        -> drawExpandedCreatureKind(canvas, enemy, oy, p, time, flash, ::r)
     }
 
     canvas.restore()
@@ -437,7 +458,11 @@ fun drawEnemy(
             enemy.kind == EnemyKind.CRYSTAL_FOX ||
             enemy.kind == EnemyKind.TIDE_DRAKE ||
             enemy.kind == EnemyKind.EMBER_SALAMANDER ||
-            enemy.kind == EnemyKind.ASH_WYVERN
+            enemy.kind == EnemyKind.ASH_WYVERN ||
+            enemy.kind == EnemyKind.FROSTMANE_MANTICORE ||
+            enemy.kind == EnemyKind.CINDERBORN_PHOENIX ||
+            enemy.kind == EnemyKind.TIDEBOUND_LEVIATHAN ||
+            enemy.kind == EnemyKind.ELDER_VOID_DRAGON
         val wy = (sy - (if (enemy.isBoss) 70f else 52f) + hoverY * 0.4f + sin(time * 24f) * 1.5f).roundToInt().toFloat()
         when {
             isRangedKind -> {
@@ -497,10 +522,21 @@ fun drawCompanion(
     time: Float = 0f,
     facingLeft: Boolean = false,
 ) {
+    val starPrefix = if (comp.awakeningStage > 0) "${"★".repeat(comp.awakeningStage)} " else ""
+    if (comp.awakeningStage > 0) {
+        val pulse = 0.55f + 0.35f * sin(time * 4.5f)
+        val stroke = PixelPaints.stroke
+        stroke.color = Color.argb((pulse * 220f).roundToInt().coerceIn(0, 255), 251, 191, 36)
+        stroke.strokeWidth = 2.0f
+        val rx = if (comp.isBoss) 32f else 21f
+        val ry = if (comp.isBoss) 16f else 10f
+        PixelPaints.rectF.set(sx - rx, sy + 2f - ry, sx + rx, sy + 2f + ry)
+        canvas.drawOval(PixelPaints.rectF, stroke)
+    }
     val proxy = Enemy(
         id = comp.id,
         kind = comp.kind,
-        name = comp.name,
+        name = "$starPrefix${comp.name}",
         disposition = CreatureDisposition.FRIENDLY,
         x = comp.x,
         y = comp.y,

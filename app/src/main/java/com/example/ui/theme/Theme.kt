@@ -144,39 +144,39 @@ fun ValenfordTheme(
         titleMedium = TextStyle(
             fontFamily = displayFont,
             fontWeight = FontWeight.SemiBold,
-            fontSize = 15.sp,
-            lineHeight = 20.sp,
+            fontSize = 16.sp,
+            lineHeight = 22.sp,
             letterSpacing = tokens.displayLetterSpacing,
         ),
         titleSmall = TextStyle(
             fontFamily = JakartaFamily,
             fontWeight = FontWeight.SemiBold,
-            fontSize = 13.sp,
-            lineHeight = 18.sp,
+            fontSize = 14.5.sp,
+            lineHeight = 20.sp,
         ),
         bodyMedium = TextStyle(
             fontFamily = JakartaFamily,
             fontWeight = FontWeight.Normal,
-            fontSize = 13.sp,
-            lineHeight = 18.sp,
+            fontSize = 14.5.sp,
+            lineHeight = 20.sp,
         ),
         bodySmall = TextStyle(
             fontFamily = JakartaFamily,
             fontWeight = FontWeight.Normal,
-            fontSize = 11.5.sp,
-            lineHeight = 16.sp,
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
         ),
         labelMedium = TextStyle(
             fontFamily = JakartaFamily,
             fontWeight = FontWeight.SemiBold,
-            fontSize = 12.sp,
-            lineHeight = 16.sp,
+            fontSize = 13.5.sp,
+            lineHeight = 18.sp,
         ),
         labelSmall = TextStyle(
             fontFamily = JetBrainsMonoFamily,
             fontWeight = FontWeight.SemiBold,
-            fontSize = 10.5.sp,
-            lineHeight = 14.sp,
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
         ),
     )
 
@@ -247,7 +247,7 @@ fun RpgPrimaryButton(
             text = text,
             fontFamily = JakartaFamily,
             fontWeight = FontWeight.Bold,
-            fontSize = if (compact) 12.sp else 13.5.sp,
+            fontSize = if (compact) 13.sp else 14.5.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -299,7 +299,7 @@ fun RpgOutlineButton(
             text = text,
             fontFamily = JakartaFamily,
             fontWeight = FontWeight.SemiBold,
-            fontSize = if (compact) 11.5.sp else 13.sp,
+            fontSize = if (compact) 12.5.sp else 14.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -311,16 +311,16 @@ fun RpgChipBadge(
     text: String,
     color: Color? = null,
     modifier: Modifier = Modifier,
-    fontSize: TextUnit = 10.5.sp,
+    fontSize: TextUnit = 12.sp,
 ) {
     val t = LocalUiTokens.current
     val c = color ?: t.accentText
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(t.radiusSm))
-            .background(c.copy(alpha = 0.16f))
-            .border(1.dp, c.copy(alpha = 0.45f), RoundedCornerShape(t.radiusSm))
-            .padding(horizontal = 6.dp, vertical = 2.dp),
+            .background(c.copy(alpha = 0.18f))
+            .border(1.dp, c.copy(alpha = 0.5f), RoundedCornerShape(t.radiusSm))
+            .padding(horizontal = 8.dp, vertical = 3.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -390,7 +390,7 @@ fun RpgTabPill(
             color = if (selected) t.accentText else t.textMuted,
             fontFamily = JakartaFamily,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            fontSize = 12.sp,
+            fontSize = 13.5.sp,
             maxLines = 1,
         )
         if (!badge.isNullOrEmpty()) {
@@ -399,7 +399,7 @@ fun RpgTabPill(
                 color = if (selected) t.accent else t.textDim,
                 fontFamily = JetBrainsMonoFamily,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 10.sp,
+                fontSize = 11.5.sp,
             )
         }
     }

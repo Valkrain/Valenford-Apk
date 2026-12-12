@@ -26,7 +26,7 @@ import com.example.game.engine.getEffectiveBuyPrice
 import com.example.game.engine.getEffectiveSellPrice
 import com.example.game.model.MarketKind
 import com.example.game.model.SkillId
-import com.example.ui.canvas.ItemSpriteCanvas
+import com.example.ui.canvas.MagicItemSpriteCanvas
 import com.example.ui.theme.*
 import kotlin.math.roundToInt
 
@@ -103,7 +103,7 @@ fun MarketModal(
                             val canBuy5 = sample.stackable && player.gold >= price * 5
                             RpgPanelCard {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    ItemSpriteCanvas(sample.visuals, Modifier.size(34.dp))
+                                    MagicItemSpriteCanvas(sample.visuals, sample.templateId, Modifier.size(34.dp))
                                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(sample.name, color = t.textPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                         Text(sample.description, color = t.textMuted, fontSize = 10.5.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -131,13 +131,19 @@ fun MarketModal(
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                         RpgOutlineButton(
-                            text = "Sell Raw Fish",
+                            text = "Sell Fish",
                             compact = true,
                             onClick = { viewModel.sellMarketBatch("fish") },
                             modifier = Modifier.weight(1f).testTag("market_sell_fish_batch"),
                         )
                         RpgOutlineButton(
-                            text = "Sell Standard Gear",
+                            text = "Sell Trash",
+                            compact = true,
+                            onClick = { viewModel.sellMarketBatch("trash") },
+                            modifier = Modifier.weight(1f).testTag("market_sell_trash_batch"),
+                        )
+                        RpgOutlineButton(
+                            text = "Sell Gear",
                             compact = true,
                             onClick = { viewModel.sellMarketBatch("standard_gear") },
                             modifier = Modifier.weight(1f).testTag("market_sell_gear_batch"),
@@ -152,7 +158,7 @@ fun MarketModal(
                                 val unitSell = getEffectiveSellPrice(session, item, merchant?.id)
                                 RpgPanelCard {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        ItemSpriteCanvas(item.visuals, Modifier.size(34.dp))
+                                        MagicItemSpriteCanvas(item.visuals, item.templateId, Modifier.size(34.dp))
                                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                             Text(
                                                 text = if (item.quantity > 1) "${item.name} x${item.quantity}" else item.name,

@@ -187,6 +187,62 @@ fun DialogueModal(
                             modifier = Modifier.fillMaxWidth().testTag("dialogue_choice_$idx"),
                         )
                     }
+
+                    // Arcane Mentorship & Hidden Spell Rumors
+                    val canShareArcaneRumor = npc.role in setOf(
+                        com.example.game.model.NpcRole.ALCHEMIST,
+                        com.example.game.model.NpcRole.HEALER,
+                        com.example.game.model.NpcRole.SCHOLAR,
+                        com.example.game.model.NpcRole.HERMIT,
+                        com.example.game.model.NpcRole.RANGER,
+                        com.example.game.model.NpcRole.SCOUT,
+                        com.example.game.model.NpcRole.MERCHANT,
+                        com.example.game.model.NpcRole.HERALD,
+                    )
+                    val secretLessons = SECRET_TUTOR_SPELLS.filter { spec ->
+                        npc.role in spec.allowedRoles && spec.spellId !in uiState.knownSpells
+                    }
+                    if (canShareArcaneRumor || secretLessons.isNotEmpty()) {
+                        item {
+                            HorizontalDivider(
+                                color = t.accentBorder.copy(alpha = 0.35f),
+                                modifier = Modifier.padding(vertical = 4.dp),
+                            )
+                            Text(
+                                text = "ARCANE SECRETS & RUMORS",
+                                color = Color(0xFFC084FC),
+                                fontFamily = JetBrainsMonoFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.sp,
+                            )
+                        }
+                        if (canShareArcaneRumor) {
+                            item {
+                                RpgOutlineButton(
+                                    text = "Ask about Hidden Spells & Arcane Rumors",
+                                    onClick = { viewModel.askNpcArcaneRumor(npc) },
+                                    modifier = Modifier.fillMaxWidth().testTag("dialogue_ask_arcane_rumor"),
+                                )
+                            }
+                        }
+                        itemsIndexed(secretLessons) { sIdx, spec ->
+                            val sp = SPELL_MAP[spec.spellId]
+                            val magery = (player.skills[com.example.game.model.SkillId.MAGERY] ?: 0.0).toInt()
+                            val ready = magery >= spec.minMagery.toInt() && player.fame >= spec.minFame && player.gold >= spec.goldCost
+                            val reqNote = buildList {
+                                if (magery < spec.minMagery.toInt()) add("Magery ${spec.minMagery.toInt()}+")
+                                if (player.fame < spec.minFame) add("Fame ${spec.minFame}+")
+                                add("${spec.goldCost}g")
+                            }.joinToString(" · ")
+                            RpgOutlineButton(
+                                text = if (sp != null) "Secret Tutelage: ${sp.name} ($reqNote)" else "Secret Art ($reqNote)",
+                                enabled = ready,
+                                selected = ready,
+                                onClick = { viewModel.learnSecretTutorSpell(npc, spec.spellId) },
+                                modifier = Modifier.fillMaxWidth().testTag("dialogue_secret_spell_$sIdx"),
+                            )
+                        }
+                    }
                 }
             }
         }

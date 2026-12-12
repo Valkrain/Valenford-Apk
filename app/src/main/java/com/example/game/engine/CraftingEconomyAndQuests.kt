@@ -101,10 +101,13 @@ fun handleCraftSupply(session: GameWorldSession, recipeId: String, nearAnvilOrBa
     }
     val out = createItemFromTemplate(rec.outputId, rec.outputQty)
     addInventoryItem(session, out)
+    if (rec.categoryLabel == "Trash Salvage") {
+        p.fishingStats.trashSalvaged += 1
+    }
     gainSkill(session, rec.skillUsed, rec.xpGain, rec.minSkill, callbacks)
     advanceBountyProgress(session, ContractKind.CRAFT, "consumable", 1)
     if (rec.skillUsed == SkillId.ALCHEMY || rec.skillUsed == SkillId.MAGERY) sfx.alchemy() else sfx.forge()
-    setStatus(session, "Crafted ${rec.outputQty}x ${out.name}!")
+    setStatus(session, if (rec.categoryLabel == "Trash Salvage") "Salvaged ${rec.outputQty}x ${out.name}!" else "Crafted ${rec.outputQty}x ${out.name}!")
     return true
 }
 
@@ -176,20 +179,33 @@ fun handleEquipItem(session: GameWorldSession, item: GameItem, asSecondary: Bool
         setStatus(session, "Identify ${item.name} first (Runecraft) before equipping!")
         return
     }
-    p.inventory.removeAll { it.id == item.id }
-    if (asSecondary && (item.slot == EquipSlot.WEAPON || item.slot == EquipSlot.OFFHAND)) {
-        val prevAlt = if (item.slot == EquipSlot.WEAPON) p.altWeapon else p.altOffhand
-        if (prevAlt != null) addInventoryItem(session, prevAlt)
-        if (item.slot == EquipSlot.WEAPON) p.altWeapon = item else p.altOffhand = item
-        sfx.equip()
-        setStatus(session, "Assigned ${item.name} as Secondary ${item.slot.wire}.")
+    val minFishLv = getFishingItemMinLevel(item.templateId)
+    val playerFishLv = (p.skills[SkillId.FISHING] ?: 0.0).toInt()
+    if (minFishLv > 0 && playerFishLv < minFishLv) {
+        setStatus(session, "${item.name} requires Fishing Lv $minFishLv (currently Lv $playerFishLv).")
         return
     }
-    val prev = p.equipment[item.slot]
+    val targetSlot = if (isArcaneFocusItem(item)) EquipSlot.WEAPON else item.slot
+    val normalizedItem = if (item.slot != targetSlot) item.copy(slot = targetSlot) else item
+    p.inventory.removeAll { it.id == item.id }
+    if (asSecondary && (targetSlot == EquipSlot.WEAPON || targetSlot == EquipSlot.OFFHAND)) {
+        val prevAlt = if (targetSlot == EquipSlot.WEAPON) p.altWeapon else p.altOffhand
+        if (prevAlt != null) addInventoryItem(session, prevAlt)
+        if (targetSlot == EquipSlot.WEAPON) p.altWeapon = normalizedItem else p.altOffhand = normalizedItem
+        sfx.equip()
+        setStatus(session, "Assigned ${normalizedItem.name} as Secondary ${targetSlot.wire}.")
+        return
+    }
+    val prev = p.equipment[targetSlot]
     if (prev != null) addInventoryItem(session, prev)
-    p.equipment[item.slot] = item
+    p.equipment[targetSlot] = normalizedItem
+    ensureQuickSpellSlotsValid(p)
     sfx.equip()
-    setStatus(session, "Equipped ${item.name}.")
+    val focusNote = if (isArcaneFocusItem(normalizedItem)) {
+        val perk = getArcaneFocusPerk(normalizedItem.visuals?.archetype)
+        if (perk != null) " (${perk.badge} — 3 Quick Spell Slots active!)" else " (3 Quick Spell Slots active!)"
+    } else ""
+    setStatus(session, "Equipped ${normalizedItem.name}$focusNote.")
 }
 
 fun handleUnequipSlot(session: GameWorldSession, slot: EquipSlot, fromSecondary: Boolean = false) {
@@ -247,14 +263,111 @@ fun handleUseItemFromPack(session: GameWorldSession, item: GameItem, callbacks: 
         return
     }
 
+    // Lost Spell Scrolls — permanently learn rare/hidden spells
+    val scrollSpec = SPELL_SCROLL_BY_TEMPLATE[item.templateId]
+    if (scrollSpec != null) {
+        val sp = SPELL_MAP[scrollSpec.spellId]
+        if (sp == null) return
+        if (sp.id in p.knownSpells) {
+            setStatus(session, "You have already mastered ${sp.name} (scroll can be sold to merchants).")
+            return
+        }
+        val magery = p.skills[SkillId.MAGERY] ?: 0.0
+        if (magery < sp.minMagery) {
+            if (sp.id !in p.hintedSpells) p.hintedSpells += sp.id
+            setStatus(session, "Deciphering ${sp.name} requires Magery ${sp.minMagery.toInt()} (currently ${magery.toInt()}). Scroll preserved in Pack!")
+            return
+        }
+        consumeInventoryQty(p, item.templateId, 1)
+        p.knownSpells += sp.id
+        if (sp.id !in p.hintedSpells) p.hintedSpells += sp.id
+        p.activeSpellId = sp.id
+        if (p.pinnedSpells.size < 4 && sp.id !in p.pinnedSpells) p.pinnedSpells += sp.id
+        val emptyIdx = p.quickSpellSlots.indexOfFirst { it == null }
+        if (emptyIdx in 0..2) {
+            p.quickSpellSlots[emptyIdx] = sp.id
+        }
+        ensureQuickSpellSlotsValid(p)
+        gainSkill(session, SkillId.MAGERY, 1.45, sp.minMagery, callbacks)
+        awardFame(session, 15, "deciphering ${sp.name}")
+        sfx.skillUp()
+        spawnParticles(session, p.x, p.y, sp.color, 18, 2.8)
+        spawnFloatingText(session, p.x, p.y - 1.5, "Learned: ${sp.name}!", sp.color, 2.0)
+        setStatus(session, "Deciphered Lost Scroll & learned ${sp.name} (+15 Fame)!")
+        return
+    }
+
     when (item.templateId) {
-        "treasure_map" -> {
-            consumeInventoryQty(p, "treasure_map", 1)
+        "treasure_map", "bottled_treasure_map" -> {
+            consumeInventoryQty(p, item.templateId, 1)
             val clue = generateTreasureClue(p.skills[SkillId.CARTOGRAPHY] ?: 0.0, p.treasureClues, session.currentZone)
             p.treasureClues += clue
-            gainSkill(session, SkillId.CARTOGRAPHY, 0.5, null, callbacks)
+            gainSkill(session, SkillId.CARTOGRAPHY, 0.55, null, callbacks)
+            if (item.templateId == "bottled_treasure_map") p.gold += 14
             sfx.landmark()
-            setStatus(session, "Charted Treasure Clue: ${clue.title} in ${biomeName(clue.zoneId)} (${clue.x}, ${clue.y})!")
+            setStatus(session, "Uncorked & Charted Treasure Clue: ${clue.title} in ${biomeName(clue.zoneId)} (${clue.x}, ${clue.y})!")
+            return
+        }
+        "sunken_crate", "sunken_lockbox", "sunken_sea_chest", "sunken_abyssal_coffer" -> {
+            consumeInventoryQty(p, item.templateId, 1)
+            val loot = openSunkenChestLoot(item.templateId, p.skills[SkillId.FISHING] ?: 0.0)
+            p.gold += loot.gold
+            awardFame(session, loot.fame, "opened ${item.name}")
+            loot.items.forEach { addInventoryItem(session, it) }
+            sfx.chest()
+            spawnParticles(session, p.x, p.y, "#38bdf8", 14, 2.4)
+            setStatus(session, "Opened ${item.name}: ${loot.summary}!")
+            syncEncumbranceStatus(session)
+            return
+        }
+        "scroll_storm_log", "scroll_drowned_mint", "scroll_astral_koi", "scroll_abyssal_warning" -> {
+            consumeInventoryQty(p, item.templateId, 1)
+            val pair = SUNKEN_SCROLL_CHRONICLES[item.templateId]
+            if (pair != null) {
+                val alreadyKnown = pair.first in p.knownChronicles
+                if (!alreadyKnown) p.knownChronicles += pair.first
+                awardFame(session, if (alreadyKnown) 4 else 14, "sunken chronicle")
+                gainSkill(session, SkillId.CARTOGRAPHY, 0.45, null, callbacks)
+                sfx.landmark()
+                setStatus(
+                    session,
+                    if (alreadyKnown) "Re-read ${pair.second} (already recorded in Journal Chronicles)."
+                    else "Recorded new Sunken Chronicle in Journal: \"${pair.second}\" (+14 Fame)!",
+                )
+            }
+            return
+        }
+        "cursed_barnacle_idol", "cursed_wailing_amphora", "cursed_mariners_bell", "cursed_abyssal_orb" -> {
+            consumeInventoryQty(p, item.templateId, 1)
+            val ectoQty = if (item.templateId == "cursed_abyssal_orb") 2 else 1
+            addInventoryItem(session, createItemFromTemplate("ectoplasm", ectoQty))
+            val isHex = item.templateId == "cursed_mariners_bell"
+            val buff = if (isHex) {
+                TimedBuff(
+                    id = "buff_sirens_hex_${System.nanoTime()}",
+                    kind = BuffKind.SIRENS_HEX,
+                    label = "Siren's Hex",
+                    color = "#c084fc",
+                    remainingSec = 180.0,
+                    durationSec = 180.0,
+                    summary = "+16% Haunted & +10% Apex Abyssal Fish, -4 Armor (3m)",
+                )
+            } else {
+                TimedBuff(
+                    id = "buff_abyssal_fortune_${System.nanoTime()}",
+                    kind = BuffKind.ABYSSAL_FORTUNE,
+                    label = "Abyssal Fortune",
+                    color = "#38bdf8",
+                    remainingSec = 210.0,
+                    durationSec = 210.0,
+                    summary = "+25% Rare/Apex Fish & +20% Sunken Treasure Odds (3.5m)",
+                )
+            }
+            p.activeBuffs.removeAll { it.kind == buff.kind }
+            p.activeBuffs += buff
+            sfx.cast()
+            spawnParticles(session, p.x, p.y, buff.color, 14, 2.4)
+            setStatus(session, "Channeled ${item.name}: +${ectoQty}x Spectral Ectoplasm & ${buff.label}!")
             return
         }
         "leather_saddlebag" -> {
@@ -574,6 +687,8 @@ fun handleSellMarketBatch(
     val candidates = p.inventory.filter { it ->
         !it.locked && !it.isUnidentified && when (filter) {
             "fish" -> it.templateId.startsWith("fish_")
+            "trash" -> isFishingTrash(it.templateId)
+            "curios" -> isSunkenCurio(it.templateId)
             "standard_gear" -> it.category == ItemCategory.EQUIPMENT && (it.quality == QualityTier.STANDARD || it.quality == null)
             else -> false
         }
@@ -602,9 +717,11 @@ fun handleWaystoneFastTravel(session: GameWorldSession, waystoneNode: WorldNode,
     p.y = waystoneNode.y + 1.4
     p.targetX = null
     p.targetY = null
+    session.activeTaming = null
     unlockRealmLore(session, waystoneNode.biome)
-    p.companions.firstOrNull { it.active }?.let {
-        it.x = p.x + 1.0; it.y = p.y + 0.6
+    getActiveCompanions(p).forEachIndexed { idx, comp ->
+        comp.x = p.x + if (idx == 0) 1.0 else -1.0
+        comp.y = p.y + 0.6
     }
     session.worldTileChunkDirty = true
     session.minimapNeedsRebuild = true
@@ -725,16 +842,25 @@ fun handleShrineResolution(session: GameWorldSession, purify: Boolean, callbacks
 fun handleCompanionToggleActive(session: GameWorldSession, compId: String) {
     val p = session.player
     val target = p.companions.firstOrNull { it.id == compId } ?: return
-    val becomingActive = !target.active
-    p.companions.forEach { it.active = false }
-    if (becomingActive) {
+    val tamingSkill = p.skills[SkillId.TAMING] ?: 0.0
+    val maxSlots = getMaxActiveCompanions(tamingSkill)
+
+    if (target.active) {
+        target.active = false
+        setStatus(session, "${target.name} stabled cleanly.")
+    } else {
+        val currentActive = p.companions.filter { it.active }
+        if (currentActive.size >= maxSlots) {
+            // Stable the earliest active companion to free a slot
+            currentActive.first().active = false
+        }
         target.active = true
-        target.x = p.x + 1.0
+        val slotIdx = p.companions.filter { it.active }.indexOf(target).coerceAtLeast(0)
+        target.x = p.x + if (slotIdx == 0) 1.0 else -1.0
         target.y = p.y + 0.8
         target.hp = max(1.0, min(target.maxHp, target.hp))
-        setStatus(session, "${target.name} summoned to your side!")
-    } else {
-        setStatus(session, "${target.name} stabled cleanly.")
+        val activeNow = p.companions.count { it.active }
+        setStatus(session, "${target.name} summoned to your side ($activeNow/$maxSlots active slots)!")
     }
     sfx.click()
 }
@@ -748,16 +874,78 @@ fun handleCompanionSetStance(session: GameWorldSession, compId: String, stance: 
 fun handleCompanionHeal(session: GameWorldSession, compId: String): Boolean {
     val p = session.player
     val comp = p.companions.firstOrNull { it.id == compId } ?: return false
-    if (comp.hp >= comp.maxHp) return false
-    val food = listOf("taming_treat", "roasted_venison", "seared_fillet", "wild_berries").firstOrNull { getInventoryResourceQty(p, it) > 0 }
-    if (food == null) {
-        setStatus(session, "Carry a Beast Treat, Venison, Fillet, or Berries to mend ${comp.name}.")
+    val spec = getCreatureTamingSpec(comp.kind)
+    if (comp.hp >= comp.maxHp && comp.bondRank >= 5) {
+        setStatus(session, "${comp.name} is already at full health and max Bond Rank.")
         return false
     }
+    val preferred = listOfNotNull(
+        spec.favoredBaitId,
+        "taming_treat",
+        "roasted_venison",
+        "seared_fillet",
+        "wild_berries",
+    ).distinct()
+    val food = preferred.firstOrNull { getInventoryResourceQty(p, it) > 0 }
+    if (food == null) {
+        setStatus(session, "Carry a Beast Treat, Venison, Fillet, or Berries to feed & bond with ${comp.name}.")
+        return false
+    }
+    val isFavored = food == spec.favoredBaitId
     consumeInventoryQty(p, food, 1)
-    comp.hp = min(comp.maxHp, comp.hp + max(25.0, comp.maxHp * 0.45))
+    comp.hp = min(comp.maxHp, comp.hp + max(25.0, comp.maxHp * 0.48))
+    val bondGain = if (isFavored) 32.0 else 18.0
+    val bondUp = awardCompanionBondXp(comp, bondGain)
     sfx.heal()
-    setStatus(session, "Fed ${getItemDisplayName(food)} to ${comp.name} (HP: ${comp.hp.roundToInt()}/${comp.maxHp.roundToInt()}).")
+    if (bondUp) {
+        sfx.skillUp()
+        spawnFloatingText(session, comp.x, comp.y - 1.3, "${comp.name} Bond Rank ${comp.bondRank}!", "#fbbf24", 1.7)
+        setStatus(session, "Fed ${getItemDisplayName(food)} to ${comp.name} — Bond Rank rose to ${comp.bondRank}/5!")
+    } else {
+        setStatus(session, "Fed ${getItemDisplayName(food)} to ${comp.name} (HP ${comp.hp.roundToInt()}/${comp.maxHp.roundToInt()}, +${bondGain.roundToInt()} Bond).")
+    }
+    return true
+}
+
+fun handleCompanionAwaken(
+    session: GameWorldSession,
+    compId: String,
+    callbacks: SimulationCallbacks? = null,
+): Boolean {
+    val p = session.player
+    val comp = p.companions.firstOrNull { it.id == compId } ?: return false
+    val req = getAwakeningRequirement(comp) ?: run {
+        setStatus(session, "${comp.name} has already reached Maximum Awakening (★★★)!")
+        return false
+    }
+    val (canDo, reason) = canAwakenCompanion(comp, p)
+    if (!canDo) {
+        sfx.tame(false)
+        setStatus(session, "Cannot awaken ${comp.name}: $reason.")
+        return false
+    }
+
+    consumeInventoryQty(p, req.itemTemplateId, req.itemQuantity)
+    comp.awakeningStage = req.nextStage
+    val baseHp = comp.baseMaxHp ?: comp.maxHp
+    val baseDmg = comp.baseDamage ?: comp.damage
+    val hpBoost = max(10.0, (baseHp * 0.16).roundToInt().toDouble())
+    val dmgBoost = max(2.0, (baseDmg * 0.16).roundToInt().toDouble())
+    comp.maxHp += hpBoost
+    comp.hp = comp.maxHp
+    comp.damage += dmgBoost
+    comp.bonusHp += hpBoost
+    comp.bonusDamage += dmgBoost
+    comp.speed = ((comp.speed + 0.12) * 100.0).roundToInt() / 100.0
+    comp.bonusSpeed = ((comp.bonusSpeed + 0.12) * 100.0).roundToInt() / 100.0
+
+    gainSkill(session, SkillId.TAMING, 1.4, req.minTamingSkill, callbacks)
+    awardFame(session, 12 * req.nextStage, "awakening ${comp.name}")
+    sfx.skillUp()
+    spawnParticles(session, comp.x, comp.y, "#fbbf24", 20, 2.9)
+    val stars = "★".repeat(comp.awakeningStage)
+    spawnFloatingText(session, comp.x, comp.y - 1.4, "$stars Awakened! $stars", "#fbbf24", 2.0)
+    setStatus(session, "${comp.name} Awakened to $stars! (+${hpBoost.roundToInt()} HP, +${dmgBoost.roundToInt()} DMG, enhanced Signature!)")
     return true
 }
 
@@ -804,10 +992,89 @@ fun handleResearchSpell(session: GameWorldSession, spellId: SpellId, tutorGoldOn
     p.knownSpells += sp.id
     p.activeSpellId = sp.id
     if (p.pinnedSpells.size < 4 && sp.id !in p.pinnedSpells) p.pinnedSpells += sp.id
+    val emptySlot = p.quickSpellSlots.indexOfFirst { it == null }
+    if (emptySlot in 0..2) {
+        p.quickSpellSlots[emptySlot] = sp.id
+    }
+    ensureQuickSpellSlotsValid(p)
     gainSkill(session, SkillId.MAGERY, 1.1, sp.minMagery, callbacks)
     awardFame(session, 10, "learning ${sp.name}")
     sfx.skillUp()
     setStatus(session, "Learned Spell: ${sp.name}!")
+    return true
+}
+
+fun handleLearnSecretTutorSpell(
+    session: GameWorldSession,
+    npc: NPC,
+    spellId: SpellId,
+    callbacks: SimulationCallbacks? = null,
+): Boolean {
+    val p = session.player
+    val spec = SECRET_TUTOR_SPELL_MAP[spellId] ?: return false
+    val sp = SPELL_MAP[spellId] ?: return false
+    if (npc.role !in spec.allowedRoles) return false
+    if (spellId in p.knownSpells) {
+        setStatus(session, "You already know ${sp.name}.")
+        return false
+    }
+    val magery = p.skills[SkillId.MAGERY] ?: 0.0
+    if (magery < spec.minMagery) {
+        if (spellId !in p.hintedSpells) p.hintedSpells += spellId
+        setStatus(session, "${npc.name} says: \"Return when your Magery reaches ${spec.minMagery.toInt()} to learn ${sp.name}.\"")
+        return false
+    }
+    if (p.fame < spec.minFame) {
+        if (spellId !in p.hintedSpells) p.hintedSpells += spellId
+        setStatus(session, "${npc.name} requires Fame ${spec.minFame}+ before entrusting ${sp.name}.")
+        return false
+    }
+    if (p.gold < spec.goldCost) {
+        setStatus(session, "Need ${spec.goldCost}g tuition for ${npc.name} to teach ${sp.name}.")
+        return false
+    }
+    p.gold -= spec.goldCost
+    p.knownSpells += sp.id
+    if (sp.id !in p.hintedSpells) p.hintedSpells += sp.id
+    p.activeSpellId = sp.id
+    val emptySlot = p.quickSpellSlots.indexOfFirst { it == null }
+    if (emptySlot in 0..2) p.quickSpellSlots[emptySlot] = sp.id
+    ensureQuickSpellSlotsValid(p)
+    gainSkill(session, SkillId.MAGERY, 1.5, spec.minMagery, callbacks)
+    awardFame(session, 16, "secret arcane tutelage: ${sp.name}")
+    sfx.skillUp()
+    spawnParticles(session, p.x, p.y, sp.color, 18, 2.6)
+    spawnFloatingText(session, p.x, p.y - 1.5, "Secret Art: ${sp.name}!", sp.color, 2.0)
+    setStatus(session, "${npc.name} imparted the secret art of ${sp.name} (-${spec.goldCost}g)!")
+    return true
+}
+
+fun handleHearHiddenSpellRumor(session: GameWorldSession, npc: NPC): Boolean {
+    val p = session.player
+    val magery = p.skills[SkillId.MAGERY] ?: 0.0
+    val targetMaxTier = when {
+        magery >= 65.0 -> 5
+        magery >= 40.0 -> 4
+        magery >= 20.0 -> 3
+        magery >= 8.0 -> 2
+        else -> 2
+    }
+    val unlearnedNew = HIDDEN_SPELL_RUMORS.filter {
+        it.rumorId !in p.knownRumors && it.spellId !in p.knownSpells && it.minMageryOrTier <= targetMaxTier
+    }
+    val fallbackNew = HIDDEN_SPELL_RUMORS.filter { it.rumorId !in p.knownRumors && it.spellId !in p.knownSpells }
+    val anyNew = HIDDEN_SPELL_RUMORS.filter { it.rumorId !in p.knownRumors }
+    val picked = unlearnedNew.randomOrNull() ?: fallbackNew.randomOrNull() ?: anyNew.randomOrNull()
+    if (picked == null) {
+        setStatus(session, "${npc.name} smiles: \"You already know every arcane rumor whispered across Valenford.\"")
+        sfx.click()
+        return false
+    }
+    p.knownRumors += picked.rumorId
+    if (picked.spellId !in p.hintedSpells) p.hintedSpells += picked.spellId
+    sfx.landmark()
+    spawnFloatingText(session, p.x, p.y - 1.4, "Arcane Rumor Recorded!", "#c084fc", 1.8)
+    setStatus(session, "${npc.name} whispers (${picked.rumorTitle}): \"${picked.rumorText}\"")
     return true
 }
 

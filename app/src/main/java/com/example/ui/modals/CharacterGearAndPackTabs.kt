@@ -30,7 +30,10 @@ import com.example.game.GameViewModel
 import com.example.game.data.*
 import com.example.game.model.*
 import com.example.ui.canvas.ItemSpriteCanvas
+import com.example.ui.canvas.MagicItemSpriteCanvas
 import com.example.ui.canvas.PaperdollCanvas
+import com.example.ui.canvas.hasCustomFishingSprite
+import com.example.ui.canvas.hasCustomMagicSprite
 import com.example.ui.theme.*
 import kotlin.math.roundToInt
 
@@ -289,8 +292,12 @@ fun InventoryPackTab(
                                     .border(1.dp, qualityColor(item.quality, item.isSuperior).copy(alpha = 0.55f), RoundedCornerShape(t.radiusSm)),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                if (item.visuals != null) {
-                                    ItemSpriteCanvas(visuals = item.visuals, modifier = Modifier.fillMaxSize())
+                                if (item.visuals != null || hasCustomFishingSprite(item.templateId) || hasCustomMagicSprite(item.templateId)) {
+                                    MagicItemSpriteCanvas(
+                                        visuals = item.visuals,
+                                        templateId = item.templateId,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
                                 } else {
                                     Text(
                                         text = if (item.stackable) "x${item.quantity}" else item.category.wire.take(3).uppercase(),
@@ -366,10 +373,11 @@ fun InventoryPackTab(
                                             }
                                         }
                                         item.category == ItemCategory.CONSUMABLE -> {
+                                            val isScroll = isSpellScrollTemplate(item.templateId)
                                             RpgPrimaryButton(
-                                                text = "Use",
+                                                text = if (isScroll) "Read Scroll" else "Use",
                                                 compact = true,
-                                                accentColor = RpgColors.Emerald,
+                                                accentColor = if (isScroll) RpgColors.Violet else RpgColors.Emerald,
                                                 onClick = { viewModel.usePackItem(item) },
                                             )
                                         }

@@ -476,20 +476,22 @@ fun WorldSceneCanvas(
                 renderQueue.add(RenderItem.CorpseItem(depth, cx, cy, corpse))
             }
 
-            val activeCompanion = if (!p.isDead) p.companions.firstOrNull { it.active } else null
-            if (activeCompanion != null) {
-                val (cx, cy) = entityIsoF(activeCompanion.x, activeCompanion.y)
-                val cDepth = rotDepth(activeCompanion.x, activeCompanion.y)
-                dynamicEntitiesScratch.add(DynEntityPos(activeCompanion.x, activeCompanion.y, cDepth, cx, cy))
-                renderQueue.add(
-                    RenderItem.CompanionItem(
-                        cDepth,
-                        cx,
-                        cy,
-                        activeCompanion,
-                        isFacingLeftRotated(activeCompanion.facing, rot),
-                    ),
-                )
+            if (!p.isDead) {
+                for (activeCompanion in p.companions) {
+                    if (!activeCompanion.active) continue
+                    val (cx, cy) = entityIsoF(activeCompanion.x, activeCompanion.y)
+                    val cDepth = rotDepth(activeCompanion.x, activeCompanion.y)
+                    dynamicEntitiesScratch.add(DynEntityPos(activeCompanion.x, activeCompanion.y, cDepth, cx, cy))
+                    renderQueue.add(
+                        RenderItem.CompanionItem(
+                            cDepth,
+                            cx,
+                            cy,
+                            activeCompanion,
+                            isFacingLeftRotated(activeCompanion.facing, rot),
+                        ),
+                    )
+                }
             }
 
             val (pIx, pIy) = entityIsoF(p.x, p.y)
@@ -694,7 +696,49 @@ fun WorldSceneCanvas(
                     canvas.drawRect(4f, -2f, 8f, 2f, PixelPaints.fill)
                     canvas.restore()
                 } else {
-                    drawCircleFill(canvas, pxP, pyP - 12f, proj.radius.toFloat(), parseHexColor(proj.color))
+                    val colInt = parseHexColor(proj.color.ifBlank { "#38bdf8" })
+                    val r = proj.radius.toFloat().coerceAtLeast(3.5f)
+                    val cy = pyP - 12f
+                    val (tx, ty) = entityIsoF(proj.x - proj.vx * 0.045, proj.y - proj.vy * 0.045)
+                    // Pixel trailing spark
+                    PixelPaints.fill.color = argbWithAlpha(colInt, 0.45f)
+                    canvas.drawRect(tx - r * 0.65f, (ty - 12f) - r * 0.65f, tx + r * 0.65f, (ty - 12f) + r * 0.65f, PixelPaints.fill)
+                    when (proj.school) {
+                        com.example.game.model.SpellSchool.LIGHT -> {
+                            // Crisp golden 4-point pixel star & white core
+                            PixelPaints.fill.color = colInt
+                            canvas.drawRect(pxP - r * 1.4f, cy - r * 0.45f, pxP + r * 1.4f, cy + r * 0.45f, PixelPaints.fill)
+                            canvas.drawRect(pxP - r * 0.45f, cy - r * 1.4f, pxP + r * 0.45f, cy + r * 1.4f, PixelPaints.fill)
+                            PixelPaints.fill.color = parseHexColor("#ffffff")
+                            canvas.drawRect(pxP - r * 0.45f, cy - r * 0.45f, pxP + r * 0.45f, cy + r * 0.45f, PixelPaints.fill)
+                        }
+                        com.example.game.model.SpellSchool.SHADOW -> {
+                            // Pulsing void ring around dark obsidian core
+                            PixelPaints.fill.color = argbWithAlpha(colInt, 0.72f)
+                            canvas.drawRect(pxP - r * 1.25f, cy - r * 1.25f, pxP + r * 1.25f, cy + r * 1.25f, PixelPaints.fill)
+                            PixelPaints.fill.color = parseHexColor("#1e0936")
+                            canvas.drawRect(pxP - r * 0.68f, cy - r * 0.68f, pxP + r * 0.68f, cy + r * 0.68f, PixelPaints.fill)
+                            PixelPaints.fill.color = colInt
+                            canvas.drawRect(pxP - r * 0.3f, cy - r * 0.3f, pxP + r * 0.3f, cy + r * 0.3f, PixelPaints.fill)
+                        }
+                        com.example.game.model.SpellSchool.UTILITY -> {
+                            // Rotating cyan/indigo rune diamond
+                            canvas.save()
+                            canvas.translate(pxP, cy)
+                            canvas.rotate(45f + time * 180f)
+                            PixelPaints.fill.color = colInt
+                            canvas.drawRect(-r, -r, r, r, PixelPaints.fill)
+                            PixelPaints.fill.color = parseHexColor("#e0f2fe")
+                            canvas.drawRect(-r * 0.45f, -r * 0.45f, r * 0.45f, r * 0.45f, PixelPaints.fill)
+                            canvas.restore()
+                        }
+                        else -> {
+                            // Elemental pixel orb with blazing highlight core
+                            drawCircleFill(canvas, pxP, cy, r * 1.1f, colInt)
+                            PixelPaints.fill.color = parseHexColor("#fef9c3")
+                            canvas.drawRect(pxP - r * 0.45f, cy - r * 0.45f, pxP + r * 0.45f, cy + r * 0.45f, PixelPaints.fill)
+                        }
+                    }
                 }
             }
 
@@ -920,6 +964,14 @@ fun WorldSceneCanvas(
                         com.example.game.model.EnemyKind.ASH_WYVERN -> drawRadialLight(lCanvas, lx, ly, 86f * lightScale, 249, 115, 22, 0.42f + darkness * 0.38f)
                         com.example.game.model.EnemyKind.GLOOM_STALKER -> if (darkness > 0.1f) drawRadialLight(lCanvas, lx, ly, 66f * lightScale, 168, 85, 247, 0.44f * max(0.25f, darkness))
                         com.example.game.model.EnemyKind.THORN_SPRITE -> if (darkness > 0.1f) drawRadialLight(lCanvas, lx, ly, 50f * lightScale, 132, 204, 22, 0.3f * max(0.2f, darkness))
+                        com.example.game.model.EnemyKind.STORMCREST_GRIFFIN -> if (darkness > 0.1f) drawRadialLight(lCanvas, lx, ly, 76f * lightScale, 56, 189, 248, 0.36f * max(0.25f, darkness))
+                        com.example.game.model.EnemyKind.FROSTMANE_MANTICORE -> if (darkness > 0.1f) drawRadialLight(lCanvas, lx, ly, 72f * lightScale, 103, 232, 249, 0.36f * max(0.25f, darkness))
+                        com.example.game.model.EnemyKind.MOONVEIL_UNICORN -> drawRadialLight(lCanvas, lx, ly, 96f * lightScale, 196, 181, 253, 0.44f + darkness * 0.34f)
+                        com.example.game.model.EnemyKind.CINDERBORN_PHOENIX -> drawRadialLight(lCanvas, lx, ly, 112f * lightScale, 249, 115, 22, 0.54f + darkness * 0.36f)
+                        com.example.game.model.EnemyKind.TIDEBOUND_LEVIATHAN -> drawRadialLight(lCanvas, lx, ly, 98f * lightScale, 34, 211, 238, 0.46f + darkness * 0.34f)
+                        com.example.game.model.EnemyKind.OBSIDIAN_BEHEMOTH -> drawRadialLight(lCanvas, lx, ly, 94f * lightScale, 251, 146, 60, 0.48f + darkness * 0.34f)
+                        com.example.game.model.EnemyKind.ASTRAL_SENTINEL -> drawRadialLight(lCanvas, lx, ly, 108f * lightScale, 56, 189, 248, 0.50f + darkness * 0.35f)
+                        com.example.game.model.EnemyKind.ELDER_VOID_DRAGON -> drawRadialLight(lCanvas, lx, toLightY(en.x, en.y, -20f), 126f * lightScale, 217, 70, 239, 0.58f + darkness * 0.36f)
                         else -> {}
                     }
                 }

@@ -17,7 +17,7 @@ fun getCartographySecretSenseRange(level: Double): Int =
     11 + floor(level.coerceIn(0.0, 100.0) * 0.14).toInt()
 
 fun getCartographyTreasureChance(level: Double): Double =
-    round3(0.06 + min(0.44, max(0.0, level) * 0.0044))
+    round3(0.04 + min(0.24, max(0.0, level) * 0.0024))
 
 private data class CuratedTreasureSpot(
     val title: String,
@@ -98,7 +98,7 @@ fun rollExplorationEventDrop(
     dayPhase: DayPhase = DayPhase.DAY,
 ): ExplorationEventFind? {
     if (zoneId == BiomeId.VALENFORD) return null
-    val triggerChance = 0.24 + min(0.46, max(0.0, cartographyLevel) * 0.0046)
+    val triggerChance = 0.03 + min(0.05, max(0.0, cartographyLevel) * 0.0005)
     if (Random.nextDouble() > triggerChance) return null
 
     val mapChance = getCartographyTreasureChance(cartographyLevel)
@@ -528,6 +528,29 @@ fun getEffectiveBuffModifiers(buffs: List<TimedBuff>?, isDarkHours: Boolean = fa
             BuffKind.WELL_FED_FEAST -> {
                 carryWeightBonus += 25; dmgMult += 0.1; spellMult += 0.1
                 fireImmune = true; frostImmune = true
+            }
+            BuffKind.ABYSSAL_FORTUNE -> {
+                treasureLuckBonus += 0.25
+            }
+            BuffKind.SIRENS_HEX -> {
+                armorBonus -= 4
+                treasureLuckBonus += 0.18
+            }
+            BuffKind.AETHER_STRIDE -> {
+                speedMult += 0.20
+                stamRegenMult += 0.35
+                mpRegenMult += 0.35
+            }
+            BuffKind.MIRROR_WARD -> {
+                armorBonus += 12
+                spellMult += 0.20
+                elementalResist += 0.25
+            }
+            BuffKind.PHOENIX_AEGIS -> {
+                spellMult += 0.25
+                fireImmune = true
+                elementalResist += 0.30
+                maxHpBonus += 25
             }
         }
     }

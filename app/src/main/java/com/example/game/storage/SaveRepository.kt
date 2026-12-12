@@ -30,15 +30,31 @@ data class LoadedSaveBundle(
     val weather: WeatherKind,
     val cameraZoom: Double,
     val cameraRot: Int,
+    val lastRandomEventDay: Int = 0,
+    val randomEventAttemptedDay: Int = 0,
+    val scheduledEventTod: Double = -1.0,
+    val lastCartographyEventDay: Int = 0,
 )
 
 object SaveRepository {
     private const val PREFS_NAME = "valenford_saves_v1"
     private const val SAVE_KEY = "valenford_rpg_save_v1"
     private const val TRACKED_SKILL_KEY = "valenford_tracked_skill_v1"
+    private const val OPENING_CUTSCENE_SEEN_KEY = "valenford_opening_cutscene_seen_v1"
 
     fun hasSave(context: Context): Boolean =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).contains(SAVE_KEY)
+
+    fun hasSeenOpeningCutscene(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(OPENING_CUTSCENE_SEEN_KEY, false)
+
+    fun markOpeningCutsceneSeen(context: Context) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(OPENING_CUTSCENE_SEEN_KEY, true)
+            .apply()
+    }
 
     fun clearSave(context: Context) {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -142,6 +158,10 @@ object SaveRepository {
         weather: WeatherKind,
         cameraZoom: Double,
         cameraRot: Int,
+        lastRandomEventDay: Int = 0,
+        randomEventAttemptedDay: Int = 0,
+        scheduledEventTod: Double = -1.0,
+        lastCartographyEventDay: Int = 0,
     ): Boolean {
         return try {
             val root = JSONObject().apply {
@@ -197,6 +217,10 @@ object SaveRepository {
                 put("weather", weather.wire)
                 put("cameraZoom", cameraZoom)
                 put("cameraRot", cameraRot)
+                put("lastRandomEventDay", lastRandomEventDay)
+                put("randomEventAttemptedDay", randomEventAttemptedDay)
+                put("scheduledEventTod", scheduledEventTod)
+                put("lastCartographyEventDay", lastCartographyEventDay)
             }
 
             context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -331,6 +355,10 @@ object SaveRepository {
                 weather = WeatherKind.fromWire(root.optString("weather", "clear")),
                 cameraZoom = root.optDouble("cameraZoom", 1.0).coerceIn(0.55, 2.2),
                 cameraRot = ((root.optInt("cameraRot", 0) % 4) + 4) % 4,
+                lastRandomEventDay = root.optInt("lastRandomEventDay", 0),
+                randomEventAttemptedDay = root.optInt("randomEventAttemptedDay", 0),
+                scheduledEventTod = root.optDouble("scheduledEventTod", -1.0),
+                lastCartographyEventDay = root.optInt("lastCartographyEventDay", 0),
             )
         } catch (_: Throwable) {
             null
@@ -395,6 +423,13 @@ object SaveRepository {
         put("knownSpells", JSONArray().apply { p.knownSpells.forEach { put(it.wire) } })
         put("activeSpellId", p.activeSpellId.wire)
         put("pinnedSpells", JSONArray().apply { p.pinnedSpells.forEach { put(it.wire) } })
+        put("quickSpellSlots", JSONArray().apply {
+            for (i in 0 until 3) {
+                val sp = p.quickSpellSlots.getOrNull(i)
+                if (sp != null) put(sp.wire) else put(JSONObject.NULL)
+            }
+        })
+        put("hintedSpells", JSONArray().apply { p.hintedSpells.forEach { put(it.wire) } })
         put("attunedWaystones", JSONArray().apply { p.attunedWaystones.forEach { put(it) } })
         put("customWaypoint", p.customWaypoint?.let { wp ->
             JSONObject().apply {
@@ -509,7 +544,7 @@ object SaveRepository {
             }
         }
 
-        val realms = mutableListOf(BiomeId.VALENFORD)
+        val realms = mutableListOf<BiomeId>()
         o.optJSONArray("discoveredRealms")?.let { arr ->
             for (i in 0 until arr.length()) {
                 val b = BiomeId.fromWire(arr.optString(i))
@@ -546,6 +581,24 @@ object SaveRepository {
             }
         }
         if (pinnedSpells.isEmpty()) pinnedSpells.addAll(knownSpells.take(4))
+
+        val quickSpellSlots = mutableListOf<SpellId?>(null, null, null)
+        o.optJSONArray("quickSpellSlots")?.let { arr ->
+            for (i in 0 until min(3, arr.length())) {
+                if (!arr.isNull(i)) {
+                    val sp = SpellId.fromWire(arr.optString(i))
+                    if (sp != null && sp in knownSpells) quickSpellSlots[i] = sp
+                }
+            }
+        }
+
+        val hintedSpells = mutableListOf<SpellId>()
+        o.optJSONArray("hintedSpells")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val sp = SpellId.fromWire(arr.optString(i))
+                if (sp != null && sp !in hintedSpells) hintedSpells += sp
+            }
+        }
 
         val attunedWaystones = mutableListOf("waystone_valenford_west")
         o.optJSONArray("attunedWaystones")?.let { arr ->
@@ -646,6 +699,8 @@ object SaveRepository {
             discoveredStructures = discoveredStructures,
             attunedWaystones = attunedWaystones,
             pinnedSpells = pinnedSpells,
+            quickSpellSlots = quickSpellSlots,
+            hintedSpells = hintedSpells,
             customWaypoint = customWp,
             defeatedElites = defeatedElites,
         )
@@ -866,6 +921,12 @@ object SaveRepository {
         put("coffersOpened", f.coffersOpened)
         put("mapsFished", f.mapsFished)
         put("monstersHooked", f.monstersHooked)
+        put("trashCaught", f.trashCaught)
+        put("trashSalvaged", f.trashSalvaged)
+        put("cursedCaught", f.cursedCaught)
+        put("loreScrollsFound", f.loreScrollsFound)
+        put("preferredLureId", f.preferredLureId ?: JSONObject.NULL)
+        put("preferredRodId", f.preferredRodId ?: JSONObject.NULL)
         put("species", JSONObject().apply {
             for ((k, rec) in f.species) {
                 put(k, JSONObject().apply {
@@ -900,6 +961,12 @@ object SaveRepository {
             coffersOpened = o.optInt("coffersOpened", 0),
             mapsFished = o.optInt("mapsFished", 0),
             monstersHooked = o.optInt("monstersHooked", 0),
+            trashCaught = o.optInt("trashCaught", 0),
+            trashSalvaged = o.optInt("trashSalvaged", 0),
+            cursedCaught = o.optInt("cursedCaught", 0),
+            loreScrollsFound = o.optInt("loreScrollsFound", 0),
+            preferredLureId = o.optString("preferredLureId", "").ifBlank { null },
+            preferredRodId = o.optString("preferredRodId", "").ifBlank { null },
             species = species,
             claimedMilestones = milestones,
         )
@@ -968,6 +1035,9 @@ object SaveRepository {
         c.baseDamage?.let { put("baseDamage", it) }
         put("level", c.level)
         put("xp", c.xp)
+        put("bondRank", c.bondRank)
+        put("bondXp", c.bondXp)
+        put("awakeningStage", c.awakeningStage)
     }
 
     private fun decodeCompanion(o: JSONObject): TamedCompanion? {
@@ -1002,6 +1072,9 @@ object SaveRepository {
             baseDamage = if (o.has("baseDamage") && !o.isNull("baseDamage")) o.optDouble("baseDamage") else null,
             level = max(1, o.optInt("level", 1)),
             xp = o.optDouble("xp", 0.0),
+            bondRank = o.optInt("bondRank", 1).coerceIn(1, 5),
+            bondXp = o.optDouble("bondXp", 0.0).coerceIn(0.0, 100.0),
+            awakeningStage = o.optInt("awakeningStage", 0).coerceIn(0, 3),
         )
     }
 

@@ -10,13 +10,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.game.GameUiSnapshot
 import com.example.game.GameViewModel
 import com.example.game.data.*
 import com.example.game.world.BIOME_META
+import com.example.ui.canvas.CompendiumFishIllustrationCanvas
 import com.example.ui.theme.*
 import kotlin.math.roundToInt
 
@@ -27,7 +27,10 @@ fun QuestsAndBountiesTab(
 ) {
     val t = LocalUiTokens.current
     val player = viewModel.session.player
-    val quests = viewModel.session.quests
+    val discoveredQuests = viewModel.session.quests.filter { it.stage > 0 }
+    val knownElites = ELITE_QUARRY_DEFS.filter {
+        it.id in player.defeatedElites || it.kind in player.encounteredCreatures
+    }
 
     Column(
         modifier = Modifier
@@ -35,88 +38,138 @@ fun QuestsAndBountiesTab(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // Story Quests
-        Text(t.formatTitle("Chronicle Quests"), style = MaterialTheme.typography.titleSmall, color = t.textTitle)
-        quests.forEach { q ->
-            val hint = QUEST_LOCATION_HINTS[q.id]
-            val statusColor = when {
-                q.stage >= 99 -> RpgColors.EmeraldLight
-                q.stage > 0 -> RpgColors.Gold
-                else -> t.textMuted
+        // Discovered Story Quests only
+        Text(
+            text = t.formatTitle("Quests (${discoveredQuests.size})"),
+            style = MaterialTheme.typography.titleSmall,
+            color = t.textTitle,
+        )
+        if (discoveredQuests.isEmpty()) {
+            RpgPanelCard(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = "No quests acquired yet. Speak with townsfolk and watchers around Valenford to uncover leads and tasks.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = t.textMuted,
+                )
             }
-            val statusLabel = when {
-                q.stage >= 99 -> "Completed"
-                q.stage > 0 -> "Active (Stage ${q.stage})"
-                else -> "Undiscovered"
-            }
-            RpgPanelCard(modifier = Modifier.fillMaxWidth(), accentBorder = q.stage in 1..98) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(q.title, style = MaterialTheme.typography.titleSmall, color = t.textPrimary)
-                    RpgChipBadge(statusLabel, color = statusColor)
-                }
-                Text("Patron: ${q.giver}${q.branch?.let { " · Branch: $it" } ?: ""}", style = MaterialTheme.typography.labelSmall, color = t.textMuted)
-                Spacer(Modifier.height(4.dp))
-                Text(q.objectives[q.stage] ?: q.summary, style = MaterialTheme.typography.bodySmall, color = t.textSecondary)
-                if (hint != null && q.stage < 99) {
+        } else {
+            discoveredQuests.forEach { q ->
+                val hint = QUEST_LOCATION_HINTS[q.id]
+                val statusColor = if (q.stage >= 99) RpgColors.EmeraldLight else RpgColors.Gold
+                val statusLabel = if (q.stage >= 99) "Completed" else "Active (Stage ${q.stage})"
+                RpgPanelCard(modifier = Modifier.fillMaxWidth(), accentBorder = q.stage in 1..98) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(q.title, style = MaterialTheme.typography.titleSmall, color = t.textPrimary)
+                        RpgChipBadge(statusLabel, color = statusColor)
+                    }
+                    Text(
+                        text = "Patron: ${q.giver}${q.branch?.let { " · Branch: $it" } ?: ""}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = t.textMuted,
+                    )
                     Spacer(Modifier.height(4.dp))
-                    Text("Location: ${if (q.stage == 0) hint.patronLocation else hint.destinationHint}", style = MaterialTheme.typography.bodySmall, color = t.accentText)
+                    Text(q.objectives[q.stage] ?: q.summary, style = MaterialTheme.typography.bodySmall, color = t.textSecondary)
+                    if (hint != null && q.stage < 99) {
+                        Spacer(Modifier.height(4.dp))
+                        Text("Location: ${hint.destinationHint}", style = MaterialTheme.typography.bodySmall, color = t.accentText)
+                    }
                 }
             }
         }
 
-        // Guild Bounty Board Contracts
+        // Guild Bounty Board Contracts (only populated once acquired from Bounty Board)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(t.formatTitle("Guild Bounties"), style = MaterialTheme.typography.titleSmall, color = t.textTitle)
-            RpgOutlineButton(
-                text = "Refresh Board",
-                compact = true,
-                onClick = { viewModel.refreshContracts() },
-                modifier = Modifier.testTag("refresh_bounties_button"),
+            Text(
+                text = t.formatTitle("Guild Bounties (${player.contracts.size})"),
+                style = MaterialTheme.typography.titleSmall,
+                color = t.textTitle,
             )
+            if (player.contracts.isNotEmpty()) {
+                RpgOutlineButton(
+                    text = "Refresh Board",
+                    compact = true,
+                    onClick = { viewModel.refreshContracts() },
+                    modifier = Modifier.testTag("refresh_bounties_button"),
+                )
+            }
         }
-        player.contracts.forEach { c ->
-            RpgPanelCard(modifier = Modifier.fillMaxWidth(), accentBorder = c.completed && !c.claimed) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(c.title, style = MaterialTheme.typography.titleSmall, color = t.textPrimary)
-                        Text("${c.targetLabel}: ${c.progress}/${c.goal}", style = MaterialTheme.typography.bodySmall, color = t.textSecondary)
-                        Text("Reward: ${c.rewardGold}g · +${c.rewardFame} Fame · +${c.rewardXp} ${getSkillDisplayName(c.rewardSkill)}", style = MaterialTheme.typography.labelSmall, color = RpgColors.Gold)
+        if (player.contracts.isEmpty()) {
+            RpgPanelCard(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = "No guild bounties accepted yet. Visit a Guild Bounty Board in town to pick up contracts.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = t.textMuted,
+                )
+            }
+        } else {
+            player.contracts.forEach { c ->
+                RpgPanelCard(modifier = Modifier.fillMaxWidth(), accentBorder = c.completed && !c.claimed) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(c.title, style = MaterialTheme.typography.titleSmall, color = t.textPrimary)
+                            Text("${c.targetLabel}: ${c.progress}/${c.goal}", style = MaterialTheme.typography.bodySmall, color = t.textSecondary)
+                            Text(
+                                text = "Reward: ${c.rewardGold}g · +${c.rewardFame} Fame · +${c.rewardXp} ${getSkillDisplayName(c.rewardSkill)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = RpgColors.Gold,
+                            )
+                        }
+                        when {
+                            c.claimed -> RpgChipBadge("Claimed", color = t.textDim)
+                            c.completed -> RpgPrimaryButton(
+                                text = "Claim",
+                                compact = true,
+                                accentColor = RpgColors.Emerald,
+                                onClick = { viewModel.claimContract(c.id) },
+                            )
+                            else -> RpgChipBadge("${((c.progress.toFloat() / c.goal.coerceAtLeast(1)) * 100).roundToInt()}%", color = t.accentText)
+                        }
                     }
-                    when {
-                        c.claimed -> RpgChipBadge("Claimed", color = t.textDim)
-                        c.completed -> RpgPrimaryButton(
-                            text = "Claim",
-                            compact = true,
-                            accentColor = RpgColors.Emerald,
-                            onClick = { viewModel.claimContract(c.id) },
-                        )
-                        else -> RpgChipBadge("${((c.progress.toFloat() / c.goal.coerceAtLeast(1)) * 100).roundToInt()}%", color = t.accentText)
-                    }
+                    Spacer(Modifier.height(6.dp))
+                    RpgProgressBar(
+                        progress = (c.progress.toFloat() / c.goal.coerceAtLeast(1)),
+                        color = if (c.completed) RpgColors.Emerald else t.accent,
+                    )
                 }
-                Spacer(Modifier.height(6.dp))
-                RpgProgressBar(progress = (c.progress.toFloat() / c.goal.coerceAtLeast(1)), color = if (c.completed) RpgColors.Emerald else t.accent)
             }
         }
 
-        // Elite Quarries
-        Text(t.formatTitle("Elite Frontier Quarries (${player.defeatedElites.size}/${ELITE_QUARRY_DEFS.size})"), style = MaterialTheme.typography.titleSmall, color = t.textTitle)
-        ELITE_QUARRY_DEFS.forEach { eq ->
-            val defeated = eq.id in player.defeatedElites
-            RpgPanelCard(modifier = Modifier.fillMaxWidth(), accentBorder = defeated) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(eq.name, style = MaterialTheme.typography.titleSmall, color = if (defeated) RpgColors.EmeraldLight else RpgColors.Orange)
-                        Text("${eq.title} · ${BIOME_META[eq.zoneId]?.name ?: eq.zoneId.wire}", style = MaterialTheme.typography.labelSmall, color = t.textMuted)
+        // Elite Quarries (only displayed once encountered or defeated)
+        if (knownElites.isNotEmpty()) {
+            Text(
+                text = t.formatTitle("Elite Quarries (${player.defeatedElites.size} Slain)"),
+                style = MaterialTheme.typography.titleSmall,
+                color = t.textTitle,
+            )
+            knownElites.forEach { eq ->
+                val defeated = eq.id in player.defeatedElites
+                RpgPanelCard(modifier = Modifier.fillMaxWidth(), accentBorder = defeated) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(eq.name, style = MaterialTheme.typography.titleSmall, color = if (defeated) RpgColors.EmeraldLight else RpgColors.Orange)
+                            Text("${eq.title} · ${BIOME_META[eq.zoneId]?.name ?: eq.zoneId.wire}", style = MaterialTheme.typography.labelSmall, color = t.textMuted)
+                        }
+                        RpgChipBadge(if (defeated) "Slain" else "+${eq.fameReward} Fame", color = if (defeated) RpgColors.EmeraldLight else RpgColors.Gold)
                     }
-                    RpgChipBadge(if (defeated) "Slain" else "+${eq.fameReward} Fame", color = if (defeated) RpgColors.EmeraldLight else RpgColors.Gold)
+                    Spacer(Modifier.height(3.dp))
+                    Text(eq.lore, style = MaterialTheme.typography.bodySmall, color = t.textSecondary)
                 }
-                Spacer(Modifier.height(3.dp))
-                Text(eq.lore, style = MaterialTheme.typography.bodySmall, color = t.textSecondary)
-                Text("Sighting: ${eq.locationHint}", style = MaterialTheme.typography.labelSmall, color = t.accentText)
             }
         }
     }
@@ -131,13 +184,17 @@ fun LoreAndCompendiumTab(
     val player = viewModel.session.player
     var subTab by remember { mutableStateOf("chronicles") }
 
+    val discoveredChronicles = WORLD_CHRONICLE_ENTRIES.filter { it.id in player.knownChronicles }
+    val knownRumors = RUMOR_ENTRIES.filter { it.id in player.knownRumors }
+    val metPeople = NPC_DIRECTORY.filter { it.id in player.metNpcs }
+    val knownRealms = REALM_LORE_ENTRIES.filter { it.id in player.discoveredRealms }
+
     val subTabs = listOf(
-        "chronicles" to "Chronicles",
-        "rumors" to "Rumors (${player.knownRumors.size})",
-        "angler" to "Angler (${player.fishingStats.species.size}/${FISHING_COMPENDIUM_SPECIES.size})",
-        "npcs" to "People",
-        "realms" to "Realms",
-        "handbook" to "Handbook",
+        "chronicles" to "Chronicles (${1 + discoveredChronicles.size})",
+        "rumors" to "Rumors (${knownRumors.size})",
+        "angler" to "Angler (${player.fishingStats.species.size})",
+        "npcs" to "People (${metPeople.size})",
+        "realms" to "Realms (${knownRealms.size})",
     )
 
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -158,34 +215,55 @@ fun LoreAndCompendiumTab(
         ) {
             when (subTab) {
                 "chronicles" -> {
-                    WORLD_CHRONICLE_ENTRIES.forEach { ch ->
-                        val unlocked = ch.id in player.knownChronicles || ch.id == "chronicle_accord" || ch.id == "chronicle_crossroads"
-                        RpgPanelCard(modifier = Modifier.fillMaxWidth(), accentBorder = unlocked) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("${ch.chapter}: ${ch.title}", style = MaterialTheme.typography.titleSmall, color = t.textTitle)
-                                Text(ch.era, style = MaterialTheme.typography.labelSmall, color = t.textMuted)
-                            }
+                    // Opening Intro Lore (the only entry recorded at the start of a new journey)
+                    RpgPanelCard(modifier = Modifier.fillMaxWidth(), accentBorder = true) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Prologue: ${OPENING_VALENFORD_INTRO.heading}", style = MaterialTheme.typography.titleSmall, color = t.textTitle)
+                            Text("Opening Lore", style = MaterialTheme.typography.labelSmall, color = t.accentText)
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        OPENING_VALENFORD_INTRO.paragraphs.forEach { p ->
+                            Text(p, style = MaterialTheme.typography.bodySmall, color = t.textSecondary)
                             Spacer(Modifier.height(4.dp))
-                            if (unlocked) {
+                        }
+                    }
+
+                    if (discoveredChronicles.isEmpty()) {
+                        RpgPanelCard(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = "Additional chronicle chapters will be recorded here as you speak with scholars, wardens, and explore the realms.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = t.textMuted,
+                            )
+                        }
+                    } else {
+                        discoveredChronicles.forEach { ch ->
+                            RpgPanelCard(modifier = Modifier.fillMaxWidth(), accentBorder = true) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("${ch.chapter}: ${ch.title}", style = MaterialTheme.typography.titleSmall, color = t.textTitle)
+                                    Text(ch.era, style = MaterialTheme.typography.labelSmall, color = t.textMuted)
+                                }
+                                Spacer(Modifier.height(4.dp))
                                 ch.paragraphs.forEach { p ->
                                     Text(p, style = MaterialTheme.typography.bodySmall, color = t.textSecondary)
                                     Spacer(Modifier.height(4.dp))
                                 }
-                            } else {
-                                Text(ch.excerpt, style = MaterialTheme.typography.bodySmall, color = t.textDim)
-                                Text("Speak with scholars, wardens, or explore the frontier to record this chapter.", style = MaterialTheme.typography.labelSmall, color = t.accentText)
                             }
                         }
                     }
                 }
+
                 "rumors" -> {
-                    val known = RUMOR_ENTRIES.filter { it.id in player.knownRumors }
-                    if (known.isEmpty()) {
+                    if (knownRumors.isEmpty()) {
                         RpgPanelCard(modifier = Modifier.fillMaxWidth()) {
-                            Text("No rumors logged yet. Speak with Herald Rowan, guildmasters, and frontier scouts to gather leads.", style = MaterialTheme.typography.bodySmall, color = t.textMuted)
+                            Text(
+                                text = "No rumors recorded yet. Speak with townsfolk, guildmasters, and frontier scouts to gather leads.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = t.textMuted,
+                            )
                         }
                     } else {
-                        known.forEach { r ->
+                        knownRumors.forEach { r ->
                             RpgPanelCard(modifier = Modifier.fillMaxWidth()) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text(r.title, style = MaterialTheme.typography.titleSmall, color = t.textPrimary)
@@ -197,91 +275,225 @@ fun LoreAndCompendiumTab(
                         }
                     }
                 }
+
                 "angler" -> {
                     val stats = player.fishingStats
-                    RpgPanelCard(modifier = Modifier.fillMaxWidth(), accentBorder = true) {
-                        Text("Angler Compendium", style = MaterialTheme.typography.titleSmall, color = t.textTitle)
-                        Text(
-                            "Total Landed: ${stats.totalCaught} · Species: ${stats.species.size}/${FISHING_COMPENDIUM_SPECIES.size} · Coffers: ${stats.coffersOpened} · Maps: ${stats.mapsFished}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = t.textSecondary,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        FISHING_MILESTONES.forEach { ms ->
-                            val claimed = ms.speciesGoal in stats.claimedMilestones
-                            val ready = stats.species.size >= ms.speciesGoal && !claimed
+                    var selectedTier by remember { mutableIntStateOf(0) } // 0 = All, 1..5 = Tier
+                    val caughtSpecies = FISHING_COMPENDIUM_SPECIES.filter { stats.species.containsKey(it.templateId) }
+                    val filteredCaught = if (selectedTier == 0) caughtSpecies else caughtSpecies.filter { it.tier == selectedTier }
+
+                    if (stats.totalCaught == 0 && caughtSpecies.isEmpty() && stats.trashCaught == 0 && stats.coffersOpened == 0) {
+                        RpgPanelCard(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = "No catches logged yet. Cast a line near streams, lakes, or coastal waters to record fish species, sunken finds, and trophy weights here.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = t.textMuted,
+                            )
+                        }
+                    } else {
+                        RpgPanelCard(modifier = Modifier.fillMaxWidth(), accentBorder = true) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                                modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("${ms.label} (${ms.speciesGoal} species)", style = MaterialTheme.typography.labelMedium, color = t.textPrimary)
-                                    Text("${ms.rewardGold}g · +${ms.rewardFame} Fame · ${ms.rewardQty}x ${getItemDisplayName(ms.rewardItem)}", style = MaterialTheme.typography.labelSmall, color = RpgColors.Gold)
-                                }
-                                when {
-                                    claimed -> RpgChipBadge("Claimed", color = t.textDim)
-                                    ready -> RpgPrimaryButton(text = "Claim", compact = true, accentColor = RpgColors.Emerald, onClick = { viewModel.claimFishingMilestone(ms.speciesGoal) })
-                                    else -> RpgChipBadge("${stats.species.size}/${ms.speciesGoal}", color = t.textMuted)
-                                }
-                            }
-                        }
-                    }
-                    FISHING_COMPENDIUM_SPECIES.forEach { sp ->
-                        val rec = stats.species[sp.templateId]
-                        RpgPanelCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(10.dp)) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Column {
-                                    Text(if (rec != null) sp.name else "??? Tier ${sp.tier} Species", style = MaterialTheme.typography.titleSmall, color = if (rec != null) RpgColors.MpBright else t.textDim)
-                                    Text("Waters: ${sp.regions}", style = MaterialTheme.typography.bodySmall, color = t.textMuted)
-                                }
-                                if (rec != null) {
-                                    Text("Caught ${rec.count} · Record ${rec.heaviestLb} lb", fontFamily = JetBrainsMonoFamily, fontSize = 11.sp, color = RpgColors.Gold)
-                                } else {
-                                    RpgChipBadge("Tier ${sp.tier}", color = t.textDim)
-                                }
-                            }
-                        }
-                    }
-                }
-                "npcs" -> {
-                    NPC_DIRECTORY.forEach { entry ->
-                        val met = entry.id in player.metNpcs
-                        RpgPanelCard(modifier = Modifier.fillMaxWidth(), accentBorder = met, contentPadding = PaddingValues(10.dp)) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(entry.name, style = MaterialTheme.typography.titleSmall, color = t.textPrimary)
-                                RpgChipBadge(entry.role, color = if (met) RpgColors.EmeraldLight else t.textMuted)
-                            }
-                            Text("${entry.location} (${BIOME_META[entry.zoneId]?.shortName ?: entry.zoneId.wire})", style = MaterialTheme.typography.labelSmall, color = t.accentText)
-                            Text(entry.notes, style = MaterialTheme.typography.bodySmall, color = t.textSecondary)
-                        }
-                    }
-                }
-                "realms" -> {
-                    REALM_LORE_ENTRIES.forEach { realm ->
-                        val visited = realm.id in player.discoveredRealms || realm.id == viewModel.session.currentZone
-                        RpgPanelCard(modifier = Modifier.fillMaxWidth(), accentBorder = visited) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(realm.name, style = MaterialTheme.typography.titleSmall, color = parseComposeColor(BIOME_META[realm.id]?.colorHex))
-                                RpgChipBadge(realm.danger, color = t.textSecondary)
+                                Text("Angler's Compendium", style = MaterialTheme.typography.titleSmall, color = t.textTitle)
+                                RpgChipBadge("${stats.species.size} / ${FISHING_COMPENDIUM_SPECIES.size} Species", color = RpgColors.MpBright)
                             }
                             Spacer(Modifier.height(4.dp))
-                            Text(realm.description, style = MaterialTheme.typography.bodySmall, color = t.textSecondary)
-                            Spacer(Modifier.height(4.dp))
-                            Text("Resources: ${realm.resources.joinToString(" · ")}", style = MaterialTheme.typography.labelSmall, color = RpgColors.EmeraldLight)
-                            Text("Routes: ${realm.routes.joinToString(" | ")}", style = MaterialTheme.typography.labelSmall, color = t.textMuted)
-                        }
-                    }
-                }
-                "handbook" -> {
-                    GAME_HANDBOOK_SECTIONS.forEach { sec ->
-                        RpgPanelCard(modifier = Modifier.fillMaxWidth()) {
-                            Text(sec.title, style = MaterialTheme.typography.titleSmall, color = t.textTitle)
-                            Text(sec.summary, style = MaterialTheme.typography.bodySmall, color = t.textMuted)
+                            RpgProgressBar(
+                                progress = (stats.species.size.toFloat() / FISHING_COMPENDIUM_SPECIES.size.coerceAtLeast(1)).coerceIn(0f, 1f),
+                                color = RpgColors.MpBright,
+                            )
                             Spacer(Modifier.height(6.dp))
-                            sec.bullets.forEach { b ->
-                                Text("• ${b.label}: ${b.detail}", style = MaterialTheme.typography.bodySmall, color = t.textSecondary)
-                                Spacer(Modifier.height(3.dp))
+                            Text(
+                                text = "Fish Landed: ${stats.totalCaught} · Coffers: ${stats.coffersOpened} · Maps: ${stats.mapsFished} · Scrolls: ${stats.loreScrollsFound}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = t.textSecondary,
+                            )
+                            Text(
+                                text = "Trash Snagged: ${stats.trashCaught} · Salvaged: ${stats.trashSalvaged} · Haunted Catches: ${stats.cursedCaught}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = t.textMuted,
+                            )
+
+                            val unlockedMilestones = FISHING_MILESTONES.filter {
+                                stats.species.size >= it.speciesGoal || it.speciesGoal in stats.claimedMilestones
+                            }
+                            if (unlockedMilestones.isNotEmpty()) {
+                                Spacer(Modifier.height(8.dp))
+                                unlockedMilestones.forEach { ms ->
+                                    val claimed = ms.speciesGoal in stats.claimedMilestones
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text("${ms.label} (${ms.speciesGoal} species)", style = MaterialTheme.typography.labelMedium, color = t.textPrimary)
+                                            Text(
+                                                text = "${ms.rewardGold}g · +${ms.rewardFame} Fame · ${ms.rewardQty}x ${getItemDisplayName(ms.rewardItem)}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = RpgColors.Gold,
+                                            )
+                                        }
+                                        if (claimed) {
+                                            RpgChipBadge("Claimed", color = t.textDim)
+                                        } else {
+                                            RpgPrimaryButton(
+                                                text = "Claim",
+                                                compact = true,
+                                                accentColor = RpgColors.Emerald,
+                                                onClick = { viewModel.claimFishingMilestone(ms.speciesGoal) },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Tier filter bar (All / Tier I..V with discovered count)
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            RpgTabPill(
+                                label = "All (${caughtSpecies.size}/${FISHING_COMPENDIUM_SPECIES.size})",
+                                selected = selectedTier == 0,
+                                onClick = { selectedTier = 0 },
+                            )
+                            for (tier in 1..5) {
+                                val tierTotal = FISHING_COMPENDIUM_SPECIES.count { it.tier == tier }
+                                val tierCaught = caughtSpecies.count { it.tier == tier }
+                                val tierLabel = when (tier) {
+                                    1 -> "I Common"
+                                    2 -> "II Wild"
+                                    3 -> "III Rare"
+                                    4 -> "IV Mythic"
+                                    else -> "V Apex"
+                                }
+                                RpgTabPill(
+                                    label = "$tierLabel ($tierCaught/$tierTotal)",
+                                    selected = selectedTier == tier,
+                                    onClick = { selectedTier = tier },
+                                )
+                            }
+                        }
+
+                        if (filteredCaught.isEmpty()) {
+                            RpgPanelCard(modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    text = "No catches recorded in this tier yet. Upgrade your rod, wear angler gear, and try specialized lures to discover new species.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = t.textMuted,
+                                )
+                            }
+                        } else {
+                            filteredCaught.forEach { sp ->
+                                val rec = stats.species[sp.templateId] ?: return@forEach
+                                val tierColor = when (sp.tier) {
+                                    5 -> RpgColors.Gold
+                                    4 -> RpgColors.Violet
+                                    3 -> RpgColors.MpBright
+                                    2 -> RpgColors.EmeraldLight
+                                    else -> t.accentText
+                                }
+                                RpgPanelCard(modifier = Modifier.fillMaxWidth(), accentBorder = sp.tier >= 4, contentPadding = PaddingValues(10.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        verticalAlignment = Alignment.Top,
+                                    ) {
+                                        Box(modifier = Modifier.size(width = 72.dp, height = 58.dp)) {
+                                            CompendiumFishIllustrationCanvas(species = sp)
+                                        }
+                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Text(sp.name, style = MaterialTheme.typography.titleSmall, color = tierColor)
+                                                RpgChipBadge("Tier ${sp.tier}", color = tierColor)
+                                            }
+                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                RpgChipBadge(sp.family.label, color = parseComposeColor(sp.family.colorHex))
+                                                Text(
+                                                    text = "Caught ${rec.count} · Best ${rec.heaviestLb} lb",
+                                                    fontFamily = JetBrainsMonoFamily,
+                                                    fontSize = 11.sp,
+                                                    color = RpgColors.Gold,
+                                                )
+                                            }
+                                            Text(
+                                                text = "Waters: ${sp.regions} · Peak: ${sp.activeWindowLabel}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = t.textSecondary,
+                                            )
+                                            Text(
+                                                text = "Preferred Lure: ${sp.recommendedLure}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = RpgColors.EmeraldLight,
+                                            )
+                                            if (sp.loreNote.isNotBlank()) {
+                                                Text(sp.loreNote, style = MaterialTheme.typography.bodySmall, color = t.textMuted)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                "npcs" -> {
+                    if (metPeople.isEmpty()) {
+                        RpgPanelCard(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = "You haven't met anyone yet. Speak with townsfolk and travelers to record them in your journal.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = t.textMuted,
+                            )
+                        }
+                    } else {
+                        metPeople.forEach { entry ->
+                            RpgPanelCard(modifier = Modifier.fillMaxWidth(), accentBorder = true, contentPadding = PaddingValues(10.dp)) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(entry.name, style = MaterialTheme.typography.titleSmall, color = t.textPrimary)
+                                    RpgChipBadge(entry.role, color = RpgColors.EmeraldLight)
+                                }
+                                Text(
+                                    text = "${entry.location} (${BIOME_META[entry.zoneId]?.shortName ?: entry.zoneId.wire})",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = t.accentText,
+                                )
+                                Text(entry.notes, style = MaterialTheme.typography.bodySmall, color = t.textSecondary)
+                            }
+                        }
+                    }
+                }
+
+                "realms" -> {
+                    if (knownRealms.isEmpty()) {
+                        RpgPanelCard(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = "No realm notes recorded yet. Speak with scouts or venture beyond the gates to chronicle the lands.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = t.textMuted,
+                            )
+                        }
+                    } else {
+                        knownRealms.forEach { realm ->
+                            RpgPanelCard(modifier = Modifier.fillMaxWidth(), accentBorder = true) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(realm.name, style = MaterialTheme.typography.titleSmall, color = parseComposeColor(BIOME_META[realm.id]?.colorHex))
+                                    RpgChipBadge(realm.danger, color = t.textSecondary)
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                Text(realm.description, style = MaterialTheme.typography.bodySmall, color = t.textSecondary)
+                                Spacer(Modifier.height(4.dp))
+                                Text("Resources: ${realm.resources.joinToString(" · ")}", style = MaterialTheme.typography.labelSmall, color = RpgColors.EmeraldLight)
+                                Text("Routes: ${realm.routes.joinToString(" | ")}", style = MaterialTheme.typography.labelSmall, color = t.textMuted)
                             }
                         }
                     }

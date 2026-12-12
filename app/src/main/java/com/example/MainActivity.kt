@@ -1,5 +1,6 @@
 package com.example
 
+import android.media.AudioManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -29,6 +30,7 @@ import com.example.ui.theme.ValenfordTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        volumeControlStream = AudioManager.STREAM_MUSIC
         enableEdgeToEdge()
         setContent {
             ValenfordAppRoot()
@@ -74,7 +76,7 @@ private fun ValenfordAppRoot(
                         hasSave = uiState.hasSavedGame,
                         onContinue = { viewModel.continueSavedGame() },
                         onDeleteSave = { viewModel.deleteSaveData() },
-                        onStartNew = { appearance, playCutscene -> viewModel.startNewGame(appearance, playCutscene) },
+                        onStartNew = { appearance -> viewModel.startNewGame(appearance) },
                         onOpenSettings = { viewModel.openModal(ActiveModal.SETTINGS) },
                         onReplayCutscene = { viewModel.debugReplayCutscene() },
                     )

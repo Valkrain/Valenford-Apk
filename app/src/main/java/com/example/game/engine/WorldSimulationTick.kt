@@ -270,13 +270,21 @@ fun stepSimulation(
             if (changed) {
                 session.minimapNeedsRebuild = true
                 session.exploredRleCache.remove(session.currentZone)
-                if (prevX != -999 && hypot((tx - prevX).toDouble(), (ty - prevY).toDouble()) >= 3.0) {
+                if (prevX != -999 && hypot((tx - prevX).toDouble(), (ty - prevY).toDouble()) >= 6.0) {
                     gainSkill(session, SkillId.CARTOGRAPHY, 0.14, null, callbacks)
                 }
-                if (nowMs - session.lastSurveyFindAt > 45000L && session.currentZone != BiomeId.VALENFORD && !p.isDead) {
+                if (nowMs - session.lastSurveyFindAt > 300_000L &&
+                    session.lastCartographyEventDay < session.dayCount &&
+                    session.lastRandomEventDay < session.dayCount &&
+                    session.currentZone != BiomeId.VALENFORD &&
+                    !p.isDead
+                ) {
                     val drop = rollExplorationEventDrop(session.currentZone, p.skills[SkillId.CARTOGRAPHY] ?: 0.0, dayInfo.phase)
                     if (drop != null) {
                         session.lastSurveyFindAt = nowMs
+                        session.lastCartographyEventDay = session.dayCount
+                        session.lastRandomEventDay = session.dayCount
+                        session.scheduledEventTod = -1.0
                         p.gold += drop.gold
                         drop.items.forEach { addInventoryItem(session, it) }
                         spawnFloatingText(session, p.x, p.y - 1.3, "Survey Find: ${drop.label}!", drop.colorHex, 1.8)
@@ -346,8 +354,12 @@ fun stepSimulation(
         val survMult = if (wellKept) 1.25 else if (p.hunger < 15.0 || p.hydration < 15.0) 0.4 else 0.9
 
         val sanctuaryHeal = if (session.currentZone == BiomeId.VALENFORD && hypot(p.x - 190.0, p.y - 190.0) <= 16.0) 1.8 else 0.0
-        val activeCompBonus = getCompanionPlayerBonuses(p.companions.firstOrNull { it.active })
+        val activeCompBonus = getCombinedCompanionPlayerBonuses(getActiveCompanions(p))
         val compRegen = activeCompBonus.hpRegenBonus
+        val gearMagicTotal = p.equipment.values.sumOf { it.magicBonus ?: 0 }
+        val targetMaxMp = 50.0 + floor((p.skills[SkillId.MAGERY] ?: 0.0) * 0.6) + getFocusBonusMaxMana(p) + gearMagicTotal * 0.45
+        p.maxMp = max(50.0, targetMaxMp)
+        if (p.mp > p.maxMp) p.mp = p.maxMp
         p.hp = min(p.maxHp, p.hp + (0.65 * survMult + sanctuaryHeal + compRegen) * dt)
         p.mp = min(p.maxMp, p.mp + (1.45 * buffs.mpRegenMult + activeCompBonus.mpRegenBonus + (p.skills[SkillId.MAGERY] ?: 0.0) * 0.025) * dt)
 
@@ -514,12 +526,14 @@ fun stepSimulation(
     }
     if (nodeGridDirty) session.rebuildPartition(session.currentZone)
 
-    // 11. Active Companion AI & Keen Scent
-    val activeComp = p.companions.firstOrNull { it.active }
-    if (activeComp != null) {
-        if (activeComp.hitFlash > 0.0) activeComp.hitFlash = max(0.0, activeComp.hitFlash - dt)
-        if (activeComp.attackCooldown > 0.0) activeComp.attackCooldown = max(0.0, activeComp.attackCooldown - dt)
+    // 10b. Active Taming Ritual distance & liveness tick
+    tickActiveTamingSession(session)
 
+    // 11. Active Companion(s) AI, Signature Abilities & Keen Scent
+    val activeComps = getActiveCompanions(p)
+    val allActiveEnemies = session.getActiveEnemies()
+    val tamingTargetId = session.activeTaming?.targetEnemyId
+    if (activeComps.isNotEmpty()) {
         // Keen Scent resource hint
         session.keenScentTimer -= dt
         if (session.keenScentTimer <= 0.0) {
@@ -533,61 +547,87 @@ fun stepSimulation(
             }
         }
 
-        val compTarget = if (activeComp.stance != CompanionStance.PASSIVE && !p.isDead) {
-            session.getActiveEnemies()
-                .filter { !it.dead && (it.disposition == CreatureDisposition.HOSTILE || it.provoked) && hypot(it.x - p.x, it.y - p.y) <= 10.5 }
-                .minByOrNull { hypot(it.x - activeComp.x, it.y - activeComp.y) }
-        } else null
+        activeComps.forEachIndexed { idx, activeComp ->
+            if (activeComp.hitFlash > 0.0) activeComp.hitFlash = max(0.0, activeComp.hitFlash - dt)
+            if (activeComp.attackCooldown > 0.0) activeComp.attackCooldown = max(0.0, activeComp.attackCooldown - dt)
+            if (activeComp.signatureCooldown > 0.0) activeComp.signatureCooldown = max(0.0, activeComp.signatureCooldown - dt)
 
-        if (compTarget != null) {
-            val d = hypot(compTarget.x - activeComp.x, compTarget.y - activeComp.y)
-            if (d <= activeComp.attackRange) {
-                activeComp.facing = computeFacingToward(activeComp.x, activeComp.y, compTarget.x, compTarget.y)
-                if (activeComp.attackCooldown <= 0.0) {
-                    activeComp.attackCooldown = 1.05
-                    if (activeComp.isRanged) {
-                        val dx = (compTarget.x - activeComp.x) / max(0.1, d)
-                        val dy = (compTarget.y - activeComp.y) / max(0.1, d)
-                        session.projectiles += Projectile(
-                            id = "cproj_${System.nanoTime()}",
-                            x = activeComp.x,
-                            y = activeComp.y,
-                            vx = dx * 10.5,
-                            vy = dy * 10.5,
-                            damage = activeComp.damage,
-                            fromPlayer = true,
-                            color = activeComp.projectileColor ?: "#38bdf8",
-                            radius = 0.4,
-                            ttl = 1.0,
-                        )
-                    } else {
-                        damageEnemy(session, compTarget, activeComp.damage, false, false, 0.0, callbacks)
+            // Never attack the beast the player is actively calming in a taming ritual
+            val compTarget = if (activeComp.stance != CompanionStance.PASSIVE && !p.isDead) {
+                allActiveEnemies
+                    .filter {
+                        !it.dead &&
+                            it.id != tamingTargetId &&
+                            (it.disposition == CreatureDisposition.HOSTILE || it.provoked) &&
+                            hypot(it.x - p.x, it.y - p.y) <= 10.5
+                    }
+                    .minByOrNull { hypot(it.x - activeComp.x, it.y - activeComp.y) }
+            } else null
+
+            // Trigger unique species Signature Ability when off cooldown
+            if (!p.isDead && activeComp.signatureCooldown <= 0.0) {
+                val canCastSig = activeComp.stance != CompanionStance.PASSIVE || activeComp.companionRole == CompanionRole.SUPPORT
+                if (canCastSig) {
+                    val inSigRange = compTarget == null || hypot(compTarget.x - activeComp.x, compTarget.y - activeComp.y) <= max(5.2, activeComp.attackRange + 1.5)
+                    if (inSigRange) {
+                        triggerCompanionSignature(session, activeComp, compTarget, allActiveEnemies, callbacks)
+                    }
+                }
+            }
+
+            if (compTarget != null) {
+                val d = hypot(compTarget.x - activeComp.x, compTarget.y - activeComp.y)
+                if (d <= activeComp.attackRange) {
+                    activeComp.facing = computeFacingToward(activeComp.x, activeComp.y, compTarget.x, compTarget.y)
+                    if (activeComp.attackCooldown <= 0.0) {
+                        activeComp.attackCooldown = 1.05
+                        if (activeComp.isRanged) {
+                            val dx = (compTarget.x - activeComp.x) / max(0.1, d)
+                            val dy = (compTarget.y - activeComp.y) / max(0.1, d)
+                            session.projectiles += Projectile(
+                                id = "cproj_${System.nanoTime()}",
+                                x = activeComp.x,
+                                y = activeComp.y,
+                                vx = dx * 10.5,
+                                vy = dy * 10.5,
+                                damage = activeComp.damage,
+                                fromPlayer = true,
+                                color = activeComp.projectileColor ?: "#38bdf8",
+                                radius = 0.4,
+                                ttl = 1.0,
+                            )
+                        } else {
+                            damageEnemy(session, compTarget, activeComp.damage, false, false, 0.0, callbacks)
+                        }
+                    }
+                } else {
+                    val nx = activeComp.x + ((compTarget.x - activeComp.x) / d) * activeComp.speed * dt
+                    val ny = activeComp.y + ((compTarget.y - activeComp.y) / d) * activeComp.speed * dt
+                    if (isWalkableForEnemy(session, currentMap, nx, ny, zone, session.currentInterior)) {
+                        activeComp.x = nx; activeComp.y = ny
+                        activeComp.facing = computeFacingToward(activeComp.x, activeComp.y, compTarget.x, compTarget.y)
+                        activeComp.walkCycle += dt * activeComp.speed * 2.0
                     }
                 }
             } else {
-                val nx = activeComp.x + ((compTarget.x - activeComp.x) / d) * activeComp.speed * dt
-                val ny = activeComp.y + ((compTarget.y - activeComp.y) / d) * activeComp.speed * dt
-                if (isWalkableForEnemy(session, currentMap, nx, ny, zone, session.currentInterior)) {
-                    activeComp.x = nx; activeComp.y = ny
-                    activeComp.facing = computeFacingToward(activeComp.x, activeComp.y, compTarget.x, compTarget.y)
-                    activeComp.walkCycle += dt * activeComp.speed * 2.0
-                }
-            }
-        } else {
-            val followX = p.x - 1.15
-            val followY = p.y - 0.85
-            val d = hypot(followX - activeComp.x, followY - activeComp.y)
-            if (d > 14.0) {
-                activeComp.x = p.x + 1.0
-                activeComp.y = p.y + 0.8
-            } else if (d > 1.2) {
-                val spd = activeComp.speed * (if (d > 4.5) 1.25 else 0.95)
-                val nx = activeComp.x + ((followX - activeComp.x) / d) * spd * dt
-                val ny = activeComp.y + ((followY - activeComp.y) / d) * spd * dt
-                if (isWalkableForEnemy(session, currentMap, nx, ny, zone, session.currentInterior)) {
-                    activeComp.x = nx; activeComp.y = ny
-                    activeComp.facing = computeFacingToward(activeComp.x, activeComp.y, followX, followY)
-                    activeComp.walkCycle += dt * spd * 2.0
+                // Flank formation: slot 0 trails back-left, slot 1 trails back-right
+                val flankX = if (idx == 0) -1.2 else 1.2
+                val flankY = if (idx == 0) -0.85 else 0.75
+                val followX = p.x + flankX
+                val followY = p.y + flankY
+                val d = hypot(followX - activeComp.x, followY - activeComp.y)
+                if (d > 14.0) {
+                    activeComp.x = p.x + (if (idx == 0) -1.0 else 1.0)
+                    activeComp.y = p.y + 0.8
+                } else if (d > 1.1) {
+                    val spd = activeComp.speed * (if (d > 4.5) 1.25 else 0.95)
+                    val nx = activeComp.x + ((followX - activeComp.x) / d) * spd * dt
+                    val ny = activeComp.y + ((followY - activeComp.y) / d) * spd * dt
+                    if (isWalkableForEnemy(session, currentMap, nx, ny, zone, session.currentInterior)) {
+                        activeComp.x = nx; activeComp.y = ny
+                        activeComp.facing = computeFacingToward(activeComp.x, activeComp.y, followX, followY)
+                        activeComp.walkCycle += dt * spd * 2.0
+                    }
                 }
             }
         }
@@ -595,7 +635,7 @@ fun stepSimulation(
 
     // 12. Enemies AI, Knockback & Ambient Sound Selection
     var bestAmbSound: CachedAmbientSound? = null
-    for (en in session.getActiveEnemies()) {
+    for (en in allActiveEnemies) {
         if (en.dead) {
             en.respawnTimer -= dt
             if (en.respawnTimer <= 0.0) {
@@ -627,6 +667,13 @@ fun stepSimulation(
         val dist = hypot(p.x - en.x, p.y - en.y)
         if (dist <= 11.0 && (bestAmbSound == null || dist < bestAmbSound.dist)) {
             bestAmbSound = CachedAmbientSound(en.kind, en.name, en.x, en.y, dist)
+        }
+
+        // Keep the beast calm and attentive during an active taming ritual
+        if (tamingTargetId == en.id) {
+            en.facing = computeFacingToward(en.x, en.y, p.x, p.y)
+            en.aiState = AiState.IDLE
+            continue
         }
 
         val aggressive = (en.disposition == CreatureDisposition.HOSTILE || en.provoked) && !p.isDead
@@ -732,25 +779,39 @@ fun stepSimulation(
                 val hitEn = session.getActiveEnemies().firstOrNull { !it.dead && hypot(it.x - pr.x, it.y - pr.y) <= (pr.radius + 0.55) }
                 if (hitEn != null) {
                     if (pr.aoeRadius != null) {
+                        var totalAoeDmg = 0.0
                         for (other in session.getActiveEnemies()) {
                             if (!other.dead && other.disposition != CreatureDisposition.FRIENDLY && hypot(other.x - pr.x, other.y - pr.y) <= pr.aoeRadius) {
-                                damageEnemy(session, other, pr.damage, pr.isCrit, false, pr.slowDuration ?: 0.0, callbacks)
+                                damageEnemy(session, other, pr.damage, pr.isCrit, pr.knockback > 0.0, pr.slowDuration ?: 0.0, callbacks)
+                                totalAoeDmg += pr.damage
                             }
                         }
-                        spawnParticles(session, pr.x, pr.y, pr.color, 14, 2.8)
+                        if (pr.lifeStealRatio != null && pr.lifeStealRatio > 0.0 && totalAoeDmg > 0.0) {
+                            val leech = (totalAoeDmg * pr.lifeStealRatio * 0.6).roundToInt().coerceAtLeast(1)
+                            p.hp = min(p.maxHp, p.hp + leech)
+                            spawnFloatingText(session, p.x, p.y - 1.1, "+$leech HP", pr.color, 0.9)
+                        }
+                        spawnParticles(session, pr.x, pr.y, pr.color, 16, 3.0)
                     } else {
-                        damageEnemy(session, hitEn, pr.damage, pr.isCrit, false, pr.slowDuration ?: 0.0, callbacks)
+                        damageEnemy(session, hitEn, pr.damage, pr.isCrit, pr.knockback > 0.0, pr.slowDuration ?: 0.0, callbacks)
+                        if (pr.knockback > 0.0) {
+                            val len = max(0.1, hypot(pr.vx, pr.vy))
+                            hitEn.knockbackVx = (pr.vx / len) * pr.knockback
+                            hitEn.knockbackVy = (pr.vy / len) * pr.knockback
+                        }
                         if (pr.lifeStealRatio != null && pr.lifeStealRatio > 0.0) {
-                            val leech = (pr.damage * pr.lifeStealRatio).roundToInt()
+                            val leech = (pr.damage * pr.lifeStealRatio).roundToInt().coerceAtLeast(1)
                             p.hp = min(p.maxHp, p.hp + leech)
                             spawnFloatingText(session, p.x, p.y - 1.1, "+$leech HP", "#f43f5e", 0.9)
                         }
                         if (pr.chainTargets != null && pr.chainTargets > 0) {
+                            val chainRange = 4.5 * (getArcaneFocusPerk(p)?.aoeRadiusMult ?: 1.0)
                             var chained = 0
                             for (other in session.getActiveEnemies()) {
                                 if (chained >= pr.chainTargets) break
-                                if (!other.dead && other.id != hitEn.id && other.disposition != CreatureDisposition.FRIENDLY && hypot(other.x - hitEn.x, other.y - hitEn.y) <= 4.5) {
+                                if (!other.dead && other.id != hitEn.id && other.disposition != CreatureDisposition.FRIENDLY && hypot(other.x - hitEn.x, other.y - hitEn.y) <= chainRange) {
                                     damageEnemy(session, other, pr.damage * 0.72, false, false, 0.0, callbacks)
+                                    spawnParticles(session, other.x, other.y, pr.color, 8, 2.2)
                                     chained++
                                 }
                             }
@@ -796,30 +857,42 @@ fun stepSimulation(
         }
     }
 
-    // 15. Economy Event Tick
+    // 15. Economy Event Tick (once per in-game day)
     session.economy.activeEvent?.let { evt ->
         evt.remainingSec -= dt
         if (evt.remainingSec <= 0.0) {
             val nextEvt = MARKET_EVENTS.filter { it.id != evt.id }.random()
-            session.economy.activeEvent = MarketEvent(nextEvt.id, nextEvt.title, nextEvt.description, nextEvt.modifiers, 95.0)
+            session.economy.activeEvent = MarketEvent(nextEvt.id, nextEvt.title, nextEvt.description, nextEvt.modifiers, DAY_CYCLE_SECONDS)
             setStatus(session, "Market Bell: ${nextEvt.title} — ${nextEvt.description}")
         }
     }
 
-    // 16. Time-Specific Realm Events
-    session.realmEventTimer -= dt
-    if (session.realmEventTimer <= 0.0) {
-        session.realmEventTimer = 58.0 + Random.nextDouble() * 35.0
-        if (!p.isDead) {
-            val ev = rollTimeSpecificRealmEvent(
-                zoneId = session.currentZone,
-                dayPhase = dayInfo.phase,
-                cartographyLevel = p.skills[SkillId.CARTOGRAPHY] ?: 0.0,
-                mercantileLevel = p.skills[SkillId.MERCANTILE] ?: 0.0,
-                isIndoors = session.currentInterior != null,
-                hpRatio = p.hp / max(1.0, p.maxHp),
-            )
-            if (ev != null) {
+    // 16. Randomized Realm Events (At most once per in-game day, not guaranteed)
+    if (session.randomEventAttemptedDay < session.dayCount) {
+        session.randomEventAttemptedDay = session.dayCount
+        if (Random.nextDouble() < 0.45 && session.timeOfDay < 0.88) {
+            val remaining = (0.94 - session.timeOfDay).coerceAtLeast(0.06)
+            session.scheduledEventTod = (session.timeOfDay + 0.05 + Random.nextDouble() * remaining).coerceAtMost(0.96)
+        } else {
+            session.scheduledEventTod = -1.0
+        }
+    }
+    if (session.scheduledEventTod >= 0.0 &&
+        session.lastRandomEventDay < session.dayCount &&
+        session.timeOfDay >= session.scheduledEventTod &&
+        !p.isDead
+    ) {
+        session.scheduledEventTod = -1.0
+        session.lastRandomEventDay = session.dayCount
+        val ev = rollTimeSpecificRealmEvent(
+            zoneId = session.currentZone,
+            dayPhase = dayInfo.phase,
+            cartographyLevel = p.skills[SkillId.CARTOGRAPHY] ?: 0.0,
+            mercantileLevel = p.skills[SkillId.MERCANTILE] ?: 0.0,
+            isIndoors = session.currentInterior != null,
+            hpRatio = p.hp / max(1.0, p.maxHp),
+        )
+        if (ev != null) {
                 if (ev.gold > 0) p.gold += ev.gold
                 ev.items.forEach { addInventoryItem(session, it) }
                 if (ev.restoreHp > 0) p.hp = min(p.maxHp, p.hp + ev.restoreHp)
@@ -862,9 +935,8 @@ fun stepSimulation(
                     )
                     session.rebuildPartition(session.currentZone)
                 }
-                spawnFloatingText(session, p.x, p.y - 1.4, ev.floatText, ev.colorHex, 2.0)
-                setStatus(session, ev.statusMessage)
-            }
+            spawnFloatingText(session, p.x, p.y - 1.4, ev.floatText, ev.colorHex, 2.0)
+            setStatus(session, ev.statusMessage)
         }
     }
 
@@ -984,7 +1056,7 @@ fun applyDamageToPlayer(
 
     val totalArmor = p.equipment.values.sumOf { ((it.armor ?: 0) * getItemEffectiveMultiplier(it)).roundToInt() } +
         buffs.armorBonus +
-        getCompanionPlayerBonuses(p.companions.firstOrNull { it.active }).armorBonus
+        getCombinedCompanionPlayerBonuses(getActiveCompanions(p)).armorBonus
     var dmg = rawDmg * (100.0 / (100.0 + totalArmor * 2.2))
 
     if (isElemental) {

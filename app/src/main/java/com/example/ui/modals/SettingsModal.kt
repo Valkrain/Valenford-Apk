@@ -154,6 +154,9 @@ private fun GraphicsSettingsTab(viewModel: GameViewModel, settings: GameSettings
                 SettingSwitchRow("Show HUD Vitals & Tracked Skill", settings.showHudInfoBoxes, "settings_hud_boxes_switch") { v ->
                     viewModel.updateSettings { it.copy(showHudInfoBoxes = v) }
                 }
+                SettingSwitchRow("Show Beginner Tutorial", settings.showBeginnerTutorial, "settings_tutorial_switch") { v ->
+                    viewModel.updateSettings { it.copy(showBeginnerTutorial = v) }
+                }
             }
         }
     }

@@ -689,8 +689,14 @@ fun getNpcAmbientBark(
         }
 
         if (player != null) {
-            val activeComp = player.companions.firstOrNull { it.active }
-            if (activeComp != null) {
+            val activeComps = getActiveCompanions(player)
+            if (activeComps.size >= 2) {
+                dynamicPool += listOf(
+                    "Two tamed beasts—${activeComps[0].name} and ${activeComps[1].name}—marching in formation! True Beastmastery.",
+                    "Rare indeed to see a tamer command two companions at once without losing stride.",
+                )
+            } else if (activeComps.size == 1) {
+                val activeComp = activeComps.first()
                 dynamicPool += listOf(
                     "By the stars—that ${activeComp.name} walks right at your heel! Fine beastcraft.",
                     "Keep that ${activeComp.name} well fed with treats and it'll guard you through any storm.",

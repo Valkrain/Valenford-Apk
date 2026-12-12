@@ -135,7 +135,16 @@ val RUMOR_ENTRIES: List<RumorEntry> = listOf(
         sourceHint = "Ask Scholar Veyra or Chronicler Orin",
         text = "Before Malakor claimed the Pale Crown, he was Valenford’s own High Arcanist. Scholar Veyra remains barricaded inside the Sealed Scriptorium (92, 282), trading alchemical supplies and piecing together the Pale Crown Catacombs (264, 112).",
     ),
-)
+) + HIDDEN_SPELL_RUMORS.map { r ->
+    RumorEntry(
+        id = r.rumorId,
+        title = r.rumorTitle,
+        category = RumorCategory.SECRET_LOOT,
+        region = null,
+        sourceHint = "Ask Scholars, Alchemists, Hermits, or Frontier Merchants",
+        text = r.rumorText,
+    )
+}
 
 val STARTER_RUMOR_IDS: List<String> = emptyList()
 
@@ -221,6 +230,54 @@ val WORLD_CHRONICLE_ENTRIES: List<StoryChronicleEntry> = listOf(
         paragraphs = listOf(
             "Torin needs ember-coal before his quench troughs go dry. Lyra needs eyes on the northern shrine before winter closes the trails. Aldric—and quietly, Alchemist Mira—both watch the southeastern road for word of a vanished courier carrying Valenford’s Sealed Tax Ledger.",
             "Whether you uphold the old guilds, broker your own fortune with frontier outlaws, chart every hidden sanctum across the six realms, or master spells and beasts alike, your ledger begins empty in Valenford square.",
+        ),
+    ),
+    StoryChronicleEntry(
+        id = "chronicle_sunken_storm_log",
+        chapter = "Sunken Scroll I",
+        title = "Harbormaster's Storm Log",
+        era = "Recovered from the Depths · 63 Years Past",
+        region = BiomeId.COAST,
+        excerpt = "Water-stained ink from the last watch of the Sunlit Coast lighthouse before the Great Squall.",
+        paragraphs = listOf(
+            "Three merchant barques weighed anchor before dusk, ignoring the scarlet tide-lanterns. By midnight, whitecaps swallowed the lower quay and carried copper chests, astrolabes, and whole racks of iron tackle into the outer reef.",
+            "Old mariners still swear that when rain lashes the coast, the reef currents roll those sunken lockboxes right back toward shallow casting rocks.",
+        ),
+    ),
+    StoryChronicleEntry(
+        id = "chronicle_sunken_mint",
+        chapter = "Sunken Scroll II",
+        title = "Ledger of the Drowned Mint",
+        era = "Recovered from the Depths · 94 Years Past",
+        region = BiomeId.VALENFORD,
+        excerpt = "An early guild bursar's tally of gold doubloons lost when the old stone river-bridge collapsed.",
+        paragraphs = listOf(
+            "Before Valenford raised its vaulted bank, early coin-strikes were ferried down Silverwind Brook by barge. During a spring melt, a swollen current snapped the towlines and sent four ironbound strongboxes tumbling into the silt.",
+            "Even a century later, magnetized hooks and sharp-eyed river anglers still haul up Tarnished Valenford Doubloons gleaming beside mossy boulders.",
+        ),
+    ),
+    StoryChronicleEntry(
+        id = "chronicle_sunken_koi",
+        chapter = "Sunken Scroll III",
+        title = "Ballad of the Astral Koi",
+        era = "Recovered from the Depths · Timeless Folk Verse",
+        region = BiomeId.WOODS,
+        excerpt = "An angler's verse describing luminescent fish that gather where moonlight meets ancient waystone springs.",
+        paragraphs = listOf(
+            "When dusk settles silver over Whispering Woods and the Ruins moat, the Astral Koi and Whisperfin Grayling rise from hidden aquifers fed by runic leylines.",
+            "Only lures dusted with Moonleaf pollen or mithril starlight can tempt them from their mirrored sanctuaries—and those who land one earn the blessing of the tides.",
+        ),
+    ),
+    StoryChronicleEntry(
+        id = "chronicle_sunken_abyss",
+        chapter = "Sunken Scroll IV",
+        title = "Tidewatcher's Abyssal Warning",
+        era = "Recovered from the Depths · 19 Years Past",
+        region = BiomeId.RUINS,
+        excerpt = "A sealed cautionary note warning anglers against ringing drowned bells hauled from haunted waters.",
+        paragraphs = listOf(
+            "Not everything resting beneath Valenford's waves sleeps peacefully. Barnacle-encrusted idols, wailing amphorae, and bronze ship-bells carried down with lost crews still hum with siren resonance.",
+            "Anglers bearing Mithril or Astral rods can ward off their hex and turn abyssal omens into rare fortune—yet reckless casters may wake drowned shades along the shore.",
         ),
     ),
 )

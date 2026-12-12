@@ -23,6 +23,8 @@ data class SpellDef(
     val name: String,
     val tier: SpellTier,
     val kind: SpellKind,
+    val school: SpellSchool = SpellSchool.UTILITY,
+    val availability: SpellAvailability = SpellAvailability.BASIC,
     val minMagery: Double,
     val manaCost: Int,
     val cooldown: Double,
@@ -35,11 +37,19 @@ data class SpellDef(
     val lifeStealRatio: Double? = null,
     val slowDuration: Double? = null,
     val wardDuration: Double? = null,
+    val multiCount: Int? = null,
+    val blinkDistance: Double? = null,
+    val buffKind: BuffKind? = null,
+    val buffDurationSec: Double? = null,
+    val manaRestore: Int? = null,
+    val knockbackPower: Double? = null,
+    val pullRadius: Double? = null,
     val starterKnown: Boolean = false,
     val casterOriginKnown: Boolean = false,
     val castReagents: List<ItemQuantity> = emptyList(),
     val researchCost: SpellResearchCost? = null,
     val tutorCostGold: Int? = null,
+    val unlockHint: String = "",
     val discoverySource: String,
     val description: String,
 )
@@ -163,6 +173,12 @@ data class FishingStats(
     var coffersOpened: Int = 0,
     var mapsFished: Int = 0,
     var monstersHooked: Int = 0,
+    var trashCaught: Int = 0,
+    var trashSalvaged: Int = 0,
+    var cursedCaught: Int = 0,
+    var loreScrollsFound: Int = 0,
+    var preferredLureId: String? = null, // null = Auto-best eligible, "none" = Bare hook, or templateId
+    var preferredRodId: String? = null,  // null = Auto-best eligible rod, or templateId
     val species: MutableMap<String, FishCatchRecord> = mutableMapOf(),
     val claimedMilestones: MutableList<Int> = mutableListOf(),
 )
@@ -254,6 +270,8 @@ data class PlayerState(
     val metNpcs: MutableList<String> = mutableListOf(),
     val knownSpells: MutableList<SpellId> = mutableListOf(),
     var activeSpellId: SpellId = SpellId.SPARK_DART,
+    val quickSpellSlots: MutableList<SpellId?> = mutableListOf(null, null, null),
+    val hintedSpells: MutableList<SpellId> = mutableListOf(),
     val treasureClues: MutableList<TreasureMapClue> = mutableListOf(),
     val discoveredStructures: MutableList<String> = mutableListOf(),
     val attunedWaystones: MutableList<String> = mutableListOf(),
@@ -357,6 +375,14 @@ data class TameItemRequirement(
     val consume: Boolean = false,
 )
 
+data class PetSignatureSpec(
+    val name: String,
+    val effect: PetSignatureEffect,
+    val description: String,
+    val cooldownSec: Double = 9.0,
+    val accentHex: String = "#fbbf24",
+)
+
 data class CreatureTamingSpec(
     val kind: EnemyKind,
     val label: String,
@@ -367,10 +393,29 @@ data class CreatureTamingSpec(
     val minTaming: Double,
     val supplementalSkills: List<SkillRequirement> = emptyList(),
     val requiredItem: TameItemRequirement? = null,
+    val favoredBaitId: String? = null,
     val weakenBelowRatio: Double? = null,
     val rarityLabel: CreatureRarity,
     val companionRole: CompanionRole,
+    val habitats: List<BiomeId> = emptyList(),
+    val calmSteps: Int = 2,
+    val maxPatience: Int = 4,
+    val signature: PetSignatureSpec? = null,
     val loreHint: String,
+)
+
+data class ActiveTamingSession(
+    val targetEnemyId: String,
+    val targetKind: EnemyKind,
+    val targetName: String,
+    val rarityLabel: CreatureRarity,
+    val calmProgress: Double = 0.0, // 0.0 .. 100.0
+    val patience: Int = 4,
+    val maxPatience: Int = 4,
+    val stepsTaken: Int = 0,
+    val baitsOffered: Int = 0,
+    val favoredBaitUsed: Boolean = false,
+    val lastFeedback: String = "Approach calmly or offer a favored treat to earn trust.",
 )
 
 data class TamedCompanion(
@@ -407,6 +452,10 @@ data class TamedCompanion(
     val baseDamage: Double? = null,
     var level: Int = 1,
     var xp: Double = 0.0,
+    var bondRank: Int = 1,
+    var bondXp: Double = 0.0,
+    var awakeningStage: Int = 0,
+    var signatureCooldown: Double = 0.0,
 )
 
 data class GroundLoot(
@@ -435,10 +484,13 @@ data class Projectile(
     val isArrow: Boolean = false,
     val isCrit: Boolean = false,
     val spellId: SpellId? = null,
+    val school: SpellSchool? = null,
     val aoeRadius: Double? = null,
     val chainTargets: Int? = null,
     val lifeStealRatio: Double? = null,
+    val manaLeechRatio: Double? = null,
     val slowDuration: Double? = null,
+    val knockback: Double = 0.0,
 )
 
 data class FloatingText(
@@ -810,4 +862,5 @@ data class GameSettings(
     val uiAccentLightness: Int = 53,
     val debugUnlocked: Boolean = false,
     val showHudInfoBoxes: Boolean = true,
+    val showBeginnerTutorial: Boolean = true,
 )
