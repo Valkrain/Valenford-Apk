@@ -1,0 +1,36 @@
+name: Protect Build & Signing Config
+
+on:
+  push:
+    branches:
+      - main
+      - master
+
+permissions:
+  contents: write
+
+jobs:
+  verify-and-restore:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Restore locked build files if overwritten
+        run: |
+          CHANGED=0
+          if ! cmp -s app/build.gradle.kts .build-config-lock/build.gradle.kts.locked; then
+            cp .build-config-lock/build.gradle.kts.locked app/build.gradle.kts
+            CHANGED=1
+          fi
+          if ! cmp -s .github/workflows/build-apk.yml .build-config-lock/build-apk.yml.locked; then
+            cp .build-config-lock/build-apk.yml.locked .github/workflows/build-apk.yml
+            CHANGED=1
+          fi
+          if [ "$CHANGED" -eq 1 ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@https://github.com"
+            git add app/build.gradle.kts .github/workflows/build-apk.yml
+            git commit -m "Auto-restore persistent keystore and versionCode config"
+            git push
+          fi
