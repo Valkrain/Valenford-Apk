@@ -448,7 +448,10 @@ enum class TileType(val wire: String) {
     SAND("sand"),
     BRIDGE("bridge"),
     WOOD_FLOOR("wood_floor"),
-    CARPET("carpet");
+    CARPET("carpet"),
+    CHECKER_FLOOR("checker_floor"),
+    MOSAIC_FLOOR("mosaic_floor"),
+    MOSS_STONE("moss_stone");
 
     companion object {
         fun fromWire(v: String?): TileType =
@@ -502,7 +505,32 @@ enum class NodeKind(val wire: String) {
     TRAP_DART("trap_dart"),
     TRAP_FLAME("trap_flame"),
     REST_BED("rest_bed"),
-    CAMP_TENT("camp_tent");
+    CAMP_TENT("camp_tent"),
+    DECOR_WELL("decor_well"),
+    DECOR_FOUNTAIN("decor_fountain"),
+    DECOR_SIGNPOST("decor_signpost"),
+    DECOR_FLOWERBED("decor_flowerbed"),
+    DECOR_PLANTER("decor_planter"),
+    DECOR_HEDGE("decor_hedge"),
+    DECOR_SHADE_TREE("decor_shade_tree"),
+    DECOR_BLOSSOM_TREE("decor_blossom_tree"),
+    DECOR_BANNER("decor_banner"),
+    DECOR_BENCH("decor_bench"),
+    DECOR_BARRELS("decor_barrels"),
+    DECOR_TABLE("decor_table"),
+    DECOR_RACK_WEAPONS("decor_rack_weapons"),
+    DECOR_ARMOR_STAND("decor_armor_stand"),
+    DECOR_BOOKCASE("decor_bookcase"),
+    DECOR_CANDELABRA("decor_candelabra"),
+    DECOR_PILLAR("decor_pillar"),
+    DECOR_BONES("decor_bones"),
+    DECOR_RUBBLE("decor_rubble"),
+    DECOR_CRYSTAL("decor_crystal"),
+    DECOR_CAULDRON("decor_cauldron"),
+    DECOR_RUG("decor_rug"),
+    DECOR_SCONCE("decor_sconce"),
+    DECOR_PEW("decor_pew"),
+    DECOR_CRATES("decor_crates");
 
     companion object {
         fun fromWire(v: String?): NodeKind? =

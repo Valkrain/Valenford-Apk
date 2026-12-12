@@ -7,6 +7,7 @@ import com.example.game.engine.TrapPhase
 import com.example.game.engine.getTrapPhase
 import com.example.game.engine.rotateGrid
 import com.example.game.engine.worldToIsoRot
+import com.example.game.model.BiomeId
 import com.example.game.model.BuildingKind
 import com.example.game.model.BuildingPortal
 import com.example.game.model.NodeKind
@@ -77,7 +78,23 @@ private fun paintTileDiamond(
         }
         TileType.CARPET -> {
             topHex = if (hash < 4) "#75292e" else "#662227"
-            strokeColor = Color.argb(56, 200, 155, 60)
+            strokeColor = Color.argb(76, 200, 155, 60)
+        }
+        TileType.CHECKER_FLOOR -> {
+            topHex = if ((waterPhase and 1) == 0) {
+                if (hash < 4) "#9ca6b8" else "#8b95a8"
+            } else {
+                if (hash < 4) "#374151" else "#2d3544"
+            }
+            strokeColor = Color.argb(72, 15, 23, 42)
+        }
+        TileType.MOSAIC_FLOOR -> {
+            topHex = if (hash < 4) "#2a354d" else "#232c40"
+            strokeColor = Color.argb(66, 200, 155, 60)
+        }
+        TileType.MOSS_STONE -> {
+            topHex = if (hash < 3) "#3c4a40" else if (hash < 6) "#344038" else "#445247"
+            strokeColor = Color.argb(62, 17, 24, 19)
         }
         TileType.WALL -> topHex = "#373b44"
     }
@@ -115,14 +132,28 @@ private fun paintTileDiamond(
         val rx = (sx - 10f).roundToInt().toFloat()
         val ry = (sy + hh - 1f).roundToInt().toFloat()
         canvas.drawRect(rx, ry, rx + 20f, ry + 2f, PixelPaints.fill)
+    } else if (tile == TileType.CARPET && hash % 2 == 0) {
+        PixelPaints.fill.color = parseHexColor("#a16207")
+        canvas.drawRect((sx - 4f).roundToInt().toFloat(), (sy + hh - 1f).roundToInt().toFloat(), (sx + 4f).roundToInt().toFloat(), (sy + hh + 1f).roundToInt().toFloat(), PixelPaints.fill)
+    } else if (tile == TileType.MOSAIC_FLOOR) {
+        PixelPaints.fill.color = parseHexColor("#c89b3c")
+        canvas.drawRect((sx - 3f).roundToInt().toFloat(), (sy + hh - 1.5f).roundToInt().toFloat(), (sx + 3f).roundToInt().toFloat(), (sy + hh + 1.5f).roundToInt().toFloat(), PixelPaints.fill)
+        if (hash % 2 == 0) {
+            PixelPaints.fill.color = parseHexColor("#38bdf8")
+            canvas.drawRect((sx - 1f).roundToInt().toFloat(), (sy + hh - 1f).roundToInt().toFloat(), (sx + 1f).roundToInt().toFloat(), (sy + hh + 1f).roundToInt().toFloat(), PixelPaints.fill)
+        }
+    } else if (tile == TileType.MOSS_STONE && hash % 2 == 1) {
+        PixelPaints.fill.color = parseHexColor("#4d7c0f")
+        canvas.drawRect((sx - 6f).roundToInt().toFloat(), (sy + hh - 2f).roundToInt().toFloat(), (sx - 2f).roundToInt().toFloat(), (sy + hh).roundToInt().toFloat(), PixelPaints.fill)
+        canvas.drawRect((sx + 3f).roundToInt().toFloat(), (sy + hh + 1f).roundToInt().toFloat(), (sx + 6f).roundToInt().toFloat(), (sy + hh + 3f).roundToInt().toFloat(), PixelPaints.fill)
     }
 }
 
 private fun getTileSprite(tile: TileType, hash: Int, waterPhase: Int, waterFrame: Int): Bitmap {
-    val key = if (tile == TileType.WATER) {
-        "water_${hash}_${waterPhase}_$waterFrame"
-    } else {
-        "${tile.wire}_$hash"
+    val key = when (tile) {
+        TileType.WATER -> "water_${hash}_${waterPhase}_$waterFrame"
+        TileType.CHECKER_FLOOR -> "checker_${hash}_$waterPhase"
+        else -> "${tile.wire}_$hash"
     }
     tileSpriteCache[key]?.let { return it }
 
@@ -143,8 +174,12 @@ fun drawTileDiamond(
     waterFrame: Int,
 ) {
     val hash = ((tx * 73856093) xor (ty * 19349663)) and 7
-    val waterPhase = if (tile == TileType.WATER) (tx + ty) and 3 else 0
-    val sprite = getTileSprite(tile, hash, waterPhase, if (tile == TileType.WATER) waterFrame else 0)
+    val phase = when (tile) {
+        TileType.WATER -> (tx + ty) and 3
+        TileType.CHECKER_FLOOR -> (tx + ty) and 1
+        else -> 0
+    }
+    val sprite = getTileSprite(tile, hash, phase, if (tile == TileType.WATER) waterFrame else 0)
     canvas.drawBitmap(
         sprite,
         (sx - TILE_WF * 0.5f - 1f).roundToInt().toFloat(),
@@ -194,6 +229,15 @@ private fun getWallBlockSprite(): Bitmap {
     PixelPaints.fill.color = parseHexColor("#2d313a")
     c.drawPath(pth, PixelPaints.fill)
 
+    // Masonry stone-course lines & bevel highlight for architectural depth
+    PixelPaints.stroke.color = Color.argb(84, 15, 23, 42)
+    PixelPaints.stroke.strokeWidth = 1f
+    c.drawLine(sx - hw + 2f, sy + hh - wallH * 0.5f, sx, sy + TILE_HF - wallH * 0.5f, PixelPaints.stroke)
+    c.drawLine(sx, sy + TILE_HF - wallH * 0.5f, sx + hw - 2f, sy + hh - wallH * 0.5f, PixelPaints.stroke)
+    PixelPaints.stroke.color = Color.argb(64, 148, 163, 184)
+    c.drawLine(sx, sy - wallH + 1f, sx + hw - 1f, sy + hh - wallH, PixelPaints.stroke)
+    c.drawLine(sx, sy - wallH + 1f, sx - hw + 1f, sy + hh - wallH, PixelPaints.stroke)
+
     cachedWallSprite = bmp
     return bmp
 }
@@ -241,6 +285,50 @@ private fun getTreeSprite(kind: NodeKind): Bitmap {
     return bmp
 }
 
+private fun getOrnamentalTreeSprite(kind: NodeKind): Bitmap {
+    treeSpriteCache[kind]?.let { return it }
+    val isBlossom = kind == NodeKind.DECOR_BLOSSOM_TREE
+    val bmp = Bitmap.createBitmap(44, 78, Bitmap.Config.ARGB_8888)
+    val c = Canvas(bmp)
+    val ox = 22f
+    val oy = 65f
+    drawEllipseFill(c, ox, oy + 3f, 16f, 8f, Color.argb(80, 0, 0, 0))
+
+    // Stone town tree-well curb so players instantly recognize ornamental vs choppable timber
+    drawEllipseFill(c, ox, oy + 1f, 11f, 5.5f, parseHexColor("#64748b"))
+    drawEllipseFill(c, ox, oy, 9.5f, 4.5f, parseHexColor("#94a3b8"))
+    drawEllipseFill(c, ox, oy, 7.5f, 3.2f, parseHexColor("#452c1d"))
+
+    // Trunk (warm walnut or gnarled plum-bark)
+    PixelPaints.fill.color = parseHexColor(if (isBlossom) "#4a2c2a" else "#5c3a21")
+    c.drawRect(ox - 3.5f, oy - 26f, ox + 3.5f, oy + 1f, PixelPaints.fill)
+    PixelPaints.fill.color = parseHexColor(if (isBlossom) "#6d413e" else "#7c5230")
+    c.drawRect(ox - 2.5f, oy - 26f, ox, oy, PixelPaints.fill)
+    // Forking limbs
+    c.drawRect(ox - 8f, oy - 31f, ox - 2f, oy - 24f, PixelPaints.fill)
+    c.drawRect(ox + 2f, oy - 32f, ox + 8f, oy - 24f, PixelPaints.fill)
+
+    val cDark = if (isBlossom) "#be185d" else "#1e4620"
+    val cMid = if (isBlossom) "#ec4899" else "#2d6a30"
+    val cBright = if (isBlossom) "#f9a8d4" else "#468c44"
+    val cTip = if (isBlossom) "#fce7f3" else "#6bb35e"
+
+    // Rounded billowing ornamental canopy (distinct rounded silhouette vs boxy oak/yew)
+    drawEllipseFill(c, ox, oy - 38f, 18f, 13f, parseHexColor(cDark))
+    drawEllipseFill(c, ox - 5f, oy - 43f, 13f, 11f, parseHexColor(cMid))
+    drawEllipseFill(c, ox + 6f, oy - 41f, 11f, 10f, parseHexColor(cMid))
+    drawEllipseFill(c, ox - 2f, oy - 50f, 12f, 9f, parseHexColor(cBright))
+    drawEllipseFill(c, ox - 5f, oy - 53f, 7f, 5f, parseHexColor(cTip))
+    if (isBlossom) {
+        PixelPaints.fill.color = parseHexColor("#fff1f2")
+        c.drawRect(ox - 11f, oy - 44f, ox - 8f, oy - 41f, PixelPaints.fill)
+        c.drawRect(ox + 5f, oy - 49f, ox + 8f, oy - 46f, PixelPaints.fill)
+        c.drawRect(ox - 2f, oy - 37f, ox + 1f, oy - 34f, PixelPaints.fill)
+    }
+    treeSpriteCache[kind] = bmp
+    return bmp
+}
+
 fun hasDepletedNodeGraphic(kind: NodeKind): Boolean = when (kind) {
     NodeKind.TREE_OAK,
     NodeKind.TREE_YEW,
@@ -265,7 +353,7 @@ internal fun drawRectI(canvas: Canvas, x: Float, y: Float, w: Float, h: Float, c
     canvas.drawRect(l, t, l + w.roundToInt(), t + h.roundToInt(), PixelPaints.fill)
 }
 
-private fun drawRectColorI(canvas: Canvas, x: Float, y: Float, w: Float, h: Float, color: Int) {
+internal fun drawRectColorI(canvas: Canvas, x: Float, y: Float, w: Float, h: Float, color: Int) {
     PixelPaints.fill.color = color
     val l = x.roundToInt().toFloat()
     val t = y.roundToInt().toFloat()
@@ -712,6 +800,151 @@ fun drawWorldNodeStatic(
             drawRectI(canvas, sx - 17f, sy + 2f, 10f, 2f, "#3b3f24")
             drawRectI(canvas, sx + 7f, sy + 2f, 10f, 2f, "#3b3f24")
         }
+        NodeKind.DECOR_WELL -> {
+            drawEllipseFill(canvas, sx, sy + 2f, 16f, 8f, Color.argb(92, 0, 0, 0))
+            // Circular stone well curb & moss accents
+            drawRectI(canvas, sx - 13f, sy - 11f, 26f, 12f, "#475569")
+            drawRectI(canvas, sx - 11f, sy - 13f, 22f, 11f, "#64748b")
+            drawRectI(canvas, sx - 12f, sy - 15f, 24f, 4f, "#94a3b8")
+            drawRectI(canvas, sx - 9f, sy - 14f, 18f, 3f, "#0369a1")
+            drawRectI(canvas, sx - 6f, sy - 14f, 8f, 2f, "#38bdf8")
+            drawRectI(canvas, sx - 10f, sy - 4f, 4f, 3f, "#4d7c0f")
+            drawRectI(canvas, sx + 6f, sy - 9f, 3f, 2f, "#4d7c0f")
+            // Oak roof posts, crossbar windlass & rope bucket
+            drawRectI(canvas, sx - 10f, sy - 32f, 3f, 19f, "#5c3419")
+            drawRectI(canvas, sx + 7f, sy - 32f, 3f, 19f, "#5c3419")
+            drawRectI(canvas, sx - 10f, sy - 23f, 20f, 2f, "#7c4a24")
+            drawRectI(canvas, sx - 1f, sy - 22f, 2f, 7f, "#d6d3d1")
+            drawRectI(canvas, sx - 3f, sy - 17f, 6f, 4f, "#92400e")
+            // Shingled peaked canopy roof
+            drawRectI(canvas, sx - 15f, sy - 35f, 30f, 5f, "#7c2d12")
+            drawRectI(canvas, sx - 12f, sy - 40f, 24f, 6f, "#9a3412")
+            drawRectI(canvas, sx - 8f, sy - 44f, 16f, 5f, "#c2410c")
+            drawRectI(canvas, sx - 3f, sy - 46f, 6f, 3f, "#7c4a24")
+        }
+        NodeKind.DECOR_FOUNTAIN -> {
+            drawEllipseFill(canvas, sx, sy + 3f, 22f, 10f, Color.argb(95, 0, 0, 0))
+            // Wide stone octagonal basin
+            drawRectI(canvas, sx - 19f, sy - 10f, 38f, 12f, "#475569")
+            drawRectI(canvas, sx - 17f, sy - 13f, 34f, 12f, "#64748b")
+            drawRectI(canvas, sx - 18f, sy - 14f, 36f, 4f, "#cbd5e1")
+            // Sparkling azure water pool
+            drawRectI(canvas, sx - 15f, sy - 12f, 30f, 7f, "#0284c7")
+            drawRectI(canvas, sx - 12f, sy - 11f, 22f, 4f, "#0ea5e9")
+            // Central pedestal, upper chalice bowl & gilded finial
+            drawRectI(canvas, sx - 4f, sy - 28f, 8f, 18f, "#64748b")
+            drawRectI(canvas, sx - 9f, sy - 27f, 18f, 5f, "#94a3b8")
+            drawRectI(canvas, sx - 7f, sy - 28f, 14f, 3f, "#38bdf8")
+            drawRectI(canvas, sx - 2f, sy - 36f, 4f, 8f, "#94a3b8")
+            drawRectI(canvas, sx - 3f, sy - 39f, 6f, 4f, "#c89b3c")
+            drawRectI(canvas, sx - 1f, sy - 41f, 2f, 2f, "#fde047")
+        }
+        NodeKind.DECOR_SIGNPOST -> {
+            drawEllipseFill(canvas, sx, sy + 2f, 9f, 4.5f, Color.argb(80, 0, 0, 0))
+            drawRectI(canvas, sx - 5f, sy - 4f, 10f, 5f, "#57534e")
+            drawRectI(canvas, sx - 2f, sy - 32f, 4f, 29f, "#5c3419")
+            drawRectI(canvas, sx - 1f, sy - 32f, 2f, 28f, "#7c4a24")
+            // Upper board pointing right
+            drawRectI(canvas, sx - 4f, sy - 29f, 17f, 6f, "#92400e")
+            drawRectI(canvas, sx + 12f, sy - 28f, 3f, 4f, "#92400e")
+            drawRectI(canvas, sx - 2f, sy - 27f, 11f, 2f, "#fef3c7")
+            // Lower board pointing left
+            drawRectI(canvas, sx - 13f, sy - 21f, 17f, 6f, "#b45309")
+            drawRectI(canvas, sx - 15f, sy - 20f, 3f, 4f, "#b45309")
+            drawRectI(canvas, sx - 10f, sy - 19f, 11f, 2f, "#fef3c7")
+        }
+        NodeKind.DECOR_FLOWERBED -> {
+            val seed = ((node.x * 7 + node.y * 13).roundToInt()).let { if (it < 0) -it else it }
+            drawEllipseFill(canvas, sx, sy, 13f, 6.5f, parseHexColor("#1f3b22"))
+            drawRectI(canvas, sx - 10f, sy - 4f, 20f, 6f, "#2d5a32")
+            drawRectI(canvas, sx - 8f, sy - 6f, 4f, 3f, "#4ade80")
+            drawRectI(canvas, sx + 4f, sy - 5f, 4f, 3f, "#4ade80")
+            val c1 = arrayOf("#f43f5e", "#facc15", "#38bdf8", "#e879f9")[seed % 4]
+            val c2 = arrayOf("#fbbf24", "#fb7185", "#c084fc", "#fef08a")[(seed + 1) % 4]
+            drawRectI(canvas, sx - 8f, sy - 6f, 3f, 3f, c1)
+            drawRectI(canvas, sx - 2f, sy - 7f, 3f, 3f, c2)
+            drawRectI(canvas, sx + 5f, sy - 6f, 3f, 3f, c1)
+            drawRectI(canvas, sx - 5f, sy - 2f, 3f, 3f, c2)
+            drawRectI(canvas, sx + 2f, sy - 1f, 3f, 3f, c1)
+        }
+        NodeKind.DECOR_PLANTER -> {
+            drawEllipseFill(canvas, sx, sy + 2f, 14f, 6f, Color.argb(86, 0, 0, 0))
+            // Stone brick raised box
+            drawRectI(canvas, sx - 12f, sy - 10f, 24f, 11f, "#475569")
+            drawRectI(canvas, sx - 11f, sy - 12f, 22f, 5f, "#64748b")
+            drawRectI(canvas, sx - 12f, sy - 13f, 24f, 2f, "#94a3b8")
+            drawRectI(canvas, sx - 9f, sy - 13f, 18f, 3f, "#452c1d")
+            // Overflowing greenery & blossoms
+            drawRectI(canvas, sx - 10f, sy - 17f, 20f, 6f, "#15803d")
+            drawRectI(canvas, sx - 8f, sy - 19f, 16f, 4f, "#22c55e")
+            drawRectI(canvas, sx - 7f, sy - 20f, 4f, 3f, "#fbbf24")
+            drawRectI(canvas, sx - 1f, sy - 21f, 4f, 4f, "#ef4444")
+            drawRectI(canvas, sx + 5f, sy - 19f, 4f, 3f, "#60a5fa")
+        }
+        NodeKind.DECOR_HEDGE -> {
+            drawEllipseFill(canvas, sx, sy + 2f, 15f, 7f, Color.argb(88, 0, 0, 0))
+            drawRectI(canvas, sx - 13f, sy - 16f, 26f, 17f, "#14532d")
+            drawRectI(canvas, sx - 12f, sy - 20f, 24f, 15f, "#166534")
+            drawRectI(canvas, sx - 10f, sy - 22f, 20f, 7f, "#22c55e")
+            drawRectI(canvas, sx - 7f, sy - 23f, 12f, 3f, "#4ade80")
+            drawRectI(canvas, sx - 7f, sy - 15f, 3f, 2f, "#fde047")
+            drawRectI(canvas, sx + 4f, sy - 18f, 3f, 2f, "#fda4af")
+        }
+        NodeKind.DECOR_SHADE_TREE, NodeKind.DECOR_BLOSSOM_TREE -> {
+            val sprite = getOrnamentalTreeSprite(node.kind)
+            canvas.drawBitmap(sprite, (sx - 22f).roundToInt().toFloat(), (sy - 65f).roundToInt().toFloat(), PixelPaints.bitmap)
+        }
+        NodeKind.DECOR_BANNER -> {
+            drawEllipseFill(canvas, sx, sy + 2f, 9f, 4.5f, Color.argb(82, 0, 0, 0))
+            val (clothMain, clothTrim) = when (node.biome) {
+                BiomeId.WOODS -> "#15803d" to "#fbbf24"
+                BiomeId.IRONCRAG -> "#1d4ed8" to "#cbd5e1"
+                BiomeId.COAST -> "#0284c7" to "#fef3c7"
+                BiomeId.CALDERA -> "#c2410c" to "#fde047"
+                BiomeId.RUINS -> "#6d28d9" to "#e2e8f0"
+                else -> "#991b1b" to "#c89b3c"
+            }
+            // Stone plinth & tall iron-bound timber standard
+            drawRectI(canvas, sx - 5f, sy - 4f, 10f, 5f, "#475569")
+            drawRectI(canvas, sx - 2f, sy - 44f, 4f, 41f, "#334155")
+            drawRectI(canvas, sx - 1f, sy - 47f, 2f, 4f, "#fbbf24")
+            drawRectI(canvas, sx - 9f, sy - 41f, 18f, 3f, "#7c4a24")
+            // Draped heraldic banner cloth with gold emblem
+            drawRectI(canvas, sx - 7f, sy - 38f, 14f, 22f, clothMain)
+            drawRectI(canvas, sx - 7f, sy - 16f, 5f, 4f, clothMain)
+            drawRectI(canvas, sx + 2f, sy - 16f, 5f, 4f, clothMain)
+            drawRectI(canvas, sx - 7f, sy - 38f, 14f, 2f, clothTrim)
+            drawRectI(canvas, sx - 3f, sy - 31f, 6f, 6f, clothTrim)
+        }
+        NodeKind.DECOR_BENCH -> {
+            drawEllipseFill(canvas, sx, sy + 2f, 15f, 6f, Color.argb(84, 0, 0, 0))
+            // Wrought iron legs & timber bench slats
+            drawRectI(canvas, sx - 12f, sy - 8f, 3f, 9f, "#272a33")
+            drawRectI(canvas, sx + 9f, sy - 8f, 3f, 9f, "#272a33")
+            drawRectI(canvas, sx - 14f, sy - 10f, 28f, 5f, "#6b3e1e")
+            drawRectI(canvas, sx - 13f, sy - 11f, 26f, 3f, "#9a5b32")
+            drawRectI(canvas, sx - 12f, sy - 19f, 3f, 9f, "#452c1d")
+            drawRectI(canvas, sx + 9f, sy - 19f, 3f, 9f, "#452c1d")
+            drawRectI(canvas, sx - 14f, sy - 18f, 28f, 5f, "#7c4a24")
+            drawRectI(canvas, sx - 13f, sy - 19f, 26f, 2f, "#b45309")
+        }
+        NodeKind.DECOR_BARRELS -> {
+            drawEllipseFill(canvas, sx, sy + 2f, 16f, 7f, Color.argb(88, 0, 0, 0))
+            // Rear barrel
+            drawRectI(canvas, sx - 12f, sy - 19f, 12f, 16f, "#6b3e1e")
+            drawRectI(canvas, sx - 11f, sy - 20f, 10f, 3f, "#9a5b32")
+            drawRectI(canvas, sx - 12f, sy - 15f, 12f, 2f, "#334155")
+            drawRectI(canvas, sx - 12f, sy - 8f, 12f, 2f, "#334155")
+            // Front barrel
+            drawRectI(canvas, sx - 2f, sy - 15f, 12f, 16f, "#7c4a24")
+            drawRectI(canvas, sx - 1f, sy - 16f, 10f, 3f, "#b45309")
+            drawRectI(canvas, sx - 2f, sy - 11f, 12f, 2f, "#475569")
+            drawRectI(canvas, sx - 2f, sy - 4f, 12f, 2f, "#475569")
+            // Side supply crate
+            drawRectI(canvas, sx + 6f, sy - 10f, 9f, 10f, "#854d0e")
+            drawRectI(canvas, sx + 7f, sy - 11f, 7f, 2f, "#ca8a04")
+        }
+        else -> drawInteriorDecorStatic(canvas, node, sx, sy, nightLit)
     }
 }
 
@@ -910,6 +1143,49 @@ fun drawWorldNodeDynamic(
             drawRectColorI(canvas, sx + 1f, sy - 11f, 5f, 5f, argbWithAlpha(parseHexColor("#fbbf24"), flk))
             drawRectColorI(canvas, sx + 2f, sy - 10f, 3f, 3f, argbWithAlpha(parseHexColor("#fef08a"), flk))
         }
+        node.kind == NodeKind.DECOR_FOUNTAIN -> {
+            val spray = ((time * 16f) % 8f).roundToInt().toFloat()
+            drawRectI(canvas, sx - 2f, sy - 44f - spray * 0.4f, 4f, 5f, "#7dd3fc")
+            drawRectI(canvas, sx - 1f, sy - 47f - spray * 0.5f, 2f, 4f, "#e0f2fe")
+            val arc = ((time * 12f) % 6f).roundToInt().toFloat()
+            drawRectColorI(canvas, sx - 9f, sy - 24f + arc, 2f, 3f, Color.argb(180, 125, 211, 252))
+            drawRectColorI(canvas, sx + 7f, sy - 23f + arc, 2f, 3f, Color.argb(180, 125, 211, 252))
+            if (sin(time * 4.2f + node.x.toFloat()) > 0.1f) {
+                drawRectI(canvas, sx - 11f, sy - 9f, 5f, 2f, "#e0f2fe")
+                drawRectI(canvas, sx + 6f, sy - 11f, 4f, 2f, "#bae6fd")
+            }
+        }
+        node.kind == NodeKind.DECOR_BLOSSOM_TREE -> {
+            val phase = node.x.toFloat() * 1.7f + node.y.toFloat()
+            val fall1 = (time * 8f + phase * 3f) % 24f
+            val fall2 = (time * 6.5f + phase * 5f + 11f) % 24f
+            val sway1 = sin(time * 2.2f + phase) * 3f
+            val sway2 = cos(time * 1.9f + phase) * 3f
+            drawRectColorI(canvas, sx - 7f + sway1, sy - 38f + fall1, 2f, 2f, Color.argb(185, 251, 207, 232))
+            drawRectColorI(canvas, sx + 6f + sway2, sy - 34f + fall2, 2f, 2f, Color.argb(165, 249, 168, 212))
+        }
+        node.kind == NodeKind.DECOR_BANNER -> {
+            val sway = if (sin(time * 3.8f + node.x.toFloat()) > 0f) 1f else -1f
+            val clothCol = when (node.biome) {
+                BiomeId.WOODS -> "#16a34a"
+                BiomeId.IRONCRAG -> "#2563eb"
+                BiomeId.COAST -> "#0ea5e9"
+                BiomeId.CALDERA -> "#ea580c"
+                BiomeId.RUINS -> "#7c3aed"
+                else -> "#b91c1c"
+            }
+            drawRectI(canvas, sx - 6f + sway, sy - 14f, 3f, 3f, clothCol)
+            drawRectI(canvas, sx + 3f + sway, sy - 14f, 3f, 3f, clothCol)
+        }
+        node.kind == NodeKind.DECOR_FLOWERBED -> {
+            val phase = node.x.toFloat() * 2.3f + node.y.toFloat()
+            if (sin(time * 2.4f + phase) > 0.35f) {
+                val fx = sx + sin(time * 3.5f + phase) * 5f
+                val fy = sy - 8f + cos(time * 4.2f + phase) * 2f
+                drawRectI(canvas, fx, fy, 2f, 2f, "#fef08a")
+            }
+        }
+        else -> drawInteriorDecorDynamic(canvas, node, sx, sy, time)
     }
 
     // Pristine Resource Node Shimmering Pixel Sparkles (2x yield + rare gems/curios)
@@ -1544,6 +1820,10 @@ fun getChunkObjectsBitmap(
             val pt = worldToIsoRot(node.x + 0.5, node.y + 0.5, rot)
             val (rx, ry) = rotateGrid(node.x + 0.5, node.y + 0.5, rot)
             val isFloorProp = node.kind == NodeKind.PRESSURE_PLATE ||
+                node.kind == NodeKind.DECOR_FLOWERBED ||
+                node.kind == NodeKind.DECOR_RUG ||
+                node.kind == NodeKind.DECOR_BONES ||
+                node.kind == NodeKind.DECOR_RUBBLE ||
                 node.kind == NodeKind.TRAP_SPIKE ||
                 node.kind == NodeKind.TRAP_DART ||
                 node.kind == NodeKind.TRAP_FLAME ||

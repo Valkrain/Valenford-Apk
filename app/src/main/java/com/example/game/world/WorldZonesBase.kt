@@ -201,6 +201,7 @@ internal fun carveWindingRoad(
     y1: Int,
     wobbleSeed: Double,
     roadTile: TileType = TileType.DIRT,
+    roadMask: BooleanArray? = null,
 ) {
     val steps = max(abs(x1 - x0), abs(y1 - y0)) * 2
     if (steps <= 0) return
@@ -223,6 +224,9 @@ internal fun carveWindingRoad(
                 val ty = cy + oy
                 if (tx <= 0 || ty <= 0 || tx >= MAP_SIZE - 1 || ty >= MAP_SIZE - 1) continue
                 tiles[ty][tx] = if (tiles[ty][tx] == TileType.WATER) TileType.BRIDGE else roadTile
+                if (roadMask != null) {
+                    roadMask[ty * MAP_SIZE + tx] = true
+                }
             }
         }
     }
@@ -242,6 +246,7 @@ internal class ZoneBuilder(
     val tiles: Array<Array<TileType>>,
     val biomes: Array<Array<BiomeId>>,
     val rng: SeededRng,
+    private val roadMask: BooleanArray = BooleanArray(MAP_SIZE * MAP_SIZE),
 ) {
     val nodes = mutableListOf<WorldNode>()
     val npcs = mutableListOf<NPC>()
@@ -250,6 +255,7 @@ internal class ZoneBuilder(
     val buildings = mutableListOf<BuildingPortal>()
     val portals = mutableListOf<ZonePortal>()
     private val occupied = HashSet<Long>(16384)
+    private val wildBufferMask = BooleanArray(MAP_SIZE * MAP_SIZE)
 
     private fun packKey(x: Int, y: Int): Long = (x.toLong() shl 16) or (y.toLong() and 0xFFFFL)
 
@@ -259,6 +265,44 @@ internal class ZoneBuilder(
 
     fun markOcc(x: Int, y: Int) {
         occupied.add(packKey(x, y))
+    }
+
+    fun markRoadTile(x: Int, y: Int) {
+        if (x in 0 until MAP_SIZE && y in 0 until MAP_SIZE) {
+            roadMask[y * MAP_SIZE + x] = true
+        }
+    }
+
+    fun markWildResourceBuffer(cx: Int, cy: Int, radius: Int) {
+        val x0 = max(0, cx - radius)
+        val x1 = min(MAP_SIZE - 1, cx + radius)
+        val y0 = max(0, cy - radius)
+        val y1 = min(MAP_SIZE - 1, cy + radius)
+        for (ty in y0..y1) {
+            val rowOff = ty * MAP_SIZE
+            for (tx in x0..x1) {
+                wildBufferMask[rowOff + tx] = true
+            }
+        }
+    }
+
+    private fun isNearRoadOrPlaza(x: Int, y: Int, setback: Int = 2): Boolean {
+        val x0 = max(0, x - setback)
+        val x1 = min(MAP_SIZE - 1, x + setback)
+        val y0 = max(0, y - setback)
+        val y1 = min(MAP_SIZE - 1, y + setback)
+        for (ty in y0..y1) {
+            val rowOff = ty * MAP_SIZE
+            val row = tiles[ty]
+            for (tx in x0..x1) {
+                if (roadMask[rowOff + tx]) return true
+                val nt = row[tx]
+                if (nt == TileType.COBBLE || nt == TileType.BRIDGE || nt == TileType.FORGE_FLOOR) {
+                    return true
+                }
+            }
+        }
+        return false
     }
 
     fun isClear(x: Int, y: Int): Boolean {
@@ -272,6 +316,16 @@ internal class ZoneBuilder(
             t == TileType.BRIDGE ||
             t == TileType.DIRT
         ) return false
+        if (occupied.contains(packKey(x, y))) return false
+        if (wildBufferMask[y * MAP_SIZE + x]) return false
+        if (isNearRoadOrPlaza(x, y, setback = 2)) return false
+        return true
+    }
+
+    fun isTileFreeForDecor(x: Int, y: Int): Boolean {
+        if (x <= 5 || y <= 5 || x >= MAP_SIZE - 6 || y >= MAP_SIZE - 6) return false
+        val t = tiles[y][x]
+        if (t == TileType.WALL || t == TileType.WATER) return false
         return !occupied.contains(packKey(x, y))
     }
 
@@ -301,6 +355,7 @@ internal class ZoneBuilder(
             for (tx in max(0, edgeStartX)..min(MAP_SIZE - 1, edgeEndX)) {
                 tiles[ty][tx] = TileType.DIRT
                 markOcc(tx, ty)
+                markRoadTile(tx, ty)
             }
         }
         for (dy in -2..2) {
@@ -314,9 +369,11 @@ internal class ZoneBuilder(
                         tiles[ty][tx] = TileType.DIRT
                     }
                     markOcc(tx, ty)
+                    markRoadTile(tx, ty)
                 }
             }
         }
+        markWildResourceBuffer(p.x, p.y, 4)
         val bxOff = if (p.direction == PortalDirection.N || p.direction == PortalDirection.S) 2 else 0
         val byOff = if (p.direction == PortalDirection.E || p.direction == PortalDirection.W) 2 else 0
         val spots = listOf((p.x - bxOff) to (p.y - byOff), (p.x + bxOff) to (p.y + byOff))
@@ -362,6 +419,15 @@ internal class ZoneBuilder(
             if (cur == TileType.WALL || cur == TileType.WATER) tiles[b.doorY + 1][b.doorX] = TileType.DIRT
         }
         markOcc(b.doorX, b.doorY + 1)
+        markRoadTile(b.doorX, b.doorY)
+        markRoadTile(b.doorX, b.doorY + 1)
+        if (b.isSecret) {
+            markWildResourceBuffer(b.overworldX, b.overworldY, 2)
+            markWildResourceBuffer(b.doorX, b.doorY, 2)
+        } else {
+            markWildResourceBuffer(b.overworldX, b.overworldY, 5)
+            markWildResourceBuffer(b.doorX, b.doorY + 1, 5)
+        }
 
         val iw = b.interiorMap.width
         val ih = b.interiorMap.height

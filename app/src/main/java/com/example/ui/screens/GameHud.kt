@@ -197,7 +197,7 @@ fun GameHudScreen(
 
                 // 3. Tracked Skill Panel (Minimizable & Draggable)
                 if (settings.showHudInfoBoxes) {
-                    val skillLv = viewModel.session.player.skills[uiState.trackedSkill] ?: 0.0
+                    val skillLv = uiState.trackedSkillLevel
                     FloatingHudPanel(
                         id = HudPanelId.SKILL,
                         title = "Skill",
@@ -217,6 +217,7 @@ fun GameHudScreen(
                         expandedContent = {
                             TrackedSkillPanelContent(
                                 trackedSkill = uiState.trackedSkill,
+                                trackedLevel = skillLv,
                                 skills = viewModel.session.player.skills,
                                 onSelectSkill = { viewModel.selectTrackedSkill(it) },
                             )

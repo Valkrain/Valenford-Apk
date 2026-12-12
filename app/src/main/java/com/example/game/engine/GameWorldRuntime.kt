@@ -230,6 +230,9 @@ val MINIMAP_TILE_COLOR_INT: Map<TileType, Int> = mapOf(
     TileType.BRIDGE to Color.rgb(141, 91, 52),
     TileType.WOOD_FLOOR to Color.rgb(124, 88, 56),
     TileType.CARPET to Color.rgb(139, 38, 53),
+    TileType.CHECKER_FLOOR to Color.rgb(120, 129, 145),
+    TileType.MOSAIC_FLOOR to Color.rgb(69, 82, 114),
+    TileType.MOSS_STONE to Color.rgb(66, 82, 68),
     TileType.WALL to Color.rgb(31, 34, 41),
 )
 
@@ -382,7 +385,6 @@ fun createFreshPlayer(appearance: CharacterAppearance): PlayerState {
 
 fun applyLoadedSaveToSession(session: GameWorldSession, bundle: LoadedSaveBundle) {
     session.world = generateWorld().toMutableMap()
-    session.world.values.forEach { rollPristineNodesForZone(it) }
     session.gatherStreak = 0
     session.gatherStreakTimer = 0.0
     session.activeLockpick = null
@@ -414,6 +416,8 @@ fun applyLoadedSaveToSession(session: GameWorldSession, bundle: LoadedSaveBundle
             bundle.landmarkDiscoveredById[lm.id]?.let { lm.discovered = it }
         }
         val depletedMap = bundle.depletedNodesByBiome[zoneId] ?: emptyMap()
+        val pristineSet = bundle.pristineNodesByBiome[zoneId] ?: emptySet()
+        val knownSet = bundle.knownResourceNodesByBiome[zoneId] ?: emptySet()
         val activeIter = zone.nodes.iterator()
         while (activeIter.hasNext()) {
             val n = activeIter.next()
@@ -426,6 +430,12 @@ fun applyLoadedSaveToSession(session: GameWorldSession, bundle: LoadedSaveBundle
                 n.hp = 0.0
                 n.respawnTimer = savedTimer
                 n.isPristine = false
+            } else if (isGatherableResourceKind(n.kind)) {
+                if (bundle.hasResourceBonusState && n.id in knownSet) {
+                    n.isPristine = n.id in pristineSet
+                } else {
+                    rollPristineOnRespawn(n, bundle.player)
+                }
             }
         }
     }

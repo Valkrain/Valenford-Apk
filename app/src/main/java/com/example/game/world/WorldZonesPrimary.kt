@@ -23,10 +23,11 @@ internal fun generateValenfordZone(rng: SeededRng): ZoneData {
         }
     }
 
-    carveWindingRoad(tiles, 190, 174, 190, 9, 0.5)
-    carveWindingRoad(tiles, 206, 190, 371, 190, 1.3)
-    carveWindingRoad(tiles, 190, 220, 190, 371, 2.1)
-    carveWindingRoad(tiles, 159, 190, 46, 190, 2.9)
+    val roadMask = BooleanArray(MAP_SIZE * MAP_SIZE)
+    carveWindingRoad(tiles, 190, 174, 190, 9, 0.5, roadMask = roadMask)
+    carveWindingRoad(tiles, 206, 190, 371, 190, 1.3, roadMask = roadMask)
+    carveWindingRoad(tiles, 190, 220, 190, 371, 2.1, roadMask = roadMask)
+    carveWindingRoad(tiles, 159, 190, 46, 190, 2.9, roadMask = roadMask)
 
     for (y in 176..204) {
         for (x in 176..204) {
@@ -53,7 +54,7 @@ internal fun generateValenfordZone(rng: SeededRng): ZoneData {
     }
     addBorderWalls(tiles)
 
-    val z = ZoneBuilder(BiomeId.VALENFORD, tiles, biomes, rng)
+    val z = ZoneBuilder(BiomeId.VALENFORD, tiles, biomes, rng, roadMask = roadMask)
 
     z.addPortal(ZonePortal("portal_val_woods", BiomeId.VALENFORD, BiomeId.WOODS, "Whispering Woods", 190, 9, 190.0, 365.0, PortalDirection.N))
     z.addPortal(ZonePortal("portal_val_ironcrag", BiomeId.VALENFORD, BiomeId.IRONCRAG, "Ironcrag Foothills", 371, 190, 15.0, 190.0, PortalDirection.E))
@@ -130,8 +131,11 @@ internal fun generateValenfordZone(rng: SeededRng): ZoneData {
     // Yards & path connections for Tavern, Tannery, Silverwind Brook Angler Shack, and Minor Sites
     for (y in 209..216) for (x in 179..188) if (tiles[y][x] != TileType.WALL) tiles[y][x] = TileType.COBBLE
     for (y in 180..189) for (x in 163..172) if (tiles[y][x] != TileType.WALL) tiles[y][x] = TileType.COBBLE
-    for (y in 255..264) for (x in 158..166) if (tiles[y][x] != TileType.WATER) tiles[y][x] = TileType.DIRT
-    carveWindingRoad(tiles, 189, 220, 162, 260, 1.7)
+    for (y in 255..264) for (x in 158..166) {
+        if (tiles[y][x] != TileType.WATER) tiles[y][x] = TileType.DIRT
+        z.markRoadTile(x, y)
+    }
+    carveWindingRoad(tiles, 189, 220, 162, 260, 1.7, roadMask = roadMask)
     for (y in 209..216) for (x in 178..187) z.markOcc(x, y)
     for (y in 180..188) for (x in 162..170) z.markOcc(x, y)
     for (y in 255..263) for (x in 158..166) z.markOcc(x, y)
@@ -139,6 +143,7 @@ internal fun generateValenfordZone(rng: SeededRng): ZoneData {
         for (sy in (my - 3)..(my + 4)) for (sx in (mx - 3)..(mx + 3)) z.markOcc(sx, sy)
         for (sy in (my + 1)..(my + 3)) for (sx in (mx - 1)..(mx + 1)) {
             if (tiles[sy][sx] == TileType.GRASS) tiles[sy][sx] = TileType.DIRT
+            z.markRoadTile(sx, sy)
         }
     }
 
@@ -264,6 +269,8 @@ internal fun generateValenfordZone(rng: SeededRng): ZoneData {
         Landmark("lm_westfield", "Westfield Meadow", 52, 188, 14, BiomeId.VALENFORD, discovered = false),
     )
 
+    z.populateValenfordTownDecor()
+
     var count = 1
     for (i in 0 until 2400) {
         val x = floor(rng.next() * (MAP_SIZE - 10)).toInt() + 5
@@ -337,6 +344,7 @@ internal fun generateValenfordZone(rng: SeededRng): ZoneData {
         isElite = true, eliteId = "elite_aurelius_stag", eliteTitle = "Sovereign of the Outer Meadows",
     )
 
+    z.populateZoneInteriors(BiomeId.VALENFORD)
     return z.build()
 }
 
@@ -352,14 +360,15 @@ internal fun generateWoodsZone(rng: SeededRng): ZoneData {
         for (dy in 0..1) tiles[ry2 + dy][x] = TileType.WATER
     }
 
-    carveWindingRoad(tiles, 190, 371, 190, 56, 0.7)
-    carveWindingRoad(tiles, 190, 190, 371, 190, 1.4)
-    carveWindingRoad(tiles, 190, 190, 48, 190, 2.2)
-    carveWindingRoad(tiles, 254, 190, 371, 88, 3.0)
+    val roadMask = BooleanArray(MAP_SIZE * MAP_SIZE)
+    carveWindingRoad(tiles, 190, 371, 190, 56, 0.7, roadMask = roadMask)
+    carveWindingRoad(tiles, 190, 190, 371, 190, 1.4, roadMask = roadMask)
+    carveWindingRoad(tiles, 190, 190, 48, 190, 2.2, roadMask = roadMask)
+    carveWindingRoad(tiles, 254, 190, 371, 88, 3.0, roadMask = roadMask)
     carveSecretEnclosure(tiles, 62, 46, TileType.FOREST_FLOOR, PortalDirection.S)
     addBorderWalls(tiles)
 
-    val z = ZoneBuilder(BiomeId.WOODS, tiles, biomes, rng)
+    val z = ZoneBuilder(BiomeId.WOODS, tiles, biomes, rng, roadMask = roadMask)
 
     z.addPortal(ZonePortal("portal_woods_val", BiomeId.WOODS, BiomeId.VALENFORD, "Town of Valenford", 190, 371, 190.0, 15.0, PortalDirection.S))
     z.addPortal(ZonePortal("portal_woods_ironcrag", BiomeId.WOODS, BiomeId.IRONCRAG, "Ironcrag Foothills", 371, 190, 15.0, 96.0, PortalDirection.E))
@@ -478,6 +487,7 @@ internal fun generateWoodsZone(rng: SeededRng): ZoneData {
         for (sy in (my - 3)..(my + 4)) for (sx in (mx - 3)..(mx + 3)) z.markOcc(sx, sy)
         for (sy in (my + 1)..(my + 3)) for (sx in (mx - 1)..(mx + 1)) {
             if (tiles[sy][sx] == TileType.FOREST_FLOOR || tiles[sy][sx] == TileType.GRASS) tiles[sy][sx] = TileType.DIRT
+            z.markRoadTile(sx, sy)
         }
     }
 
@@ -517,6 +527,8 @@ internal fun generateWoodsZone(rng: SeededRng): ZoneData {
         Landmark("lm_mossbrook", "Mossbrook Crossing", 48, 188, 14, BiomeId.WOODS),
         Landmark("lm_secret_sylvan", "Sylvan Starlight Alcove", 62, 48, 9, BiomeId.WOODS, isSecret = true, interiorId = "interior_woods_secret"),
     )
+
+    z.populateWoodsOutpostDecor()
 
     var count = 1
     for (i in 0 until 6200) {
@@ -607,6 +619,7 @@ internal fun generateWoodsZone(rng: SeededRng): ZoneData {
         eliteId = "elite_woods_treant_stalker", eliteTitle = "Guardian of the Sylvan Waystone",
     )
 
+    z.populateZoneInteriors(BiomeId.WOODS)
     return z.build()
 }
 
@@ -615,11 +628,12 @@ internal fun generateIroncragZone(rng: SeededRng): ZoneData {
         if (r < 0.66) TileType.STONE else TileType.DIRT
     }
 
-    carveWindingRoad(tiles, 9, 190, 336, 190, 0.9)
-    carveWindingRoad(tiles, 9, 96, 190, 190, 1.7)
-    carveWindingRoad(tiles, 190, 190, 190, 9, 2.4)
-    carveWindingRoad(tiles, 190, 190, 190, 371, 3.1)
-    carveWindingRoad(tiles, 210, 190, 285, 136, 3.8)
+    val roadMask = BooleanArray(MAP_SIZE * MAP_SIZE)
+    carveWindingRoad(tiles, 9, 190, 336, 190, 0.9, roadMask = roadMask)
+    carveWindingRoad(tiles, 9, 96, 190, 190, 1.7, roadMask = roadMask)
+    carveWindingRoad(tiles, 190, 190, 190, 9, 2.4, roadMask = roadMask)
+    carveWindingRoad(tiles, 190, 190, 190, 371, 3.1, roadMask = roadMask)
+    carveWindingRoad(tiles, 210, 190, 285, 136, 3.8, roadMask = roadMask)
 
     for (x in 275..295) {
         if (abs(x - 285) > 2) {
@@ -639,7 +653,7 @@ internal fun generateIroncragZone(rng: SeededRng): ZoneData {
     carveSecretEnclosure(tiles, 60, 310, TileType.STONE, PortalDirection.E)
     addBorderWalls(tiles)
 
-    val z = ZoneBuilder(BiomeId.IRONCRAG, tiles, biomes, rng)
+    val z = ZoneBuilder(BiomeId.IRONCRAG, tiles, biomes, rng, roadMask = roadMask)
 
     z.addBuilding(BuildingPortal(
         id = "bldg_ironcrag_tower", name = "Eastern Watchtower", subtitle = "Highland Garrison",
@@ -740,6 +754,7 @@ internal fun generateIroncragZone(rng: SeededRng): ZoneData {
         for (sy in (my - 3)..(my + 4)) for (sx in (mx - 3)..(mx + 3)) z.markOcc(sx, sy)
         for (sy in (my + 1)..(my + 3)) for (sx in (mx - 1)..(mx + 1)) {
             if (tiles[sy][sx] == TileType.STONE) tiles[sy][sx] = TileType.DIRT
+            z.markRoadTile(sx, sy)
         }
     }
 
@@ -781,6 +796,8 @@ internal fun generateIroncragZone(rng: SeededRng): ZoneData {
         Landmark("lm_mithril_mine", "Collapsed Mithril Mineshaft", 108, 66, 14, BiomeId.IRONCRAG),
         Landmark("lm_secret_iron_vault", "Hidden Smuggler Vault", 60, 310, 9, BiomeId.IRONCRAG, isSecret = true, interiorId = "interior_ironcrag_secret"),
     )
+
+    z.populateIroncragOutpostDecor()
 
     var count = 1
     for (i in 0 until 5500) {
@@ -869,5 +886,6 @@ internal fun generateIroncragZone(rng: SeededRng): ZoneData {
         eliteId = "elite_ironcrag_quarry_warden", eliteTitle = "Awakened Quarry Automaton",
     )
 
+    z.populateZoneInteriors(BiomeId.IRONCRAG)
     return z.build()
 }

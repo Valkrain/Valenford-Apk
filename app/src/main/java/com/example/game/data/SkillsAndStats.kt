@@ -184,6 +184,44 @@ fun isResourceNodeKind(kind: NodeKind): Boolean = when (kind) {
     else -> false
 }
 
+fun isDecorativeNodeKind(kind: NodeKind): Boolean = when (kind) {
+    NodeKind.DECOR_WELL,
+    NodeKind.DECOR_FOUNTAIN,
+    NodeKind.DECOR_SIGNPOST,
+    NodeKind.DECOR_FLOWERBED,
+    NodeKind.DECOR_PLANTER,
+    NodeKind.DECOR_HEDGE,
+    NodeKind.DECOR_SHADE_TREE,
+    NodeKind.DECOR_BLOSSOM_TREE,
+    NodeKind.DECOR_BANNER,
+    NodeKind.DECOR_BENCH,
+    NodeKind.DECOR_BARRELS,
+    NodeKind.DECOR_TABLE,
+    NodeKind.DECOR_RACK_WEAPONS,
+    NodeKind.DECOR_ARMOR_STAND,
+    NodeKind.DECOR_BOOKCASE,
+    NodeKind.DECOR_CANDELABRA,
+    NodeKind.DECOR_PILLAR,
+    NodeKind.DECOR_BONES,
+    NodeKind.DECOR_RUBBLE,
+    NodeKind.DECOR_CRYSTAL,
+    NodeKind.DECOR_CAULDRON,
+    NodeKind.DECOR_RUG,
+    NodeKind.DECOR_SCONCE,
+    NodeKind.DECOR_PEW,
+    NodeKind.DECOR_CRATES -> true
+    else -> false
+}
+
+fun isWalkableDecorativeNodeKind(kind: NodeKind): Boolean = when (kind) {
+    NodeKind.DECOR_FLOWERBED,
+    NodeKind.DECOR_RUG,
+    NodeKind.DECOR_BONES,
+    NodeKind.DECOR_RUBBLE,
+    NodeKind.DECOR_SCONCE -> true
+    else -> false
+}
+
 fun getResourceGroup(kind: NodeKind): ResourceGroup? = when (kind) {
     NodeKind.TREE_OAK, NodeKind.TREE_YEW -> ResourceGroup.TREE
     NodeKind.ORE_COPPER, NodeKind.ORE_IRON, NodeKind.ORE_MITHRIL, NodeKind.ORE_OBSIDIAN -> ResourceGroup.ORE

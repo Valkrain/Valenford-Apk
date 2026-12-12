@@ -48,9 +48,9 @@ internal fun createMultiChamberDungeonMap(
 ): WorldMap {
     val width = DUNGEON_WIDTH
     val height = DUNGEON_HEIGHT
-    val floorTile = if (variant == DungeonVariant.CAVERN) TileType.STONE else TileType.RUINS_FLOOR
-    val accentTile = if (variant == DungeonVariant.CAVERN) TileType.DIRT else TileType.COBBLE
-    val sanctumTile = if (variant == DungeonVariant.CAVERN) TileType.COBBLE else TileType.CARPET
+    val floorTile = if (variant == DungeonVariant.CAVERN) TileType.MOSS_STONE else TileType.RUINS_FLOOR
+    val accentTile = if (variant == DungeonVariant.CAVERN) TileType.COBBLE else TileType.CHECKER_FLOOR
+    val sanctumTile = if (variant == DungeonVariant.CAVERN) TileType.MOSAIC_FLOOR else TileType.MOSAIC_FLOOR
 
     val tiles = Array(height) { Array(width) { TileType.WALL } }
     val biomes = Array(height) { Array(width) { biome } }
@@ -66,14 +66,16 @@ internal fun createMultiChamberDungeonMap(
     }
 
     // 1. Inner Sanctum Vault (North)
-    carveRect(7, 1, 17, 5, floorTile)
+    carveRect(7, 1, 17, 5, if (variant == DungeonVariant.CAVERN) TileType.STONE else TileType.CHECKER_FLOOR)
     carveRect(10, 2, 14, 4, sanctumTile)
     // Doorway from Boss Arena into Inner Sanctum
     tiles[6][12] = accentTile
 
     // 2. Boss Arena (Upper Center)
     carveRect(5, 7, 19, 13, floorTile)
+    carveRect(10, 8, 14, 12, if (variant == DungeonVariant.CAVERN) TileType.STONE else TileType.CHECKER_FLOOR)
     carveRect(11, 7, 13, 13, accentTile)
+    tiles[10][12] = sanctumTile
     // Doorway from Central Hall into Boss Arena
     tiles[14][12] = accentTile
 
@@ -84,11 +86,13 @@ internal fun createMultiChamberDungeonMap(
 
     // 4. West Puzzle Wing & Archway
     carveRect(4, 15, 8, 23, floorTile)
+    carveRect(5, 16, 7, 22, if (variant == DungeonVariant.CAVERN) TileType.STONE else TileType.RUINS_FLOOR)
     tiles[20][9] = accentTile
     tiles[21][9] = accentTile
 
     // 5. East Puzzle Wing & Archway
     carveRect(16, 15, 20, 23, floorTile)
+    carveRect(17, 16, 19, 22, if (variant == DungeonVariant.CAVERN) TileType.STONE else TileType.RUINS_FLOOR)
     tiles[20][15] = accentTile
     tiles[21][15] = accentTile
 

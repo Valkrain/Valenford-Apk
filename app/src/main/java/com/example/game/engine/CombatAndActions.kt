@@ -79,7 +79,7 @@ fun gainSkill(
         }
     }
 
-    callbacks?.onSkillTracked(skillId)
+    // Keep the player's explicitly pinned HUD skill locked; do not auto-switch on background XP.
 
     val prevMilestone = floor(prevVal / 10.0).toInt()
     val newMilestone = floor(newVal / 10.0).toInt()
@@ -812,7 +812,7 @@ fun harvestNode(
     callbacks: SimulationCallbacks? = null,
 ): Boolean {
     val p = session.player
-    if (node.respawnTimer > 0.0) return false
+    if (node.respawnTimer > 0.0 || isDecorativeNodeKind(node.kind)) return false
 
     if (node.kind == NodeKind.WAYSTONE) {
         if (node.id !in p.attunedWaystones) {
@@ -2370,9 +2370,10 @@ fun interactNearest(
         return
     }
 
-    // 5. Closest interactive WorldNode (exclude passive floor traps and already-opened gates/walls)
+    // 5. Closest interactive WorldNode (exclude passive floor traps, decorative scenery, and already-opened gates/walls)
     val node = findClosestNodeInRange(session, 2.6) {
-        it.kind != NodeKind.TRAP_SPIKE &&
+        !isDecorativeNodeKind(it.kind) &&
+            it.kind != NodeKind.TRAP_SPIKE &&
             it.kind != NodeKind.TRAP_DART &&
             it.kind != NodeKind.TRAP_FLAME &&
             !(it.kind == NodeKind.DUNGEON_GATE && it.unlocked) &&

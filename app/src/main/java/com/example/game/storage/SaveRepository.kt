@@ -24,6 +24,9 @@ data class LoadedSaveBundle(
     val landmarkDiscoveredById: Map<String, Boolean>,
     val openedChests: Set<String>,
     val depletedNodesByBiome: Map<BiomeId, Map<String, Double>>,
+    val hasResourceBonusState: Boolean = false,
+    val pristineNodesByBiome: Map<BiomeId, Set<String>> = emptyMap(),
+    val knownResourceNodesByBiome: Map<BiomeId, Set<String>> = emptyMap(),
     val groundLoot: MutableList<GroundLoot>,
     val timeOfDay: Double,
     val dayCount: Int,
@@ -198,15 +201,37 @@ object SaveRepository {
                 put("openedChests", JSONArray().apply {
                     for (cid in openedChests) put(cid)
                 })
+                val pristineByBiome = BIOME_ORDER.associateWith { StringBuilder(512) }
+                val knownByBiome = BIOME_ORDER.associateWith { StringBuilder(8192) }
                 put("depletedNodes", JSONArray().apply {
                     for (n in respawningNodes) {
-                        if (n.respawnTimer > 0.0 && isResourceNodeKind(n.kind)) {
+                        if (!isResourceNodeKind(n.kind)) continue
+                        knownByBiome[n.biome]?.let { sb ->
+                            if (sb.isNotEmpty()) sb.append(',')
+                            sb.append(n.id)
+                        }
+                        if (n.respawnTimer > 0.0) {
                             put(JSONObject().apply {
                                 put("id", n.id)
                                 put("biome", n.biome.wire)
                                 put("respawnTimer", (n.respawnTimer * 10.0).toInt() / 10.0)
                             })
+                        } else if (n.isPristine) {
+                            pristineByBiome[n.biome]?.let { sb ->
+                                if (sb.isNotEmpty()) sb.append(',')
+                                sb.append(n.id)
+                            }
                         }
+                    }
+                })
+                put("pristineNodesByBiome", JSONObject().apply {
+                    for (id in BIOME_ORDER) {
+                        put(id.wire, pristineByBiome[id]?.toString() ?: "")
+                    }
+                })
+                put("knownResourceNodesByBiome", JSONObject().apply {
+                    for (id in BIOME_ORDER) {
+                        put(id.wire, knownByBiome[id]?.toString() ?: "")
                     }
                 })
                 put("groundLoot", JSONArray().apply {
@@ -300,6 +325,32 @@ object SaveRepository {
                 }
             }
 
+            val hasResourceBonusState = isSeparatedSave &&
+                root.has("pristineNodesByBiome") &&
+                root.has("knownResourceNodesByBiome")
+            val pristineNodesByBiome = BIOME_ORDER.associateWith { HashSet<String>() }
+            val knownResourceNodesByBiome = BIOME_ORDER.associateWith { HashSet<String>() }
+            if (hasResourceBonusState) {
+                val pristineObj = root.optJSONObject("pristineNodesByBiome")
+                val knownObj = root.optJSONObject("knownResourceNodesByBiome")
+                for (id in BIOME_ORDER) {
+                    val pRaw = pristineObj?.optString(id.wire, "").orEmpty()
+                    if (pRaw.isNotEmpty()) {
+                        val pSet = pristineNodesByBiome.getValue(id)
+                        for (tok in pRaw.split(',')) {
+                            if (tok.isNotEmpty()) pSet.add(tok)
+                        }
+                    }
+                    val kRaw = knownObj?.optString(id.wire, "").orEmpty()
+                    if (kRaw.isNotEmpty()) {
+                        val kSet = knownResourceNodesByBiome.getValue(id)
+                        for (tok in kRaw.split(',')) {
+                            if (tok.isNotEmpty()) kSet.add(tok)
+                        }
+                    }
+                }
+            }
+
             val quests = createInitialQuests().toMutableList()
             val qArr = root.optJSONArray("quests")
             if (qArr != null) {
@@ -350,6 +401,9 @@ object SaveRepository {
                 landmarkDiscoveredById = landmarkMap,
                 openedChests = openedChests,
                 depletedNodesByBiome = depletedByBiome,
+                hasResourceBonusState = hasResourceBonusState,
+                pristineNodesByBiome = pristineNodesByBiome,
+                knownResourceNodesByBiome = knownResourceNodesByBiome,
                 groundLoot = groundLoot,
                 timeOfDay = root.optDouble("timeOfDay", 0.36).let { if (it.isFinite()) it else 0.36 },
                 dayCount = max(1, root.optInt("dayCount", 1)),

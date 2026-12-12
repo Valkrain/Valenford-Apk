@@ -30,6 +30,7 @@ import com.example.game.engine.GameWorldSession
 import com.example.game.engine.isoToWorldRot
 import com.example.game.engine.rotateGrid
 import com.example.game.engine.worldToIsoRot
+import com.example.game.model.BiomeId
 import com.example.game.model.BladeOilKind
 import com.example.game.model.BuffKind
 import com.example.game.model.BuildingPortal
@@ -562,6 +563,10 @@ fun WorldSceneCanvas(
                 val node = visibleNodes[nIdx]
                 if (node.respawnTimer > 0.0 ||
                     node.kind == NodeKind.HERB_PATCH ||
+                    node.kind == NodeKind.DECOR_FLOWERBED ||
+                    node.kind == NodeKind.DECOR_RUG ||
+                    node.kind == NodeKind.DECOR_BONES ||
+                    node.kind == NodeKind.DECOR_RUBBLE ||
                     node.kind == NodeKind.PRESSURE_PLATE ||
                     node.kind == NodeKind.TRAP_SPIKE ||
                     node.kind == NodeKind.TRAP_DART ||
@@ -621,6 +626,23 @@ fun WorldSceneCanvas(
                     node.kind == NodeKind.TREE_YEW ||
                     node.kind == NodeKind.HERB_PATCH) && !node.isPristine) ||
                     node.kind == NodeKind.REST_BED ||
+                    node.kind == NodeKind.DECOR_WELL ||
+                    node.kind == NodeKind.DECOR_SIGNPOST ||
+                    node.kind == NodeKind.DECOR_PLANTER ||
+                    node.kind == NodeKind.DECOR_HEDGE ||
+                    node.kind == NodeKind.DECOR_SHADE_TREE ||
+                    node.kind == NodeKind.DECOR_BENCH ||
+                    node.kind == NodeKind.DECOR_BARRELS ||
+                    node.kind == NodeKind.DECOR_TABLE ||
+                    node.kind == NodeKind.DECOR_RACK_WEAPONS ||
+                    node.kind == NodeKind.DECOR_ARMOR_STAND ||
+                    node.kind == NodeKind.DECOR_BOOKCASE ||
+                    node.kind == NodeKind.DECOR_PILLAR ||
+                    node.kind == NodeKind.DECOR_BONES ||
+                    node.kind == NodeKind.DECOR_RUBBLE ||
+                    node.kind == NodeKind.DECOR_RUG ||
+                    node.kind == NodeKind.DECOR_PEW ||
+                    node.kind == NodeKind.DECOR_CRATES ||
                     (node.kind == NodeKind.LANTERN && darkness <= 0.08f && node.interiorId == null) ||
                     (node.kind == NodeKind.CRACKED_WALL && node.unlocked)
                 ) continue
@@ -1063,6 +1085,29 @@ fun WorldSceneCanvas(
                             }
                         }
                         NodeKind.TREASURE_CHEST -> if (node.relicLootId != null) drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -14f), 88f * haloScale, 253, 224, 71, 0.24f + darkness * 0.20f)
+                        NodeKind.DECOR_SCONCE -> {
+                            val iid = node.interiorId.orEmpty()
+                            val (sr, sg, sb) = when {
+                                iid.contains("ruins") || iid.contains("catacombs") || iid.contains("chapel") -> Triple(192, 132, 252)
+                                iid.contains("coast") || iid.contains("secret") -> Triple(56, 189, 248)
+                                else -> Triple(255, 178, 86)
+                            }
+                            drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -28f), 108f * haloScale, sr, sg, sb, 0.20f + darkness * 0.24f)
+                        }
+                        NodeKind.DECOR_CANDELABRA -> drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -30f), 96f * haloScale, 255, 206, 112, 0.18f + darkness * 0.22f)
+                        NodeKind.DECOR_CRYSTAL -> {
+                            val (cr, cg, cb) = when (node.biome) {
+                                BiomeId.WOODS -> Triple(52, 211, 153)
+                                BiomeId.CALDERA -> Triple(251, 146, 60)
+                                BiomeId.RUINS -> Triple(192, 132, 252)
+                                else -> Triple(56, 189, 248)
+                            }
+                            drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -16f), 88f * haloScale, cr, cg, cb, 0.18f + darkness * 0.20f)
+                        }
+                        NodeKind.DECOR_CAULDRON -> {
+                            val (cr, cg, cb) = if (node.biome == BiomeId.CALDERA) Triple(251, 146, 60) else Triple(52, 211, 153)
+                            drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -14f), 82f * haloScale, cr, cg, cb, 0.18f + darkness * 0.18f)
+                        }
                         else -> {}
                     }
                     if (node.isPristine) {
@@ -1221,6 +1266,35 @@ fun WorldSceneCanvas(
                                 drawRadialLight(lCanvas, nx, ny + 12f * lightScale, 68f * lightScale, 74, 222, 128, 0.46f)
                             }
                         }
+                        NodeKind.DECOR_SCONCE -> {
+                            val iid = node.interiorId.orEmpty()
+                            val flk = 1f + sin(time * 10.4f + node.x.toFloat() * 1.7f + node.y.toFloat()) * 0.055f
+                            val (sr, sg, sb) = when {
+                                iid.contains("ruins") || iid.contains("catacombs") || iid.contains("chapel") -> Triple(192, 132, 252)
+                                iid.contains("coast") || iid.contains("secret") -> Triple(56, 189, 248)
+                                else -> Triple(255, 178, 86)
+                            }
+                            drawRadialLight(lCanvas, nx, ny - 10f * lightScale, 118f * lightScale * flk, sr, sg, sb, 0.36f + darkness * 0.56f)
+                        }
+                        NodeKind.DECOR_CANDELABRA -> {
+                            val flk = 1f + cos(time * 9.2f + node.x.toFloat() + node.y.toFloat()) * 0.045f
+                            drawRadialLight(lCanvas, nx, ny - 12f * lightScale, 108f * lightScale * flk, 255, 206, 112, 0.34f + darkness * 0.52f)
+                        }
+                        NodeKind.DECOR_CRYSTAL -> {
+                            val pulse = 0.84f + 0.16f * sin(time * 3.4f + node.x.toFloat())
+                            val (cr, cg, cb) = when (node.biome) {
+                                BiomeId.WOODS -> Triple(52, 211, 153)
+                                BiomeId.CALDERA -> Triple(251, 146, 60)
+                                BiomeId.RUINS -> Triple(192, 132, 252)
+                                else -> Triple(56, 189, 248)
+                            }
+                            drawRadialLight(lCanvas, nx, ny + 4f * lightScale, 92f * lightScale * pulse, cr, cg, cb, 0.34f + darkness * 0.44f)
+                        }
+                        NodeKind.DECOR_CAULDRON -> {
+                            val flk = 0.88f + 0.12f * sin(time * 6.5f + node.x.toFloat())
+                            val (cr, cg, cb) = if (node.biome == BiomeId.CALDERA) Triple(251, 146, 60) else Triple(52, 211, 153)
+                            drawRadialLight(lCanvas, nx, ny + 5f * lightScale, 84f * lightScale * flk, cr, cg, cb, 0.32f + darkness * 0.40f)
+                        }
                         else -> {}
                     }
                     if (node.isPristine) {
@@ -1309,7 +1383,14 @@ fun WorldSceneCanvas(
                     if (node.x < minX - 2 || node.x > maxX + 2 || node.y < minY - 2 || node.y > maxY + 2) continue
                     val isFlameActive = node.kind == NodeKind.TRAP_FLAME && getTrapPhase(node, session.worldTimeSec) == TrapPhase.ACTIVE
                     val isOpenGateBeacon = node.kind == NodeKind.DUNGEON_GATE && node.unlocked
-                    if (node.kind == NodeKind.LANTERN || node.kind == NodeKind.ANVIL_FORGE || node.kind == NodeKind.COOKING_HEARTH || isFlameActive || isOpenGateBeacon) {
+                    if (node.kind == NodeKind.LANTERN ||
+                        node.kind == NodeKind.ANVIL_FORGE ||
+                        node.kind == NodeKind.COOKING_HEARTH ||
+                        node.kind == NodeKind.DECOR_SCONCE ||
+                        node.kind == NodeKind.DECOR_CANDELABRA ||
+                        isFlameActive ||
+                        isOpenGateBeacon
+                    ) {
                         val (nx, ny) = entityIsoF(node.x, node.y)
                         val lx = if (node.kind == NodeKind.ANVIL_FORGE) nx - 10f else nx
                         val ly = ny - (when (node.kind) {
@@ -1317,11 +1398,14 @@ fun WorldSceneCanvas(
                             NodeKind.COOKING_HEARTH -> 12f
                             NodeKind.TRAP_FLAME -> 16f
                             NodeKind.DUNGEON_GATE -> 35f
+                            NodeKind.DECOR_CANDELABRA -> 36f
+                            NodeKind.DECOR_SCONCE -> 32f
                             else -> 33f
                         })
                         val r = when {
                             isFlameActive -> 46f
-                            node.kind == NodeKind.LANTERN -> 38f
+                            node.kind == NodeKind.LANTERN || node.kind == NodeKind.DECOR_SCONCE -> 36f
+                            node.kind == NodeKind.DECOR_CANDELABRA -> 32f
                             else -> 42f
                         }
                         PixelPaints.tmpRectF.set(lx - r, ly - r, lx + r, ly + r)
@@ -1347,7 +1431,45 @@ fun WorldSceneCanvas(
             }
             canvas.restore()
 
-            // 8. Dynamic Weather Overlay (outdoors)
+            // 8. Dynamic Weather Overlay (outdoors) or Atmospheric Motes (indoors)
+            if (activeBuilding != null && !p.isDead) {
+                val bKind = activeBuilding.kind
+                val iid = activeBuilding.interiorId
+                val fw = width.toFloat().coerceAtLeast(1f)
+                val fh = height.toFloat().coerceAtLeast(1f)
+                val isForgeAir = bKind == com.example.game.model.BuildingKind.SMITHY ||
+                    bKind == com.example.game.model.BuildingKind.CALDERA_HUT ||
+                    iid.contains("caldera") ||
+                    iid.contains("crucible")
+                val isMysticAir = bKind == com.example.game.model.BuildingKind.APOTHECARY ||
+                    bKind == com.example.game.model.BuildingKind.SECRET_SANCTUM ||
+                    iid.contains("secret") ||
+                    iid.contains("sanctum") ||
+                    iid.contains("woods")
+                val isCryptAir = activeBuilding.isDungeon ||
+                    bKind == com.example.game.model.BuildingKind.DUNGEON_CRYPT ||
+                    bKind == com.example.game.model.BuildingKind.CAVE_GROTTO ||
+                    bKind == com.example.game.model.BuildingKind.STONE_RUIN ||
+                    iid.contains("ruins")
+                val moteCount = if (isForgeAir || isCryptAir) 26 else 20
+                for (i in 0 until moteCount) {
+                    val speedX = 10f + (i % 5) * 4f
+                    val speedY = if (isForgeAir) -(22f + (i % 4) * 9f) else (6f + (i % 4) * 3.5f)
+                    val mx = (((i * 211f + time * speedX + sin(time * 0.9f + i) * 24f) % fw) + fw) % fw
+                    val my = (((i * 157f + time * speedY + cos(time * 0.7f + i * 1.3f) * 14f) % fh) + fh) % fh
+                    val pulse = (0.35f + 0.45f * sin(time * (if (isForgeAir) 4.2f else 1.8f) + i * 1.7f)).coerceIn(0.12f, 0.78f)
+                    val sz = if (i % 4 == 0) 3f else 2f
+                    PixelPaints.fill.color = when {
+                        isForgeAir -> Color.argb((pulse * 195).roundToInt(), 251, 146 + (i % 3) * 30, 60)
+                        isMysticAir -> Color.argb((pulse * 155).roundToInt(), 110 + (i % 3) * 40, 231, 183)
+                        isCryptAir -> Color.argb((pulse * 145).roundToInt(), 196, 181, 253)
+                        else -> Color.argb((pulse * 130).roundToInt(), 253, 230, 138)
+                    }
+                    val rx = mx.roundToInt().toFloat()
+                    val ry = my.roundToInt().toFloat()
+                    canvas.drawRect(rx, ry, rx + sz, ry + sz, PixelPaints.fill)
+                }
+            }
             val weather = if (activeBuilding == null) session.weather else WeatherKind.CLEAR
             if (weather != WeatherKind.CLEAR && !p.isDead) {
                 when (weather) {

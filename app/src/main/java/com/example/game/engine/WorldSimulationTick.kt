@@ -1047,11 +1047,20 @@ fun stepSimulation(
         for (zId in BIOME_ORDER) {
             if (zId == session.currentZone) continue
             val oz = session.world.getValue(zId)
+            var ozNodesDirty = false
             for (n in oz.nodes) {
                 if (n.respawnTimer > 0.0 && n.kind != NodeKind.TREASURE_CHEST && n.kind != NodeKind.SUPPLY_CHEST) {
                     n.respawnTimer = max(0.0, n.respawnTimer - elapsed)
-                    if (n.respawnTimer <= 0.0) n.hp = n.maxHp
+                    if (n.respawnTimer <= 0.0) {
+                        n.respawnTimer = 0.0
+                        n.hp = n.maxHp
+                        rollPristineOnRespawn(n, p)
+                        ozNodesDirty = true
+                    }
                 }
+            }
+            if (ozNodesDirty && (session.partitions.containsKey(zId) || session.blockedOverworldGrids.containsKey(zId))) {
+                session.rebuildPartition(zId)
             }
             for (en in oz.enemies) {
                 if (en.dead) {

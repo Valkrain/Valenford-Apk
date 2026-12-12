@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -25,6 +26,7 @@ import kotlin.math.floor
 @Composable
 fun TrackedSkillPanelContent(
     trackedSkill: SkillId,
+    trackedLevel: Double,
     skills: Map<SkillId, Double>,
     onSelectSkill: (SkillId) -> Unit,
     modifier: Modifier = Modifier,
@@ -32,7 +34,7 @@ fun TrackedSkillPanelContent(
     val t = LocalUiTokens.current
     var menuExpanded by remember { mutableStateOf(false) }
 
-    val level = skills[trackedSkill] ?: 0.0
+    val level = trackedLevel
     val rank = getSkillRankInfo(level)
     val fracToNextWhole = (level - floor(level)).toFloat().coerceIn(0f, 1f)
     val idx = SKILLS.indexOfFirst { it.id == trackedSkill }.coerceAtLeast(0)
@@ -69,8 +71,14 @@ fun TrackedSkillPanelContent(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
+                        Icon(
+                            Icons.Default.Lock,
+                            contentDescription = "Skill tracker pinned",
+                            tint = t.accentText.copy(alpha = 0.85f),
+                            modifier = Modifier.size(11.dp),
+                        )
                         Text(
                             text = getSkillDisplayName(trackedSkill),
                             color = t.textPrimary,

@@ -23,9 +23,10 @@ internal fun generateCoastZone(rng: SeededRng): ZoneData {
         for (dy in -1..1) tiles[ry + dy][x] = TileType.WATER
     }
 
-    carveWindingRoad(tiles, 190, 9, 190, 272, 1.1)
-    carveWindingRoad(tiles, 190, 190, 371, 190, 1.9)
-    carveWindingRoad(tiles, 190, 252, 48, 252, 2.5, TileType.SAND)
+    val roadMask = BooleanArray(MAP_SIZE * MAP_SIZE)
+    carveWindingRoad(tiles, 190, 9, 190, 272, 1.1, roadMask = roadMask)
+    carveWindingRoad(tiles, 190, 190, 371, 190, 1.9, roadMask = roadMask)
+    carveWindingRoad(tiles, 190, 252, 48, 252, 2.5, TileType.SAND, roadMask = roadMask)
     for (y in 266..328) {
         tiles[y][189] = TileType.BRIDGE
         tiles[y][190] = TileType.BRIDGE
@@ -33,7 +34,7 @@ internal fun generateCoastZone(rng: SeededRng): ZoneData {
     carveSecretEnclosure(tiles, 336, 224, TileType.SAND, PortalDirection.W)
     addBorderWalls(tiles)
 
-    val z = ZoneBuilder(BiomeId.COAST, tiles, biomes, rng)
+    val z = ZoneBuilder(BiomeId.COAST, tiles, biomes, rng, roadMask = roadMask)
 
     z.addPortal(ZonePortal("portal_coast_val", BiomeId.COAST, BiomeId.VALENFORD, "Town of Valenford", 190, 9, 190.0, 365.0, PortalDirection.N))
     z.addPortal(ZonePortal("portal_coast_ruins", BiomeId.COAST, BiomeId.RUINS, "Haunted Ruins", 371, 190, 15.0, 190.0, PortalDirection.E))
@@ -146,6 +147,7 @@ internal fun generateCoastZone(rng: SeededRng): ZoneData {
         for (sy in (my - 3)..(my + 4)) for (sx in (mx - 3)..(mx + 3)) z.markOcc(sx, sy)
         for (sy in (my + 1)..(my + 3)) for (sx in (mx - 1)..(mx + 1)) {
             if (tiles[sy][sx] == TileType.GRASS) tiles[sy][sx] = TileType.DIRT
+            z.markRoadTile(sx, sy)
         }
     }
 
@@ -182,6 +184,8 @@ internal fun generateCoastZone(rng: SeededRng): ZoneData {
         Landmark("lm_sea_cavern", "Sunken Sea-Cavern", 64, 212, 14, BiomeId.COAST),
         Landmark("lm_secret_tidepool", "Tidecaller's Hidden Grotto", 336, 224, 9, BiomeId.COAST, isSecret = true, interiorId = "interior_coast_secret"),
     )
+
+    z.populateCoastOutpostDecor()
 
     var count = 1
     for (i in 0 until 4200) {
@@ -257,6 +261,7 @@ internal fun generateCoastZone(rng: SeededRng): ZoneData {
         wanderRadius = 4.5, isElite = true, eliteId = "elite_razortide_drake", eliteTitle = "Scourge of the Sunken Shoals",
     )
 
+    z.populateZoneInteriors(BiomeId.COAST)
     return z.build()
 }
 
@@ -265,14 +270,15 @@ internal fun generateCalderaZone(rng: SeededRng): ZoneData {
         if (r < 0.72) TileType.RUINS_FLOOR else TileType.STONE
     }
 
-    carveWindingRoad(tiles, 190, 371, 190, 184, 1.2)
-    carveWindingRoad(tiles, 9, 190, 190, 184, 2.3)
-    carveWindingRoad(tiles, 190, 184, 306, 82, 3.4)
+    val roadMask = BooleanArray(MAP_SIZE * MAP_SIZE)
+    carveWindingRoad(tiles, 190, 371, 190, 184, 1.2, roadMask = roadMask)
+    carveWindingRoad(tiles, 9, 190, 190, 184, 2.3, roadMask = roadMask)
+    carveWindingRoad(tiles, 190, 184, 306, 82, 3.4, roadMask = roadMask)
     for (y in 196..199) for (x in 174..177) tiles[y][x] = TileType.WATER
     carveSecretEnclosure(tiles, 72, 296, TileType.RUINS_FLOOR, PortalDirection.N)
     addBorderWalls(tiles)
 
-    val z = ZoneBuilder(BiomeId.CALDERA, tiles, biomes, rng)
+    val z = ZoneBuilder(BiomeId.CALDERA, tiles, biomes, rng, roadMask = roadMask)
 
     z.addPortal(ZonePortal("portal_cal_iron", BiomeId.CALDERA, BiomeId.IRONCRAG, "Ironcrag Foothills", 190, 371, 190.0, 15.0, PortalDirection.S))
     z.addPortal(ZonePortal("portal_cal_woods", BiomeId.CALDERA, BiomeId.WOODS, "Whispering Woods", 9, 190, 365.0, 88.0, PortalDirection.W))
@@ -414,6 +420,8 @@ internal fun generateCalderaZone(rng: SeededRng): ZoneData {
         Landmark("lm_secret_caldera", "Cinderheart Hollow", 72, 296, 9, BiomeId.CALDERA, isSecret = true, interiorId = "interior_caldera_secret"),
     )
 
+    z.populateCalderaOutpostDecor()
+
     var count = 1
     for (i in 0 until 5000) {
         val x = floor(rng.next() * (MAP_SIZE - 10)).toInt() + 5
@@ -468,6 +476,7 @@ internal fun generateCalderaZone(rng: SeededRng): ZoneData {
         wanderRadius = 4.5, isElite = true, eliteId = "elite_ignis_wyvern", eliteTitle = "Winged Sovereign of the Rim",
     )
 
+    z.populateZoneInteriors(BiomeId.CALDERA)
     return z.build()
 }
 
@@ -476,9 +485,10 @@ internal fun generateRuinsZone(rng: SeededRng): ZoneData {
         if (r < 0.64) TileType.RUINS_FLOOR else TileType.STONE
     }
 
-    carveWindingRoad(tiles, 190, 9, 190, 174, 0.8)
-    carveWindingRoad(tiles, 9, 190, 174, 190, 1.6)
-    carveWindingRoad(tiles, 190, 206, 92, 286, 2.6)
+    val roadMask = BooleanArray(MAP_SIZE * MAP_SIZE)
+    carveWindingRoad(tiles, 190, 9, 190, 174, 0.8, roadMask = roadMask)
+    carveWindingRoad(tiles, 9, 190, 174, 190, 1.6, roadMask = roadMask)
+    carveWindingRoad(tiles, 190, 206, 92, 286, 2.6, roadMask = roadMask)
 
     for (x in 174..206) {
         if (abs(x - 190) > 2) {
@@ -497,7 +507,7 @@ internal fun generateRuinsZone(rng: SeededRng): ZoneData {
     carveSecretEnclosure(tiles, 318, 64, TileType.RUINS_FLOOR, PortalDirection.S)
     addBorderWalls(tiles)
 
-    val z = ZoneBuilder(BiomeId.RUINS, tiles, biomes, rng)
+    val z = ZoneBuilder(BiomeId.RUINS, tiles, biomes, rng, roadMask = roadMask)
 
     z.addPortal(ZonePortal("portal_ruins_iron", BiomeId.RUINS, BiomeId.IRONCRAG, "Ironcrag Foothills", 190, 9, 190.0, 365.0, PortalDirection.N))
     z.addPortal(ZonePortal("portal_ruins_coast", BiomeId.RUINS, BiomeId.COAST, "Sunlit Coast", 9, 190, 365.0, 190.0, PortalDirection.W))
@@ -648,6 +658,8 @@ internal fun generateRuinsZone(rng: SeededRng): ZoneData {
         Landmark("lm_secret_ossuary", "Sunken Ossuary Vault", 318, 64, 9, BiomeId.RUINS, isSecret = true, interiorId = "interior_ruins_secret"),
     )
 
+    z.populateRuinsOutpostDecor()
+
     var count = 1
     for (i in 0 until 2800) {
         val x = floor(rng.next() * (MAP_SIZE - 10)).toInt() + 5
@@ -715,6 +727,7 @@ internal fun generateRuinsZone(rng: SeededRng): ZoneData {
         eliteId = "elite_ruins_bell_wraith", eliteTitle = "Haunting Spirit of the Shattered Belfry",
     )
 
+    z.populateZoneInteriors(BiomeId.RUINS)
     return z.build()
 }
 

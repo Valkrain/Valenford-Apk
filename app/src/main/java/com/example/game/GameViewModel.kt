@@ -88,6 +88,7 @@ data class GameUiSnapshot(
     val activeLoreBookId: String? = null,
     val activeHouseStation: HouseStationKind? = null,
     val trackedSkill: SkillId = SkillId.SWORDSMANSHIP,
+    val trackedSkillLevel: Double = 0.0,
     val hasSavedGame: Boolean = false,
     val proximity: ProximitySnapshot = ProximitySnapshot(),
     val autoMarchActive: Boolean = false,
@@ -297,10 +298,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         override fun onSkillTracked(skillId: SkillId) {
-            if (trackedSkill != skillId) {
-                trackedSkill = skillId
-                SaveRepository.saveTrackedSkill(appContext, skillId)
-            }
+            // Skill tracker stays locked to the player's chosen skill until explicitly changed.
         }
 
         override fun onSaveRequested(silent: Boolean) {
@@ -784,9 +782,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
-        // 3. Tap Node -> Harvest/Interact if close else walk there
+        // 3. Tap Node -> Harvest/Interact if close else walk there (decorative town scenery is purely non-interactive)
         val tappedNode = session.getActiveNodes()
-            .filter { it.respawnTimer <= 0.0 && hypot(it.x - wx, it.y - wy) <= 1.4 }
+            .filter { it.respawnTimer <= 0.0 && !isDecorativeNodeKind(it.kind) && hypot(it.x - wx, it.y - wy) <= 1.4 }
             .minByOrNull { hypot(it.x - wx, it.y - wy) }
         if (tappedNode != null) {
             if (hypot(tappedNode.x - p.x, tappedNode.y - p.y) <= 2.6) {
@@ -1583,6 +1581,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             activeLoreBookId = activeLoreBookId,
             activeHouseStation = activeHouseStation,
             trackedSkill = trackedSkill,
+            trackedSkillLevel = p.skills[trackedSkill] ?: 0.0,
             hasSavedGame = hasSavedGame,
             proximity = lastProximity,
             autoMarchActive = session.autoMarchActive,
