@@ -90,6 +90,9 @@ fun gainSkill(
         setStatus(session, "Skill Milestone! ${getSkillDisplayName(skillId)} reached ${newVal.toInt()}.0 (${rank.current.title}).")
         awardFame(session, 5, "Mastering ${getSkillDisplayName(skillId)}")
     }
+    if (skillId in setOf(SkillId.BLACKSMITHING, SkillId.TAILORING, SkillId.ALCHEMY, SkillId.TINKERING, SkillId.RUNECRAFT)) {
+        syncCraftingMilestonePerks(session)
+    }
 }
 
 fun awardFame(session: GameWorldSession, amount: Int, reason: String? = null) {
@@ -606,6 +609,9 @@ fun handleEnemyDeath(
     onDungeonBossDefeated(session, en)
     onTreasureGuardianSlain(session, en, callbacks)
     triggerOnKillSetProcs(session, en, callbacks)
+    if ((en.isBoss || en.isElite) && Random.nextDouble() < 0.24) {
+        tryUnlockRareBlueprint(session, en.name)
+    }
     spawnParticles(session, en.x, en.y, "#f59e0b", 10, 2.4)
 }
 
@@ -795,11 +801,15 @@ fun interactWithNpc(
         setStatus(session, "${npc.name} tends your wounds and restores Health, Mana, Stamina & Survival!")
     }
 
+    if (npc.questId != null) {
+        callbacks?.onOpenDialogue(npc)
+        return
+    }
     if (npc.opensForge) {
         callbacks?.onOpenForge()
         return
     }
-    if (npc.opensMarket != null && npc.questId == null && npc.id != "npc_mira") {
+    if (npc.opensMarket != null && npc.id != "npc_mira" && !npc.id.startsWith("traveler_")) {
         callbacks?.onOpenMarket(npc)
         return
     }
@@ -1041,34 +1051,13 @@ fun harvestNode(
             return true
         }
 
-        // Regional & Minor Ruin Shrine Blessings
-        p.hp = min(p.maxHp, p.hp + p.maxHp * 0.28)
-        p.mp = min(p.maxMp, p.mp + p.maxMp * 0.35)
-        p.stamina = min(p.maxStamina, p.stamina + p.maxStamina * 0.35)
-        val (buffKind, buffLabel, colorHex, summaryText) = when (node.biome) {
-            BiomeId.WOODS -> listOf(BuffKind.SHRINE_SYLVAN, "Sylvan Waystone Grace", "#34d399", "+14% Speed, +8% Crit, +MP Regen (5m)")
-            BiomeId.COAST -> listOf(BuffKind.SHRINE_TIDEWARD, "Tideward Mariner's Grace", "#38bdf8", "+18% Cold Res, +18% Harvest/Loot Luck, +Stam Regen (5m)")
-            BiomeId.CALDERA -> listOf(BuffKind.SHRINE_CRUCIBLE, "Dwarven Crucible Vow", "#fb923c", "+22% Fire Res, +16% Melee Dmg, +8 DEF (5m)")
-            else -> listOf(BuffKind.SHRINE_SANCTIFIED, "Sanctified Light Ward", "#c084fc", "+22% Magic Dmg, +10 DEF, +MP Regen (5m)")
+        if (node.id.startsWith("lore_shrine_")) {
+            interactWithLoreShrine(session, node, callbacks)
+            return true
         }
-        val bKind = buffKind as BuffKind
-        val bLabel = buffLabel as String
-        val bColor = colorHex as String
-        val bSummary = summaryText as String
-        p.activeBuffs.removeAll { it.kind == bKind }
-        p.activeBuffs += TimedBuff(
-            id = "buff_${bKind.name.lowercase()}",
-            kind = bKind,
-            label = bLabel,
-            color = bColor,
-            remainingSec = 300.0,
-            durationSec = 300.0,
-            summary = bSummary,
-        )
-        sfx.heal()
-        spawnParticles(session, node.x, node.y, bColor, 16, 2.8)
-        spawnFloatingText(session, node.x, node.y - 1.35, "Blessed: $bLabel!", bColor, 1.85)
-        setStatus(session, "${node.name} restored vitals and granted $bLabel ($bSummary)!")
+
+        // Regional & Minor Ruin Shrine Blessings
+        applyRegionalShrineBlessing(session, node.biome, node.name)
         return true
     }
 
@@ -1266,6 +1255,9 @@ fun lootTreasureChestNode(
     spawnParticles(session, node.x, node.y, "#fbbf24", 14, 2.8)
     spawnFloatingText(session, node.x, node.y - 1.2, "+${goldDrop}g & ${lootItem.name}!", "#fbbf24", 1.7)
     awardFame(session, if (node.isTownOwned) 2 else 5 * tier, "opening ${node.name}")
+    if (!node.isTownOwned && tier >= 2 && Random.nextDouble() < 0.22) {
+        tryUnlockRareBlueprint(session, node.name)
+    }
     setStatus(session, "Looted ${node.name}: +${goldDrop}g, ${lootItem.quantity}x ${lootItem.name}$extraSummary!")
 }
 
@@ -1356,10 +1348,11 @@ fun performMeleeAttack(
 
     val buffs = getEffectiveBuffModifiers(p.activeBuffs, getDayPhaseInfo(session.timeOfDay).darkness > 0.35)
     val setBonuses = getEffectiveSetBonuses(p)
+    val augTotals = getPlayerEquippedAugmentTotals(p)
     p.actionKind = if (isRiposte) ActionKind.POWER else ActionKind.MELEE
     p.attackTimer = 0.26
     p.actionDuration = 0.26
-    val spdMod = ((wep?.speedMod ?: 1.0) * stanceMods.speedMult * buffs.attackSpeedMult * setBonuses.attackSpeedMult).coerceIn(0.65, 1.85)
+    val spdMod = ((wep?.speedMod ?: 1.0) * stanceMods.speedMult * buffs.attackSpeedMult * setBonuses.attackSpeedMult * (1.0 + augTotals.speedBonus)).coerceIn(0.65, 1.95)
     p.attackCooldown = (0.43 * encumbrance.attackCooldownMult) / spdMod
     sfx.swing(0f)
 
@@ -1372,9 +1365,9 @@ fun performMeleeAttack(
         .sumOf { ((it.damage ?: 0) * getItemEffectiveMultiplier(it)).roundToInt() }
     val activeCompBonus = getCombinedCompanionPlayerBonuses(getActiveCompanions(p))
     val riposteMult = if (isRiposte) 1.85 else 1.0
-    val rawBase = (wepRoll + offParryDmg + ringAccDmg + activeCompBonus.damageBonus + swordSkill * 0.25 + tacticsSkill * 0.12) *
+    val rawBase = (wepRoll + offParryDmg + ringAccDmg + augTotals.damageBonus + activeCompBonus.damageBonus + swordSkill * 0.25 + tacticsSkill * 0.12) *
         getItemEffectiveMultiplier(wep) * buffs.dmgMult * setBonuses.dmgMult * stanceMods.dmgMult * riposteMult
-    val critChance = 0.08 + (wep?.critBonus ?: 0.0) + stanceMods.critBonus + swordSkill * 0.002 + buffs.critBonus + setBonuses.critBonus + activeCompBonus.critBonus
+    val critChance = 0.08 + (wep?.critBonus ?: 0.0) + augTotals.critBonus + stanceMods.critBonus + swordSkill * 0.002 + buffs.critBonus + setBonuses.critBonus + activeCompBonus.critBonus
     val isCrit = isRiposte || Random.nextDouble() < critChance
     val armorBreak = isRiposte || stanceMods.armorBreak || arch == ItemArchetype.WARHAMMER
 
@@ -1554,7 +1547,8 @@ fun performArcaneBolt(
                 return
             }
         }
-        val saveChance = getEffectiveFocusReagentSave(spell, p)
+        val rcSaveBonus = if ((p.skills[SkillId.RUNECRAFT] ?: 0.0) >= 75.0) 0.15 else 0.0
+        val saveChance = min(0.75, getEffectiveFocusReagentSave(spell, p) + rcSaveBonus)
         if (Random.nextDouble() >= saveChance) {
             for (req in spell.castReagents) {
                 consumeInventoryQty(p, req.templateId, req.quantity)
@@ -1565,8 +1559,9 @@ fun performArcaneBolt(
     p.mp -= manaCost
     val buffs = getEffectiveBuffModifiers(p.activeBuffs, getDayPhaseInfo(session.timeOfDay).darkness > 0.35)
     val setBonuses = getEffectiveSetBonuses(p)
+    val augTotals = getPlayerEquippedAugmentTotals(p)
     val basePower = (getSpellPower(spell, p) * buffs.spellMult * setBonuses.spellMult)
-    val isSpellCrit = Random.nextDouble() < (getEffectiveSpellCritChance(p) + (buffs.critBonus + setBonuses.critBonus) * 0.5)
+    val isSpellCrit = Random.nextDouble() < (getEffectiveSpellCritChance(p) + (buffs.critBonus + setBonuses.critBonus + augTotals.critBonus) * 0.5)
     val power = (if (isSpellCrit) basePower * 1.55 else basePower).roundToInt()
     val aoeRad = getEffectiveSpellAoeRadius(spell.aoeRadius, p)
     val xpMult = getEffectiveFocusXpMult(p)
@@ -2242,13 +2237,25 @@ fun enterBuilding(session: GameWorldSession, b: BuildingPortal) {
     applyPersistedDungeonStates(session)
     session.rebuildPartition(session.currentZone)
     sfx.door()
+    val enc = rollDungeonOrRuinEncounter(session, session.getZone(), b)
+    if (enc != null) {
+        spawnFloatingText(session, p.x, p.y - 1.4, enc.title, enc.colorHex, 2.1)
+    }
     val chronTitle = if (chronNew) {
         WORLD_CHRONICLE_ENTRIES.firstOrNull { it.id == b.discoveryChronicleId }?.title
     } else null
     setStatus(
         session,
-        if (chronTitle != null) "Entered ${b.name} — Chronicle Logged: \"$chronTitle\"!"
-        else "Entered ${b.name}.",
+        when {
+            chronTitle != null && enc != null ->
+                "Entered ${b.name} — Chronicle Logged: \"$chronTitle\" | ${enc.title}: ${enc.message}"
+            chronTitle != null ->
+                "Entered ${b.name} — Chronicle Logged: \"$chronTitle\"!"
+            enc != null ->
+                "Entered ${b.name} — ${enc.title}: ${enc.message}"
+            else ->
+                "Entered ${b.name}."
+        },
     )
 }
 
@@ -2276,7 +2283,8 @@ fun syncWeatherForBiomeTransition(
 ): BiomeWeatherMeta? {
     if (prevZone == newZone) return null
     val dayPhase = getDayPhaseInfo(session.timeOfDay).phase
-    val nextW = adaptWeatherForBiomeEntry(newZone, session.weather, dayPhase)
+    val season = getSeasonForDay(session.dayCount)
+    val nextW = adaptSeasonalWeatherForBiomeEntry(newZone, session.weather, dayPhase, season)
     val changed = nextW != session.weather
     session.weather = nextW
     session.weatherTimer = rollWeatherDuration(newZone, nextW)

@@ -630,7 +630,7 @@ val NPC_PROFILES: Map<String, NpcProfile> = mapOf(
             night = listOf("Even in these ruins, the Order refuses to abandon the fallen."),
         ),
     ),
-) + FRONTIER_NPC_PROFILES + MINOR_SITE_NPC_PROFILES
+) + FRONTIER_NPC_PROFILES + MINOR_SITE_NPC_PROFILES + LIVING_WORLD_NPC_PROFILES
 
 fun getNpcProfile(npc: NPC): NpcProfile? = NPC_PROFILES[npc.id]
 

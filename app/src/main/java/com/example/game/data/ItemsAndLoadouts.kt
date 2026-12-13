@@ -1715,6 +1715,15 @@ val MERCHANT_CATALOGS: Map<MarketKind, List<String>> = mapOf(
         "angler_straw_hat", "angler_oilskin_hat", "angler_bobber_charm", "angler_seaglass_pendant",
         "spring_waterskin", "spiced_cider", "treasure_map", "guild_survey_chart", "riddle_treasure_scroll",
     ),
+    MarketKind.CARAVAN_EXCHANGE to listOf(
+        "gem_garnet", "gem_jade", "gem_sapphire", "gem_ruby", "gem_sunstone",
+        "lining_shadowweave", "lining_stormpelt", "lining_runesilk",
+        "artificer_ward_core", "construct_automaton_core",
+        "blank_runestone", "oil_fire", "oil_frost", "oil_venom", "oil_silver",
+        "arrow_silver", "elixir_berserk", "repair_kit", "lockpick",
+        "waystone_charge", "bandage", "trail_rations", "spring_waterskin",
+        "guild_survey_chart", "riddle_treasure_scroll",
+    ),
 )
 
 data class CarriedArrowInfo(

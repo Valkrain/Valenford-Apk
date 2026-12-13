@@ -88,6 +88,214 @@ val FORGE_BLUEPRINTS: List<ForgeBlueprintDef> = listOf(
     ForgeBlueprintDef(ItemArchetype.AMULET, "Archmage Amulet", EquipSlot.NECKLACE, SkillId.TAILORING, listOf(MaterialId.YEW, MaterialId.MITHRIL, MaterialId.OBSIDIAN), 1, Triple("arcane_herb", "Moonleaf Herb", 2), 0, 2, 74, 1.01, 0.02, 11, "Channeling jewel suspended on fine chain to empower spellcraft."),
 )
 
+data class RareBlueprintDiscoveryDef(
+    val blueprintId: String,
+    val title: String,
+    val blueprint: ForgeBlueprintDef,
+)
+
+val RARE_DISCOVERY_BLUEPRINTS: List<RareBlueprintDiscoveryDef> = listOf(
+    RareBlueprintDiscoveryDef(
+        blueprintId = "rare_bp_runeblade",
+        title = "Scroll of the Runeforged Sabre",
+        blueprint = ForgeBlueprintDef(
+            ItemArchetype.BROADSWORD, "Runeforged Sabre", EquipSlot.WEAPON, SkillId.BLACKSMITHING,
+            listOf(MaterialId.IRON, MaterialId.STEEL, MaterialId.MITHRIL, MaterialId.OBSIDIAN), 4,
+            Triple("gem_ruby", "Blood Ruby", 1), 18, 2, 118, 1.08, 0.12, 8,
+            "Rare Blueprint: Balanced duelist saber inlaid with ruby runes for keen critical strikes & spell resonance.",
+        ),
+    ),
+    RareBlueprintDiscoveryDef(
+        blueprintId = "rare_bp_shadowcloak",
+        title = "Pattern of the Nightveil Cloak",
+        blueprint = ForgeBlueprintDef(
+            ItemArchetype.CLOAK, "Nightveil Mantle", EquipSlot.CLOAK, SkillId.TAILORING,
+            listOf(MaterialId.LEATHER, MaterialId.YEW, MaterialId.MITHRIL), 3,
+            Triple("gem_jade", "Forest Jade", 1), 2, 6, 98, 1.08, 0.08, 10,
+            "Rare Blueprint: Whisper-quiet cloak woven for ambush mobility and critical precision.",
+        ),
+    ),
+    RareBlueprintDiscoveryDef(
+        blueprintId = "rare_bp_clockwork_arbalest",
+        title = "Schematic: Clockwork Arbalest",
+        blueprint = ForgeBlueprintDef(
+            ItemArchetype.CROSSBOW, "Clockwork Arbalest", EquipSlot.WEAPON, SkillId.TINKERING,
+            listOf(MaterialId.STEEL, MaterialId.MITHRIL, MaterialId.OBSIDIAN), 4,
+            Triple("gem_sunstone", "Caldera Sunstone", 1), 23, 0, 145, 0.96, 0.15, 4,
+            "Rare Blueprint: Geared repeater arbalest with sunstone sights and heavy armor penetration.",
+        ),
+    ),
+    RareBlueprintDiscoveryDef(
+        blueprintId = "rare_bp_astral_grimoire",
+        title = "Codex of the Astral Grimoire",
+        blueprint = ForgeBlueprintDef(
+            ItemArchetype.GRIMOIRE, "Astral Grimoire", EquipSlot.WEAPON, SkillId.RUNECRAFT,
+            listOf(MaterialId.YEW, MaterialId.MITHRIL, MaterialId.OBSIDIAN), 2,
+            Triple("gem_opal", "Arcane Fire Opal", 1), 5, 3, 148, 1.08, 0.09, 20,
+            "Rare Blueprint: Luminous focus bound in opal filigree for devastating spellcraft.",
+        ),
+    ),
+)
+
+fun getAvailableForgeBlueprints(player: PlayerState): List<ForgeBlueprintDef> {
+    val rareUnlocked = RARE_DISCOVERY_BLUEPRINTS
+        .filter { it.blueprintId in player.discoveredBlueprints }
+        .map { it.blueprint }
+    return FORGE_BLUEPRINTS + rareUnlocked
+}
+
+data class ItemAugmentBonuses(
+    val damageBonus: Int = 0,
+    val armorBonus: Int = 0,
+    val magicBonus: Int = 0,
+    val critBonus: Double = 0.0,
+    val speedBonus: Double = 0.0,
+    val maxHpBonus: Int = 0,
+    val maxMpBonus: Int = 0,
+    val maxStamBonus: Int = 0,
+    val mpRegenBonus: Double = 0.0,
+    val undeadDamageMultBonus: Double = 0.0,
+)
+
+fun getItemAugmentBonuses(item: GameItem?, runecraftSkill: Double = 0.0): ItemAugmentBonuses {
+    if (item == null) return ItemAugmentBonuses()
+    var dmg = 0
+    var armor = 0
+    var magic = 0
+    var crit = 0.0
+    var speed = 0.0
+    var hp = 0
+    var mp = 0
+    var stam = 0
+    var mpRegen = 0.0
+    var undeadBonus = 0.0
+
+    val gemScale = if (runecraftSkill >= 25.0) 1.15 else 1.0
+    for (gemId in item.embeddedGems) {
+        when (gemId) {
+            "gem_garnet" -> {
+                dmg += (3 * gemScale).roundToInt()
+                crit += 0.03 * gemScale
+            }
+            "gem_jade" -> {
+                speed += 0.04 * gemScale
+                stam += (15 * gemScale).roundToInt()
+            }
+            "gem_sapphire" -> {
+                magic += (5 * gemScale).roundToInt()
+                mp += (15 * gemScale).roundToInt()
+            }
+            "gem_ruby" -> {
+                dmg += (4 * gemScale).roundToInt()
+                hp += (18 * gemScale).roundToInt()
+            }
+            "gem_sunstone" -> {
+                dmg += (4 * gemScale).roundToInt()
+                magic += (4 * gemScale).roundToInt()
+                crit += 0.02 * gemScale
+            }
+            "gem_amethyst" -> {
+                magic += (7 * gemScale).roundToInt()
+                mp += (20 * gemScale).roundToInt()
+                mpRegen += 0.10 * gemScale
+            }
+            "gem_opal" -> {
+                magic += (6 * gemScale).roundToInt()
+                crit += 0.03 * gemScale
+                mp += (20 * gemScale).roundToInt()
+            }
+            "amber_resin" -> {
+                armor += (3 * gemScale).roundToInt()
+                stam += (12 * gemScale).roundToInt()
+            }
+            "dewdrop_pearl" -> {
+                armor += (4 * gemScale).roundToInt()
+                hp += (12 * gemScale).roundToInt()
+                mpRegen += 0.10 * gemScale
+            }
+        }
+    }
+
+    when (item.liningId) {
+        "lining_shadowweave" -> {
+            crit += 0.06
+            speed += 0.05
+        }
+        "lining_stormpelt" -> {
+            armor += 4
+            hp += 15
+        }
+        "lining_runesilk" -> {
+            magic += 10
+            mp += 15
+            mpRegen += 0.15
+        }
+    }
+
+    when (item.quenchedElement) {
+        "Fire" -> dmg += 5
+        "Frost" -> dmg += 4
+        "Venom" -> dmg += 4
+        "Silver" -> {
+            dmg += 5
+            undeadBonus += 0.35
+        }
+        "Aether" -> magic += 6
+    }
+
+    return ItemAugmentBonuses(
+        damageBonus = dmg,
+        armorBonus = armor,
+        magicBonus = magic,
+        critBonus = crit,
+        speedBonus = speed,
+        maxHpBonus = hp,
+        maxMpBonus = mp,
+        maxStamBonus = stam,
+        mpRegenBonus = mpRegen,
+        undeadDamageMultBonus = undeadBonus,
+    )
+}
+
+fun getPlayerEquippedAugmentTotals(player: PlayerState): ItemAugmentBonuses {
+    val rc = player.skills[SkillId.RUNECRAFT] ?: 0.0
+    val tail = player.skills[SkillId.TAILORING] ?: 0.0
+    val bs = player.skills[SkillId.BLACKSMITHING] ?: 0.0
+    var dmg = 0
+    var armor = 0
+    var magic = 0
+    var crit = 0.0
+    var speed = 0.0
+    var hp = 0
+    var mp = 0
+    var stam = 0
+    var mpRegen = 0.0
+    var undeadBonus = 0.0
+
+    for (item in player.equipment.values) {
+        val b = getItemAugmentBonuses(item, rc)
+        val quenchMult = if (bs >= 25.0 && item.quenchedElement != null) 1.25 else 1.0
+        val liningMult = if (tail >= 25.0 && item.liningId != null) 1.15 else 1.0
+        dmg += ((b.damageBonus) * quenchMult).roundToInt()
+        armor += ((b.armorBonus) * liningMult).roundToInt()
+        magic += b.magicBonus
+        crit += b.critBonus
+        speed += b.speedBonus
+        hp += b.maxHpBonus
+        mp += b.maxMpBonus
+        stam += b.maxStamBonus
+        mpRegen += b.mpRegenBonus
+        undeadBonus += b.undeadDamageMultBonus
+    }
+    if (tail >= 100.0) {
+        speed += 0.05
+    }
+    if (rc >= 100.0) {
+        magic += 6
+    }
+    return ItemAugmentBonuses(dmg, armor, magic, crit, speed, hp, mp, stam, mpRegen, undeadBonus)
+}
+
 data class VisualStyleOption(val id: VisualStyle, val name: String, val desc: String)
 val VISUAL_STYLES: List<VisualStyleOption> = listOf(
     VisualStyleOption(VisualStyle.CLASSIC, "Classic", "Clean traditional guild silhouette"),
@@ -342,12 +550,16 @@ fun rollCraftedEquipment(
     skillLevel: Double,
     crafterName: String,
     customName: String? = null,
+    focus: ModularCraftFocus = ModularCraftFocus.BALANCED,
+    masterworkBonusChance: Double = 0.0,
+    extraSocketBonus: Int = 0,
 ): RollCraftedResult {
     val matDef = MATERIALS.getValue(materialId)
     val odds = getCraftingMasteryOdds(skillLevel, matDef.skillRequired)
     val ranges = getBlueprintAttributeRanges(bp.archetype, materialId, style, odds.tierSteps)
 
-    val isSuperior = odds.superiorChance > 0.0 && Random.nextDouble() < odds.superiorChance
+    val effectiveSuperiorChance = (odds.superiorChance + masterworkBonusChance).coerceAtMost(0.95)
+    val isSuperior = effectiveSuperiorChance > 0.0 && Random.nextDouble() < effectiveSuperiorChance
     val hasEnchant = odds.enchantChance > 0.0 && Random.nextDouble() < odds.enchantChance
 
     val quality = if (isSuperior) {
@@ -374,6 +586,31 @@ fun rollCraftedEquipment(
     var speedMod = bp.speedMod
     var maxDur = (matDef.durabilityBase * (if (isSuperior) 1.25 else 1.0)).roundToInt()
 
+    // Apply Modular Craft Focus stat budgeting
+    when (focus) {
+        ModularCraftFocus.KEEN_EDGE -> {
+            if (minDamage != null && maxDamage != null) {
+                minDamage = max(1, (minDamage * 1.15).roundToInt())
+                maxDamage = max(minDamage + 1, (maxDamage * 1.15).roundToInt())
+            }
+            critBonus = ((critBonus + 0.04) * 1000.0).roundToInt() / 1000.0
+            if (armor > 0) armor = max(0, (armor * 0.90).roundToInt())
+        }
+        ModularCraftFocus.REINFORCED -> {
+            if (armor > 0) armor = max(1, (armor * 1.18).roundToInt())
+            maxDur = (maxDur * 1.25).roundToInt()
+            speedMod = ((max(0.68, speedMod - 0.04)) * 100.0).roundToInt() / 100.0
+        }
+        ModularCraftFocus.ARCANE_TUNED -> {
+            magicBonus = if (magicBonus > 0) (magicBonus * 1.40).roundToInt() + 2 else 4
+            if (minDamage != null && maxDamage != null) {
+                minDamage = max(1, (minDamage * 0.90).roundToInt())
+                maxDamage = max(minDamage + 1, (maxDamage * 0.90).roundToInt())
+            }
+        }
+        ModularCraftFocus.BALANCED -> Unit
+    }
+
     var enchantment: ItemEnchantment? = null
     if (hasEnchant) {
         val pool = if (bp.slot == EquipSlot.WEAPON || bp.archetype == ItemArchetype.PARRYBLADE) {
@@ -391,13 +628,22 @@ fun rollCraftedEquipment(
         maxDur += enchantment.durabilityBonus
     }
 
+    val baseSockets = when (quality) {
+        QualityTier.LEGENDARY -> if (Random.nextDouble() < 0.6) 3 else 2
+        QualityTier.MASTERWORK -> if (Random.nextDouble() < 0.55) 2 else 1
+        QualityTier.FINE -> 1
+        QualityTier.STANDARD -> if (Random.nextDouble() < 0.30) 1 else 0
+    }
+    val sockets = (baseSockets + extraSocketBonus).coerceIn(0, 3)
+
     val avgDamage = if (minDamage != null && maxDamage != null) ((minDamage + maxDamage) / 2.0).roundToInt() else 0
     val prefix = if (isSuperior) {
         if (quality == QualityTier.STANDARD) "Superior " else "Superior (${quality.wire}) "
     } else ""
+    val focusTag = if (focus != ModularCraftFocus.BALANCED) " [${focus.label}]" else ""
     val suffix = if (enchantment != null) " ${enchantment.suffix}" else ""
     val defaultName = "${if (isSuperior) "Superior " else ""}${matDef.name} ${bp.name}$suffix"
-    val valueMult = (if (isSuperior) 1.35 else 1.0) * (if (enchantment != null) 1.25 else 1.0)
+    val valueMult = (if (isSuperior) 1.35 else 1.0) * (if (enchantment != null) 1.25 else 1.0) * (1.0 + sockets * 0.08)
 
     val statRollInfo = ItemStatRollInfo(
         normalMinDmg = if (ranges.normalMaxDmg.second > 0) ranges.normalMinDmg else null,
@@ -417,7 +663,7 @@ fun rollCraftedEquipment(
         stackable = false,
         quantity = 1,
         baseValue = (bp.baseValue * matDef.valueMult * valueMult).roundToInt(),
-        description = "$prefix${bp.name} forged from ${matDef.name} (${style.wire}, ${trim.wire} trim)${if (enchantment != null) " · Enchanted: ${enchantment.label}" else ""}.",
+        description = "$prefix${bp.name} forged from ${matDef.name} (${style.wire}, ${trim.wire} trim)$focusTag${if (sockets > 0) " · ${sockets} Socket(s)" else ""}${if (enchantment != null) " · Enchanted: ${enchantment.label}" else ""}.",
         visuals = ItemVisuals(bp.archetype, materialId, style, trim, dyeColor),
         quality = quality,
         isSuperior = isSuperior,
@@ -433,6 +679,8 @@ fun rollCraftedEquipment(
         craftedBy = crafterName,
         enchantment = enchantment,
         statRollInfo = statRollInfo,
+        sockets = sockets,
+        craftFocus = focus.wire,
     )
     val finalItem = forgedItem.copy(weight = getItemUnitWeight(forgedItem))
 
@@ -492,23 +740,25 @@ data class ItemComparisonDeltas(
 fun getItemComparisonDeltas(candidate: GameItem, equipped: GameItem?): ItemComparisonDeltas? {
     if (candidate.category != ItemCategory.EQUIPMENT || candidate.slot == null || candidate.isUnidentified) return null
     val candMult = getItemEffectiveMultiplier(candidate)
-    val candDmg = ((candidate.damage ?: 0) * candMult).roundToInt()
-    val candArmor = ((candidate.armor ?: 0) * candMult).roundToInt()
-    val candMagic = ((candidate.magicBonus ?: 0) * candMult).roundToInt()
-    val candCrit = ((candidate.critBonus ?: 0.0) * 100.0).roundToInt()
+    val candAug = getItemAugmentBonuses(candidate)
+    val candDmg = (((candidate.damage ?: 0) + candAug.damageBonus) * candMult).roundToInt()
+    val candArmor = (((candidate.armor ?: 0) + candAug.armorBonus) * candMult).roundToInt()
+    val candMagic = (((candidate.magicBonus ?: 0) + candAug.magicBonus) * candMult).roundToInt()
+    val candCrit = (((candidate.critBonus ?: 0.0) + candAug.critBonus) * 100.0).roundToInt()
     val candWeight = getItemUnitWeight(candidate)
 
     if (equipped == null || equipped.id == candidate.id) {
         return ItemComparisonDeltas(false, candDmg, candArmor, candMagic, candCrit, candWeight)
     }
     val eqMult = getItemEffectiveMultiplier(equipped)
+    val eqAug = getItemAugmentBonuses(equipped)
     val wDelta = ((candWeight - getItemUnitWeight(equipped)) * 10.0).roundToInt() / 10.0
     return ItemComparisonDeltas(
         hasEquipped = true,
-        dmgDelta = candDmg - ((equipped.damage ?: 0) * eqMult).roundToInt(),
-        armorDelta = candArmor - ((equipped.armor ?: 0) * eqMult).roundToInt(),
-        magicDelta = candMagic - ((equipped.magicBonus ?: 0) * eqMult).roundToInt(),
-        critDeltaPct = candCrit - ((equipped.critBonus ?: 0.0) * 100.0).roundToInt(),
+        dmgDelta = candDmg - (((equipped.damage ?: 0) + eqAug.damageBonus) * eqMult).roundToInt(),
+        armorDelta = candArmor - (((equipped.armor ?: 0) + eqAug.armorBonus) * eqMult).roundToInt(),
+        magicDelta = candMagic - (((equipped.magicBonus ?: 0) + eqAug.magicBonus) * eqMult).roundToInt(),
+        critDeltaPct = candCrit - (((equipped.critBonus ?: 0.0) + eqAug.critBonus) * 100.0).roundToInt(),
         weightDelta = wDelta,
     )
 }

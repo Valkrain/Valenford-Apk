@@ -70,23 +70,34 @@ fun stepSimulation(
     session.statusAge += dt
     session.worldTimeSec += dt
 
-    // 1. Day/Night & Weather Clocks
+    // 1. Day/Night, Season & Weather Clocks
     val prevTod = session.timeOfDay
     session.timeOfDay = (session.timeOfDay + dt / DAY_CYCLE_SECONDS) % 1.0
     if (session.timeOfDay < prevTod) {
+        val prevSeason = getSeasonForDay(session.dayCount)
         session.dayCount += 1
+        val newSeason = getSeasonForDay(session.dayCount)
+        if (newSeason != prevSeason) {
+            spawnFloatingText(session, p.x, p.y - 1.5, "${newSeason.label} Arrives!", newSeason.accentHex, 2.2)
+            setStatus(session, "Season shifted to ${newSeason.label}: ${getSeasonalCreatureFlavor(newSeason, session.currentZone)}")
+        }
+    }
+    if (session.lastTravelerRefreshDay != session.dayCount || session.lastTravelerRefreshBiome != session.currentZone) {
+        ensureLoreShrinesInSession(session)
+        syncTravelingNpcsForActiveZone(session)
     }
     val dayInfo = getDayPhaseInfo(session.timeOfDay)
     val isDarkHours = dayInfo.darkness > 0.35
 
     session.weatherTimer -= dt
     if (session.weatherTimer <= 0.0) {
-        val nextW = rollNextWeather(session.currentZone, session.weather, dayInfo.phase)
+        val season = getSeasonForDay(session.dayCount)
+        val nextW = rollSeasonalNextWeather(session.currentZone, session.weather, dayInfo.phase, season)
         session.weatherTimer = rollWeatherDuration(session.currentZone, nextW)
         if (nextW != session.weather) {
             session.weather = nextW
             val meta = getBiomeWeatherMeta(session.currentZone, nextW)
-            setStatus(session, "Weather shifted: ${meta.label} — ${meta.hint}")
+            setStatus(session, "${season.label} weather shifted: ${meta.label} — ${meta.hint}")
         }
     }
 
@@ -123,6 +134,7 @@ fun stepSimulation(
         }
     }
     tickMartialCombatTimersAndStatuses(session, dt, buffs, callbacks)
+    tickArtificerConstructAndWard(session, dt, callbacks)
     tickGroundTelegraphs(session, dt, buffs, callbacks)
     tickDungeonMechanismsAndTraps(session, dt, buffs, callbacks)
 
@@ -200,7 +212,8 @@ fun stepSimulation(
     val staggerSlow = if (hasCombatStatus(p.statusEffects, CombatStatusKind.STAGGER)) 0.65 else 1.0
     val drawSlow = if (p.bowDrawing) 0.72 else 1.0
     val setBonuses = getEffectiveSetBonuses(p)
-    val speed = baseSpeed * buffs.speedMult * setBonuses.speedMult * encumbrance.moveMult * stormPenalty * dodgeMult * spiritMult * staggerSlow * drawSlow
+    val augTotals = getPlayerEquippedAugmentTotals(p)
+    val speed = baseSpeed * buffs.speedMult * setBonuses.speedMult * (1.0 + augTotals.speedBonus) * encumbrance.moveMult * stormPenalty * dodgeMult * spiritMult * staggerSlow * drawSlow
 
     val moving = mag > 0.04 || p.dodgeTimer > 0.0
     if (moving) {
@@ -367,19 +380,27 @@ fun stepSimulation(
         val sanctuaryHeal = if (session.currentZone == BiomeId.VALENFORD && hypot(p.x - 190.0, p.y - 190.0) <= 16.0) 1.8 else 0.0
         val activeCompBonus = getCombinedCompanionPlayerBonuses(getActiveCompanions(p))
         val compRegen = activeCompBonus.hpRegenBonus
-        val gearMagicTotal = p.equipment.values.sumOf { it.magicBonus ?: 0 }
-        val targetMaxHp = 100.0 + buffs.maxHpBonus + setBonuses.maxHpBonus
+        val gearMagicTotal = p.equipment.values.sumOf { it.magicBonus ?: 0 } + augTotals.magicBonus
+        val targetMaxHp = 100.0 + buffs.maxHpBonus + setBonuses.maxHpBonus + augTotals.maxHpBonus
         if (targetMaxHp > p.maxHp) {
             p.hp = min(targetMaxHp, p.hp + (targetMaxHp - p.maxHp))
         }
         p.maxHp = max(100.0, targetMaxHp)
         if (p.hp > p.maxHp) p.hp = p.maxHp
 
-        val targetMaxMp = 50.0 + floor((p.skills[SkillId.MAGERY] ?: 0.0) * 0.6) + getFocusBonusMaxMana(p) + gearMagicTotal * 0.45 + setBonuses.maxMpBonus
+        val targetMaxMp = 50.0 + floor((p.skills[SkillId.MAGERY] ?: 0.0) * 0.6) + getFocusBonusMaxMana(p) + gearMagicTotal * 0.45 + setBonuses.maxMpBonus + augTotals.maxMpBonus
         p.maxMp = max(50.0, targetMaxMp)
         if (p.mp > p.maxMp) p.mp = p.maxMp
+
+        val targetMaxStam = 100.0 + ((p.skills[SkillId.TACTICS] ?: 0.0) * 0.6).toInt() + augTotals.maxStamBonus
+        if (targetMaxStam > p.maxStamina) {
+            p.stamina = min(targetMaxStam, p.stamina + (targetMaxStam - p.maxStamina))
+        }
+        p.maxStamina = max(100.0, targetMaxStam)
+        if (p.stamina > p.maxStamina) p.stamina = p.maxStamina
+
         p.hp = min(p.maxHp, p.hp + (0.65 * survMult + sanctuaryHeal + compRegen) * dt)
-        p.mp = min(p.maxMp, p.mp + (1.45 * buffs.mpRegenMult * setBonuses.mpRegenMult + activeCompBonus.mpRegenBonus + (p.skills[SkillId.MAGERY] ?: 0.0) * 0.025) * dt)
+        p.mp = min(p.maxMp, p.mp + (1.45 * (buffs.mpRegenMult + augTotals.mpRegenBonus) * setBonuses.mpRegenMult + activeCompBonus.mpRegenBonus + (p.skills[SkillId.MAGERY] ?: 0.0) * 0.025) * dt)
 
         val stamDrain = if (p.blocking) 5.5 else 0.0
         val poisonStamMult = if (hasCombatStatus(p.statusEffects, CombatStatusKind.POISON)) 0.70 else 1.0
@@ -1206,12 +1227,14 @@ fun applyDamageToPlayer(
     if (p.invulnTimer > 0.0 || p.dodgeTimer > 0.0) return
 
     val setBonuses = getEffectiveSetBonuses(p)
+    val augTotals = getPlayerEquippedAugmentTotals(p)
     val baseArmor = p.equipment.values.sumOf { ((it.armor ?: 0) * getItemEffectiveMultiplier(it)).roundToInt() } +
+        augTotals.armorBonus +
         buffs.armorBonus +
         setBonuses.armorBonus +
         getCombinedCompanionPlayerBonuses(getActiveCompanions(p)).armorBonus
     val totalArmor = if (hasCombatStatus(p.statusEffects, CombatStatusKind.SUNDER)) (baseArmor * 0.65) else baseArmor.toDouble()
-    var dmg = rawDmg * (100.0 / (100.0 + totalArmor * 2.2))
+    var dmg = rawDmg * (100.0 / (100.0 + max(0.0, totalArmor) * 2.2))
 
     if (isElemental) {
         dmg *= max(0.35, 1.0 - buffs.elementalResist)
@@ -1227,13 +1250,27 @@ fun applyDamageToPlayer(
         gainSkill(session, SkillId.PARRYING, 0.3, null, callbacks)
         sfx.parry(0f)
         spawnFloatingText(session, p.x, p.y - 1.1, "Blocked! -${dmg.roundToInt()}", "#93c5fd", 0.9)
-    } else {
+    } else if (session.activeAetherWardShield > 0.0 && session.activeAetherWardTimer > 0.0) {
+        val absorbed = min(session.activeAetherWardShield, dmg)
+        session.activeAetherWardShield -= absorbed
+        dmg -= absorbed
+        spawnParticles(session, p.x, p.y, "#38bdf8", 8, 2.2)
+        spawnFloatingText(session, p.x, p.y - 1.25, "Ward -${absorbed.roundToInt()}", "#38bdf8", 0.95)
+        if (session.activeAetherWardShield <= 0.0) {
+            session.activeAetherWardShield = 0.0
+            session.activeAetherWardTimer = 0.0
+            p.activeBuffs.removeAll { it.kind == BuffKind.ARTIFICER_WARD }
+            setStatus(session, "Your Aether Ward shattered!")
+        }
+    }
+
+    if (!wasBlocked && dmg >= 1.0) {
         sfx.hurt(0f)
         spawnFloatingText(session, p.x, p.y - 1.1, "-${dmg.roundToInt()}", "#ef4444", 0.95)
     }
 
     consumeArmorDurability(session)
-    val finalTaken = max(1.0, dmg)
+    val finalTaken = if (dmg <= 0.05) 0.0 else max(1.0, dmg)
     p.hp -= finalTaken
     p.hitFlash = 0.24
     p.invulnTimer = 0.35

@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import com.example.game.GameUiSnapshot
 import com.example.game.GameViewModel
 import com.example.game.data.*
+import com.example.game.engine.SOCKETABLE_GEMS
 import com.example.game.model.*
 import com.example.ui.canvas.ItemSpriteCanvas
 import com.example.ui.canvas.MagicItemSpriteCanvas
@@ -327,6 +328,7 @@ fun GearPaperdollTab(
                                     Text("Rune Proc: ${ench.procSummary}", style = MaterialTheme.typography.labelSmall, color = RpgColors.Cyan)
                                 }
                             }
+                            ItemAugmentMetadataLines(item)
                             item.setId?.let { sId ->
                                 val setDef = BOSS_LEGENDARY_SETS.find { it.setId == sId }
                                 if (setDef != null) {
@@ -493,6 +495,9 @@ fun InventoryPackTab(
                                 if (stats.isNotEmpty()) {
                                     Text(stats, style = MaterialTheme.typography.bodySmall, color = t.textPrimary)
                                 }
+                                if (item.category == ItemCategory.EQUIPMENT) {
+                                    ItemAugmentMetadataLines(item)
+                                }
 
                                 if (deltas != null && deltas.hasEquipped) {
                                     val parts = mutableListOf<String>()
@@ -594,6 +599,43 @@ fun buildItemStatsLine(item: GameItem): String {
     if (item.restoreWater != null) parts += "+${item.restoreWater} Water"
     if (item.buffLabel != null) parts += "Buff: ${item.buffLabel}"
     return parts.joinToString(" · ")
+}
+
+@Composable
+private fun ItemAugmentMetadataLines(item: GameItem) {
+    val focusEnum = ModularCraftFocus.fromWire(item.craftFocus)
+    val badges = buildList<Pair<String, Color>> {
+        if (focusEnum != ModularCraftFocus.BALANCED) {
+            add(focusEnum.label to RpgColors.Cyan)
+        }
+        item.quenchedElement?.let { el ->
+            add("Quenched: $el" to RpgColors.Orange)
+        }
+        item.liningLabel?.let { lin ->
+            add("Lining: $lin" to RpgColors.Violet)
+        }
+    }
+    if (badges.isNotEmpty()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            badges.forEach { (label, col) ->
+                RpgChipBadge(label, col, fontSize = 10.sp)
+            }
+        }
+    }
+    if (item.sockets > 0) {
+        val pips = (0 until item.sockets).joinToString(" ") { idx ->
+            val gId = item.embeddedGems.getOrNull(idx)
+            if (gId != null) "[${SOCKETABLE_GEMS[gId]?.shortTag ?: "Gem"}]" else "[Empty]"
+        }
+        Text(
+            text = "Sockets: $pips",
+            style = MaterialTheme.typography.labelSmall,
+            color = RpgColors.Gold,
+        )
+    }
 }
 
 @Composable

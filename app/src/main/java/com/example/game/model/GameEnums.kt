@@ -309,6 +309,8 @@ enum class BuffKind(val wire: String) {
     ELIXIR_KEEN_EYE("elixir_keen_eye"),
     ELIXIR_ARCHMAGE("elixir_archmage"),
     ELIXIR_IRONBARK("elixir_ironbark"),
+    ELIXIR_BERSERK("elixir_berserk"),
+    ARTIFICER_WARD("artificer_ward"),
     TONIC_PROSPECTOR("tonic_prospector"),
     TONIC_WEATHER_BALM("tonic_weather_balm"),
     SHRINE_SYLVAN("shrine_sylvan"),
@@ -724,7 +726,8 @@ enum class MarketKind(val wire: String) {
     ALCHEMIST("alchemist"),
     TAVERN_PROVISIONS("tavern_provisions"),
     TANNERY_GOODS("tannery_goods"),
-    ANGLER_TACKLE("angler_tackle");
+    ANGLER_TACKLE("angler_tackle"),
+    CARAVAN_EXCHANGE("caravan_exchange");
 
     companion object {
         fun fromWire(v: String?): MarketKind? =
@@ -972,3 +975,37 @@ enum class MapPinFilter(val wire: String, val label: String) {
     NPCS("npcs", "NPCs & Shrines"),
     TREASURES("treasures", "Treasures & Drops");
 }
+
+enum class Season(
+    val wire: String,
+    val label: String,
+    val accentHex: String,
+    val summary: String,
+) {
+    SPRING("spring", "Spring", "#4ade80", "Mild rains & lush herb blooms"),
+    SUMMER("summer", "Summer", "#fbbf24", "Bright skies & warmer highland winds"),
+    AUTUMN("autumn", "Autumn", "#fb923c", "Rolling mists & brisk forest gales"),
+    WINTER("winter", "Winter", "#38bdf8", "Early frosts & sharp mountain snows");
+
+    companion object {
+        fun fromWire(v: String?): Season =
+            entries.firstOrNull { it.wire == v } ?: SPRING
+    }
+}
+
+enum class ModularCraftFocus(
+    val wire: String,
+    val label: String,
+    val summary: String,
+) {
+    BALANCED("balanced", "Balanced", "Standard stat distribution"),
+    KEEN_EDGE("keen_edge", "Keen-Edge", "+15% DMG & +4% Crit, -10% DEF"),
+    REINFORCED("reinforced", "Reinforced", "+18% DEF & +25% Dur, -5% Speed"),
+    ARCANE_TUNED("arcane_tuned", "Arcane-Tuned", "+40% Magic Power, -10% Phys DMG");
+
+    companion object {
+        fun fromWire(v: String?): ModularCraftFocus =
+            entries.firstOrNull { it.wire == v } ?: BALANCED
+    }
+}
+

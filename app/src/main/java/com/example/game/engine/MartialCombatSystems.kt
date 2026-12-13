@@ -609,14 +609,20 @@ fun fireRangedShot(
         1.55
     } else 1.0
 
-    val rawDmg = (wepBase + ammo.bonusDmg + archSkill * 0.30) *
+    val augTotals = getPlayerEquippedAugmentTotals(p)
+    val quenchBonus = when (wep.quenchedElement) {
+        "Fire", "Silver" -> 5.0
+        "Frost", "Venom" -> 4.0
+        else -> 0.0
+    }
+    val rawDmg = (wepBase + ammo.bonusDmg + augTotals.damageBonus + quenchBonus + archSkill * 0.30) *
         getItemEffectiveMultiplier(wep) *
         buffs.dmgMult *
         stanceMods.dmgMult *
         drawMult *
         riposteBonus
 
-    val critChance = 0.08 + (wep.critBonus ?: 0.0) + ammo.critBonus + stanceMods.critBonus + archSkill * 0.0025 + buffs.critBonus
+    val critChance = 0.08 + (wep.critBonus ?: 0.0) + ammo.critBonus + stanceMods.critBonus + archSkill * 0.0025 + buffs.critBonus + augTotals.critBonus
     val isCrit = isSweetSpot || riposteBonus > 1.0 || Random.nextDouble() < critChance
     val finalDmg = if (isCrit) rawDmg * (if (isSweetSpot) 1.68 else 1.55) else rawDmg
 
@@ -674,7 +680,8 @@ fun fireRangedShot(
     p.actionKind = if (isVolley || isSiegeBolt) ActionKind.POWER else ActionKind.MELEE
     p.attackTimer = 0.26
     p.actionDuration = 0.26
-    val spd = (wep.speedMod ?: 1.0) * stanceMods.speedMult
+    val augSpd = getPlayerEquippedAugmentTotals(p).speedBonus
+    val spd = (wep.speedMod ?: 1.0) * stanceMods.speedMult * (1.0 + augSpd)
     if (arch == ItemArchetype.CROSSBOW) {
         p.crossbowReloadSec = max(0.55, 0.92 / spd)
         p.attackCooldown = p.crossbowReloadSec
@@ -874,11 +881,19 @@ fun computeMartialHitDamage(
     val p = session.player
     var dmg = baseDamage
 
-    // Blade Oil bonus
+    // Blade Oil bonus (temporary) + Permanent Forge Quench bonus
     if (p.activeBladeOil != BladeOilKind.NONE && p.bladeOilRemainingSec > 0.0) {
         dmg += p.activeBladeOil.bonusDamage
         if (p.activeBladeOil == BladeOilKind.SILVER && isUndeadOrSpectral(en.kind)) {
             dmg *= p.activeBladeOil.undeadBonusMult
+        }
+    }
+    val wepQuench = p.equipment[EquipSlot.WEAPON]?.quenchedElement
+    if (wepQuench != null) {
+        val bsMult = if ((p.skills[SkillId.BLACKSMITHING] ?: 0.0) >= 25.0) 1.25 else 1.0
+        dmg += (if (wepQuench == "Fire" || wepQuench == "Silver") 5.0 else 4.0) * bsMult
+        if (wepQuench == "Silver" && isUndeadOrSpectral(en.kind)) {
+            dmg *= 1.35
         }
     }
 
@@ -906,32 +921,50 @@ fun computeMartialHitDamage(
 
 fun applyActiveBladeOilOnHit(session: GameWorldSession, en: Enemy, baseRefDmg: Double) {
     val p = session.player
-    if (en.dead || p.activeBladeOil == BladeOilKind.NONE || p.bladeOilRemainingSec <= 0.0) return
-    when (p.activeBladeOil) {
-        BladeOilKind.FIRE -> {
-            spawnParticles(session, en.x, en.y, "#fb923c", 7, 2.0)
-            if (Random.nextDouble() < 0.35) {
-                applyCombatStatusToEnemy(session, en, CombatStatusKind.BLEED, 4.0, max(3.0, baseRefDmg * 0.14), "Ember Oil")
+    if (en.dead) return
+    if (p.activeBladeOil != BladeOilKind.NONE && p.bladeOilRemainingSec > 0.0) {
+        when (p.activeBladeOil) {
+            BladeOilKind.FIRE -> {
+                spawnParticles(session, en.x, en.y, "#fb923c", 7, 2.0)
+                if (Random.nextDouble() < 0.35) {
+                    applyCombatStatusToEnemy(session, en, CombatStatusKind.BURN, 4.0, max(3.0, baseRefDmg * 0.14), "Ember Oil")
+                }
             }
-        }
-        BladeOilKind.FROST -> {
-            en.slowTimer = max(en.slowTimer, 2.6)
-            spawnParticles(session, en.x, en.y, "#38bdf8", 7, 1.9)
-            if (Random.nextDouble() < 0.42) {
-                applyCombatStatusToEnemy(session, en, CombatStatusKind.SUNDER, 5.5, 0.0, "Rime Oil")
+            BladeOilKind.FROST -> {
+                en.slowTimer = max(en.slowTimer, 2.6)
+                spawnParticles(session, en.x, en.y, "#38bdf8", 7, 1.9)
+                if (Random.nextDouble() < 0.42) {
+                    applyCombatStatusToEnemy(session, en, CombatStatusKind.SUNDER, 5.5, 0.0, "Rime Oil")
+                }
             }
-        }
-        BladeOilKind.VENOM -> {
-            spawnParticles(session, en.x, en.y, "#4ade80", 7, 1.9)
-            applyCombatStatusToEnemy(session, en, CombatStatusKind.POISON, 6.0, max(3.2, baseRefDmg * 0.15), "Viper Oil")
-        }
-        BladeOilKind.SILVER -> {
-            spawnParticles(session, en.x, en.y, "#e2e8f0", 8, 2.1)
-            if (isUndeadOrSpectral(en.kind) && Random.nextDouble() < 0.45) {
-                applyCombatStatusToEnemy(session, en, CombatStatusKind.SUNDER, 6.0, 0.0, "Silver Oil")
+            BladeOilKind.VENOM -> {
+                spawnParticles(session, en.x, en.y, "#4ade80", 7, 1.9)
+                applyCombatStatusToEnemy(session, en, CombatStatusKind.POISON, 6.0, max(3.2, baseRefDmg * 0.15), "Viper Oil")
             }
+            BladeOilKind.SILVER -> {
+                spawnParticles(session, en.x, en.y, "#e2e8f0", 8, 2.1)
+                if (isUndeadOrSpectral(en.kind) && Random.nextDouble() < 0.45) {
+                    applyCombatStatusToEnemy(session, en, CombatStatusKind.SUNDER, 6.0, 0.0, "Silver Oil")
+                }
+            }
+            BladeOilKind.NONE -> {}
         }
-        BladeOilKind.NONE -> {}
+    }
+    when (p.equipment[EquipSlot.WEAPON]?.quenchedElement) {
+        "Fire" -> if (Random.nextDouble() < 0.24) {
+            spawnParticles(session, en.x, en.y, "#fb923c", 5, 1.8)
+            applyCombatStatusToEnemy(session, en, CombatStatusKind.BURN, 3.5, max(2.8, baseRefDmg * 0.12), "Fire Quench")
+        }
+        "Frost" -> if (Random.nextDouble() < 0.28) {
+            en.slowTimer = max(en.slowTimer, 2.2)
+            applyCombatStatusToEnemy(session, en, CombatStatusKind.SUNDER, 4.5, 0.0, "Frost Quench")
+        }
+        "Venom" -> if (Random.nextDouble() < 0.30) {
+            applyCombatStatusToEnemy(session, en, CombatStatusKind.POISON, 5.0, max(2.8, baseRefDmg * 0.12), "Venom Quench")
+        }
+        "Silver" -> if (isUndeadOrSpectral(en.kind) && Random.nextDouble() < 0.35) {
+            applyCombatStatusToEnemy(session, en, CombatStatusKind.SUNDER, 5.0, 0.0, "Silver Quench")
+        }
     }
 }
 

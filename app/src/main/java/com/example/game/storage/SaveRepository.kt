@@ -37,6 +37,7 @@ data class LoadedSaveBundle(
     val randomEventAttemptedDay: Int = 0,
     val scheduledEventTod: Double = -1.0,
     val lastCartographyEventDay: Int = 0,
+    val dungeonEncounterCooldowns: Map<String, Int> = emptyMap(),
 )
 
 object SaveRepository {
@@ -165,6 +166,7 @@ object SaveRepository {
         randomEventAttemptedDay: Int = 0,
         scheduledEventTod: Double = -1.0,
         lastCartographyEventDay: Int = 0,
+        dungeonEncounterCooldowns: Map<String, Int> = emptyMap(),
     ): Boolean {
         return try {
             val root = JSONObject().apply {
@@ -246,6 +248,9 @@ object SaveRepository {
                 put("randomEventAttemptedDay", randomEventAttemptedDay)
                 put("scheduledEventTod", scheduledEventTod)
                 put("lastCartographyEventDay", lastCartographyEventDay)
+                put("dungeonEncounterCooldowns", JSONObject().apply {
+                    for ((k, v) in dungeonEncounterCooldowns) put(k, v)
+                })
             }
 
             context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -388,33 +393,42 @@ object SaveRepository {
                 }
             }
 
-            LoadedSaveBundle(
-                player = player,
-                currentZone = if (isSeparatedSave) savedZone else BiomeId.VALENFORD,
-                currentInterior = if (isSeparatedSave) savedInterior else null,
-                overworldReturnPos = if (isSeparatedSave) retPos else (PLAYER_SPAWN.first.toDouble() to PLAYER_SPAWN.second.toDouble()),
-                quests = quests,
-                economy = economy,
-                corpses = corpses,
-                exploredByZone = exploredByZone,
-                exploredRleCache = exploredRleCache,
-                landmarkDiscoveredById = landmarkMap,
-                openedChests = openedChests,
-                depletedNodesByBiome = depletedByBiome,
-                hasResourceBonusState = hasResourceBonusState,
-                pristineNodesByBiome = pristineNodesByBiome,
-                knownResourceNodesByBiome = knownResourceNodesByBiome,
-                groundLoot = groundLoot,
-                timeOfDay = root.optDouble("timeOfDay", 0.36).let { if (it.isFinite()) it else 0.36 },
-                dayCount = max(1, root.optInt("dayCount", 1)),
-                weather = WeatherKind.fromWire(root.optString("weather", "clear")),
-                cameraZoom = root.optDouble("cameraZoom", 1.0).coerceIn(0.55, 2.2),
-                cameraRot = ((root.optInt("cameraRot", 0) % 4) + 4) % 4,
-                lastRandomEventDay = root.optInt("lastRandomEventDay", 0),
-                randomEventAttemptedDay = root.optInt("randomEventAttemptedDay", 0),
-                scheduledEventTod = root.optDouble("scheduledEventTod", -1.0),
-                lastCartographyEventDay = root.optInt("lastCartographyEventDay", 0),
-            )
+                val dungeonCooldowns = mutableMapOf<String, Int>()
+                root.optJSONObject("dungeonEncounterCooldowns")?.let { obj ->
+                    val keys = obj.keys()
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        dungeonCooldowns[k] = obj.optInt(k, 0)
+                    }
+                }
+                LoadedSaveBundle(
+                    player = player,
+                    currentZone = if (isSeparatedSave) savedZone else BiomeId.VALENFORD,
+                    currentInterior = if (isSeparatedSave) savedInterior else null,
+                    overworldReturnPos = if (isSeparatedSave) retPos else (PLAYER_SPAWN.first.toDouble() to PLAYER_SPAWN.second.toDouble()),
+                    quests = quests,
+                    economy = economy,
+                    corpses = corpses,
+                    exploredByZone = exploredByZone,
+                    exploredRleCache = exploredRleCache,
+                    landmarkDiscoveredById = landmarkMap,
+                    openedChests = openedChests,
+                    depletedNodesByBiome = depletedByBiome,
+                    hasResourceBonusState = hasResourceBonusState,
+                    pristineNodesByBiome = pristineNodesByBiome,
+                    knownResourceNodesByBiome = knownResourceNodesByBiome,
+                    groundLoot = groundLoot,
+                    timeOfDay = root.optDouble("timeOfDay", 0.36).let { if (it.isFinite()) it else 0.36 },
+                    dayCount = max(1, root.optInt("dayCount", 1)),
+                    weather = WeatherKind.fromWire(root.optString("weather", "clear")),
+                    cameraZoom = root.optDouble("cameraZoom", 1.0).coerceIn(0.55, 2.2),
+                    cameraRot = ((root.optInt("cameraRot", 0) % 4) + 4) % 4,
+                    lastRandomEventDay = root.optInt("lastRandomEventDay", 0),
+                    randomEventAttemptedDay = root.optInt("randomEventAttemptedDay", 0),
+                    scheduledEventTod = root.optDouble("scheduledEventTod", -1.0),
+                    lastCartographyEventDay = root.optInt("lastCartographyEventDay", 0),
+                    dungeonEncounterCooldowns = dungeonCooldowns,
+                )
         } catch (_: Throwable) {
             null
         }
@@ -532,6 +546,9 @@ object SaveRepository {
         put("activeBladeOil", p.activeBladeOil.wire)
         put("bladeOilRemainingSec", p.bladeOilRemainingSec)
         put("activeAmmoKind", p.activeAmmoKind.wire)
+        put("discoveredBlueprints", JSONArray().apply { p.discoveredBlueprints.forEach { put(it) } })
+        put("unlockedCraftingPerks", JSONArray().apply { p.unlockedCraftingPerks.forEach { put(it) } })
+        put("resolvedLoreShrines", JSONArray().apply { p.resolvedLoreShrines.forEach { put(it) } })
     }
 
     private fun decodePlayer(o: JSONObject): PlayerState {
@@ -772,6 +789,27 @@ object SaveRepository {
                 if (id.isNotEmpty() && id !in claimedRelicChests) claimedRelicChests += id
             }
         }
+        val discoveredBlueprints = mutableListOf<String>()
+        o.optJSONArray("discoveredBlueprints")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val id = arr.optString(i)
+                if (id.isNotEmpty() && id !in discoveredBlueprints) discoveredBlueprints += id
+            }
+        }
+        val unlockedCraftingPerks = mutableListOf<String>()
+        o.optJSONArray("unlockedCraftingPerks")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val id = arr.optString(i)
+                if (id.isNotEmpty() && id !in unlockedCraftingPerks) unlockedCraftingPerks += id
+            }
+        }
+        val resolvedLoreShrines = mutableListOf<String>()
+        o.optJSONArray("resolvedLoreShrines")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val id = arr.optString(i)
+                if (id.isNotEmpty() && id !in resolvedLoreShrines) resolvedLoreShrines += id
+            }
+        }
 
         val tacticsStam = 100.0 + ((skills[SkillId.TACTICS] ?: 0.0) * 0.6).toInt()
         val maxStam = max(o.optDouble("maxStamina", 100.0), tacticsStam)
@@ -842,6 +880,9 @@ object SaveRepository {
             unlockedCartographerRecipes = unlockedCartographerRecipes,
             treasureHuntsCompleted = o.optInt("treasureHuntsCompleted", 0),
             spyglassCooldownSec = o.optDouble("spyglassCooldownSec", 0.0).coerceAtLeast(0.0),
+            discoveredBlueprints = discoveredBlueprints,
+            unlockedCraftingPerks = unlockedCraftingPerks,
+            resolvedLoreShrines = resolvedLoreShrines,
         )
         normalizePlayerEquipment(player)
         return player
@@ -967,6 +1008,15 @@ object SaveRepository {
         it.buffColor?.let { put("buffColor", it) }
         it.setId?.let { put("setId", it) }
         if (it.locked) put("locked", true)
+        if (it.sockets > 0) put("sockets", it.sockets)
+        if (it.embeddedGems.isNotEmpty()) {
+            put("embeddedGems", JSONArray().apply { it.embeddedGems.forEach { gem -> put(gem) } })
+        }
+        it.quenchedElement?.let { put("quenchedElement", it) }
+        it.enchantmentBonus?.let { put("enchantmentBonus", it) }
+        it.liningId?.let { put("liningId", it) }
+        it.liningLabel?.let { put("liningLabel", it) }
+        it.craftFocus?.let { put("craftFocus", it) }
     }
 
     private fun decodeItem(o: JSONObject): GameItem {
@@ -1008,6 +1058,13 @@ object SaveRepository {
                 tierSteps = s.optInt("tierSteps", 0),
             )
         }
+        val embeddedGems = mutableListOf<String>()
+        o.optJSONArray("embeddedGems")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val g = arr.optString(i)
+                if (g.isNotEmpty()) embeddedGems += g
+            }
+        }
         val slotStr = if (o.has("slot") && !o.isNull("slot")) o.optString("slot") else null
         return GameItem(
             id = o.optString("id", "item_${System.nanoTime()}"),
@@ -1036,6 +1093,13 @@ object SaveRepository {
             craftedBy = if (o.has("craftedBy") && !o.isNull("craftedBy")) o.optString("craftedBy") else null,
             enchantment = enchant,
             statRollInfo = rollInfo,
+            sockets = o.optInt("sockets", 0).coerceIn(0, 3),
+            embeddedGems = embeddedGems,
+            quenchedElement = if (o.has("quenchedElement") && !o.isNull("quenchedElement")) o.optString("quenchedElement") else null,
+            enchantmentBonus = if (o.has("enchantmentBonus") && !o.isNull("enchantmentBonus")) o.optDouble("enchantmentBonus") else null,
+            liningId = if (o.has("liningId") && !o.isNull("liningId")) o.optString("liningId") else null,
+            liningLabel = if (o.has("liningLabel") && !o.isNull("liningLabel")) o.optString("liningLabel") else null,
+            craftFocus = if (o.has("craftFocus") && !o.isNull("craftFocus")) o.optString("craftFocus") else null,
             healHp = if (o.has("healHp") && !o.isNull("healHp")) o.optInt("healHp") else null,
             healMp = if (o.has("healMp") && !o.isNull("healMp")) o.optInt("healMp") else null,
             healStam = if (o.has("healStam") && !o.isNull("healStam")) o.optInt("healStam") else null,

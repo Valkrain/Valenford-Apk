@@ -23,7 +23,8 @@ fun getStarterKnownSpells(appearance: CharacterAppearance): MutableList<SpellId>
 }
 
 fun getSpellPower(spell: SpellDef, player: PlayerState): Int {
-    val equipMagic = player.equipment.values.sumOf { it.magicBonus ?: 0 }
+    val equipMagic = player.equipment.values.sumOf { it.magicBonus ?: 0 } +
+        getPlayerEquippedAugmentTotals(player).magicBonus
     val activeCompBonus = getCombinedCompanionPlayerBonuses(getActiveCompanions(player))
     val focusMult = getEffectiveFocusPowerMult(spell, player)
     return ((spell.basePower +

@@ -435,13 +435,30 @@ fun applyGatherStreakAndRareDrops(
     var rareName: String? = null
     if (Random.nextDouble() < baseRareOdds.coerceAtMost(0.92)) {
         val rareId = when (node.kind) {
-            NodeKind.ORE_COPPER -> "gem_garnet"
-            NodeKind.ORE_IRON -> if (Random.nextDouble() < 0.45) "gem_sapphire" else "gem_garnet"
-            NodeKind.ORE_MITHRIL -> if (Random.nextDouble() < 0.45) "gem_sunstone" else "gem_sapphire"
-            NodeKind.ORE_OBSIDIAN -> if (Random.nextDouble() < 0.55) "gem_amethyst" else "gem_sunstone"
-            NodeKind.TREE_OAK -> "amber_resin"
-            NodeKind.TREE_YEW -> if (Random.nextDouble() < 0.55) "gnarled_heartwood" else "amber_resin"
-            NodeKind.HERB_PATCH -> "dewdrop_pearl"
+            NodeKind.ORE_COPPER -> if (Random.nextDouble() < 0.35) "gem_jade" else "gem_garnet"
+            NodeKind.ORE_IRON -> when {
+                Random.nextDouble() < 0.35 -> "gem_ruby"
+                Random.nextDouble() < 0.50 -> "gem_sapphire"
+                else -> "gem_garnet"
+            }
+            NodeKind.ORE_MITHRIL -> when {
+                wasPristine && Random.nextDouble() < 0.28 -> "gem_opal"
+                Random.nextDouble() < 0.38 -> "gem_sunstone"
+                Random.nextDouble() < 0.65 -> "gem_ruby"
+                else -> "gem_sapphire"
+            }
+            NodeKind.ORE_OBSIDIAN -> when {
+                Random.nextDouble() < 0.38 -> "gem_opal"
+                Random.nextDouble() < 0.65 -> "gem_amethyst"
+                else -> "gem_sunstone"
+            }
+            NodeKind.TREE_OAK -> if (Random.nextDouble() < 0.40) "gem_jade" else "amber_resin"
+            NodeKind.TREE_YEW -> when {
+                Random.nextDouble() < 0.45 -> "gnarled_heartwood"
+                Random.nextDouble() < 0.72 -> "gem_jade"
+                else -> "amber_resin"
+            }
+            NodeKind.HERB_PATCH -> if (Random.nextDouble() < 0.25) "gem_jade" else "dewdrop_pearl"
             else -> null
         }
         if (rareId != null) {

@@ -118,7 +118,11 @@ fun handleCraftSupply(
         }
         consumeCraftingResourceQty(p, tid, qty, nearAnvilOrBank)
     }
-    val out = createItemFromTemplate(rec.outputId, rec.outputQty)
+    val alchLv = p.skills[SkillId.ALCHEMY] ?: 0.0
+    val doubleAlchemyYield = (rec.skillUsed == SkillId.ALCHEMY || rec.categoryLabel == "Alchemy") &&
+        alchLv >= 50.0 && Random.nextDouble() < 0.25
+    val finalOutputQty = if (doubleAlchemyYield) rec.outputQty * 2 else rec.outputQty
+    val out = createItemFromTemplate(rec.outputId, finalOutputQty)
     addInventoryItem(session, out)
     if (rec.categoryLabel == "Trash Salvage") {
         p.fishingStats.trashSalvaged += 1
@@ -129,9 +133,10 @@ fun handleCraftSupply(
     if (rec.skillUsed == SkillId.ALCHEMY || rec.skillUsed == SkillId.MAGERY) sfx.alchemy() else sfx.forge()
     val bonusSuffix = buildString {
         if (stationMatches) append(" (+15% Station XP)")
+        if (doubleAlchemyYield) append(" · Catalyst 2x Yield!")
         if (savedReagentName != null) append(" · Saved $savedReagentName!")
     }
-    setStatus(session, (if (rec.categoryLabel == "Trash Salvage") "Salvaged ${rec.outputQty}x ${out.name}!" else "Crafted ${rec.outputQty}x ${out.name}!") + bonusSuffix)
+    setStatus(session, (if (rec.categoryLabel == "Trash Salvage") "Salvaged ${finalOutputQty}x ${out.name}!" else "Crafted ${finalOutputQty}x ${out.name}!") + bonusSuffix)
     return true
 }
 
@@ -145,6 +150,7 @@ fun handleForgeCustomItem(
     customName: String?,
     nearAnvilOrBank: Boolean,
     callbacks: SimulationCallbacks? = null,
+    focus: ModularCraftFocus = ModularCraftFocus.BALANCED,
 ): GameItem? {
     val p = session.player
     if (materialId !in blueprint.allowedMaterials) return null
@@ -171,6 +177,12 @@ fun handleForgeCustomItem(
         consumeCraftingResourceQty(p, secId, secQty, nearAnvilOrBank)
     }
 
+    val bsLv = p.skills[SkillId.BLACKSMITHING] ?: 0.0
+    val tinkLv = p.skills[SkillId.TINKERING] ?: 0.0
+    val masterworkBonus = if (sk >= 75.0) 0.14 else 0.0
+    val extraSockets = (if (bsLv >= 100.0 || tinkLv >= 100.0) 1 else 0) +
+        (if (bsLv >= 50.0 && Random.nextDouble() < 0.35) 1 else 0)
+
     val rolled = rollCraftedEquipment(
         bp = blueprint,
         materialId = materialId,
@@ -180,6 +192,9 @@ fun handleForgeCustomItem(
         skillLevel = sk,
         crafterName = p.appearance.name,
         customName = customName,
+        focus = focus,
+        masterworkBonusChance = masterworkBonus,
+        extraSocketBonus = extraSockets,
     )
     addInventoryItem(session, rolled.item)
     p.itemsForged += 1
@@ -490,6 +505,14 @@ fun handleUseItemFromPack(session: GameWorldSession, item: GameItem, callbacks: 
         }
         "waystone_charge" -> {
             setStatus(session, "Open your World Atlas to spend Waystone Charges for fast travel!")
+            return
+        }
+        "artificer_ward_core" -> {
+            deployArtificerWard(session, callbacks)
+            return
+        }
+        "construct_automaton_core" -> {
+            summonArtificerConstruct(session, callbacks)
             return
         }
     }
@@ -881,6 +904,13 @@ fun handleDialogueChoice(
     val p = session.player
     val eff = choice.effect ?: return
 
+    eff.takeGold?.let { cost ->
+        if (p.gold < cost) {
+            setStatus(session, "You need ${cost}g to accept this offer.")
+            return
+        }
+    }
+
     eff.giveGold?.let { p.gold += it; sfx.coin() }
     eff.takeGold?.let { p.gold = max(0, p.gold - it) }
     eff.giveItem?.let { addInventoryItem(session, createItemFromTemplate(it.templateId, it.quantity)) }
@@ -888,6 +918,48 @@ fun handleDialogueChoice(
     eff.giveFame?.let { awardFame(session, it, "deeds in Valenford") }
     eff.giveReputation?.let { p.reputation += it }
     eff.giveSkillXp?.let { (sk, xp) -> gainSkill(session, sk, xp, null, callbacks) }
+    if (eff.teachRareBlueprint) {
+        val bp = tryUnlockRareBlueprint(session, "Scholar Lyris")
+        if (bp == null) {
+            gainSkill(session, SkillId.RUNECRAFT, 1.2, null, callbacks)
+            val gem = createItemFromTemplate("gem_jade", 1)
+            addInventoryItem(session, gem)
+            setStatus(session, "All Rare Blueprints already mastered! Gained Runecraft insight & +1x ${gem.name}.")
+        }
+    }
+    if (eff.healAndRestore) {
+        p.hp = p.maxHp
+        p.mp = p.maxMp
+        p.stamina = p.maxStamina
+        p.rest = min(100.0, p.rest + 20.0)
+        p.hydration = min(100.0, p.hydration + 15.0)
+        sfx.heal()
+        spawnParticles(session, p.x, p.y, "#34d399", 12, 2.4)
+        spawnFloatingText(session, p.x, p.y - 1.25, "Restored!", "#34d399", 1.5)
+    }
+    if (eff.grantCampSongBuff) {
+        p.rest = min(100.0, p.rest + 24.0)
+        p.stamina = min(p.maxStamina, p.stamina + 35.0)
+        p.activeBuffs.removeAll { it.kind == BuffKind.RESTED_OUTPOST }
+        p.activeBuffs += TimedBuff(
+            id = "buff_minstrel_ballad",
+            kind = BuffKind.RESTED_OUTPOST,
+            label = "Roadside Ballad",
+            color = "#f472b6",
+            remainingSec = 240.0,
+            durationSec = 240.0,
+            summary = "+10% Speed & +15% Stam Regen (4m)",
+        )
+        sfx.heal()
+        spawnFloatingText(session, p.x, p.y - 1.25, "Roadside Ballad!", "#f472b6", 1.5)
+        setStatus(session, "Inspired by the hearth ballad (+Rest, +Stam & Roadside Ballad buff).")
+    }
+    eff.markLoreShrineId?.let { shrineId ->
+        if (shrineId !in p.resolvedLoreShrines) {
+            p.resolvedLoreShrines += shrineId
+        }
+        applyRegionalShrineBlessing(session, session.currentZone, "Lore Shrine")
+    }
     eff.pinWaypoint?.let { wp ->
         p.customWaypoint = wp
         setStatus(session, "Pinned waypoint: ${wp.label ?: biomeName(wp.zoneId)} in ${biomeName(wp.zoneId)}.")

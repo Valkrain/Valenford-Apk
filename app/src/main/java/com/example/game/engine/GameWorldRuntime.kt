@@ -117,6 +117,16 @@ class GameWorldSession(
     // Cartography active ambushes & Spyglass visual pulse rings
     val pendingTreasureAmbushes: MutableList<PendingTreasureAmbush> = mutableListOf(),
     val spyglassPulses: MutableList<SpyglassPulseEffect> = mutableListOf(),
+    // Dungeon encounters, Artificer constructs, Aether Ward & Living World state
+    val dungeonEncounterCooldowns: MutableMap<String, Int> = mutableMapOf(),
+    var activeConstructTimer: Double = 0.0,
+    var activeConstructCooldown: Double = 0.0,
+    var activeConstructName: String? = null,
+    var activeAetherWardShield: Double = 0.0,
+    var activeAetherWardMax: Double = 0.0,
+    var activeAetherWardTimer: Double = 0.0,
+    var lastTravelerRefreshDay: Int = -1,
+    var lastTravelerRefreshBiome: BiomeId? = null,
     // Cached partitions & collision grids per zone
     val partitions: MutableMap<BiomeId, ZoneScenePartition> = mutableMapOf(),
     val blockedOverworldGrids: MutableMap<BiomeId, ByteArray> = mutableMapOf(),
@@ -127,6 +137,8 @@ class GameWorldSession(
         if (world.isEmpty()) {
             world = generateWorld().toMutableMap()
             world.values.forEach { rollPristineNodesForZone(it) }
+            ensureLoreShrinesInSession(this)
+            syncTravelingNpcsForActiveZone(this)
         }
     }
 
@@ -449,6 +461,16 @@ fun applyLoadedSaveToSession(session: GameWorldSession, bundle: LoadedSaveBundle
     session.randomEventAttemptedDay = bundle.randomEventAttemptedDay
     session.scheduledEventTod = bundle.scheduledEventTod
     session.lastCartographyEventDay = bundle.lastCartographyEventDay
+    session.dungeonEncounterCooldowns.clear()
+    session.dungeonEncounterCooldowns.putAll(bundle.dungeonEncounterCooldowns)
+    session.activeConstructTimer = 0.0
+    session.activeConstructCooldown = 0.0
+    session.activeConstructName = null
+    session.activeAetherWardShield = 0.0
+    session.activeAetherWardMax = 0.0
+    session.activeAetherWardTimer = 0.0
+    session.lastTravelerRefreshDay = -1
+    session.lastTravelerRefreshBiome = null
     session.lockedEnemyId = null
     session.fishingPhase = "idle"
     session.activeTaming = null
@@ -479,7 +501,8 @@ fun applyLoadedSaveToSession(session: GameWorldSession, bundle: LoadedSaveBundle
         }
     }
     applyPersistedDungeonStates(session)
-    applyPersistedDungeonStates(session)
+    ensureLoreShrinesInSession(session)
+    syncTravelingNpcsForActiveZone(session)
     session.rebuildPartition(session.currentZone)
 }
 

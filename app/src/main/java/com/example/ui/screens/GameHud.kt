@@ -100,6 +100,7 @@ fun GameHudScreen(
                 zoneLabel = uiState.currentInteriorName ?: (zoneMeta?.name ?: uiState.currentZone.wire),
                 gold = uiState.gold,
                 dayCount = uiState.dayCount,
+                season = uiState.season,
                 clock = dayInfo.clock,
                 weatherLabel = weatherMeta.label,
                 muted = settings.muted,
@@ -445,7 +446,8 @@ fun GameHudScreen(
                     uiState.exposureCold >= 35.0 ||
                     uiState.exposureHeat >= 35.0 ||
                     (uiState.gatherStreak >= 2 && uiState.gatherStreakTimer > 0.0)
-                if (uiState.dungeonDelve != null || uiState.activeBoss != null || uiState.playerStatuses.isNotEmpty() || uiState.riposteReadySec > 0.0 || showExposureOrStreak) {
+                val hasArtificeActive = uiState.activeAetherWardTimer > 0.0 || uiState.activeConstructTimer > 0.0
+                if (uiState.dungeonDelve != null || uiState.activeBoss != null || uiState.playerStatuses.isNotEmpty() || uiState.riposteReadySec > 0.0 || hasArtificeActive || showExposureOrStreak) {
                     Column(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
@@ -460,10 +462,14 @@ fun GameHudScreen(
                         uiState.activeBoss?.let { boss ->
                             BossHealthPhaseBanner(boss = boss)
                         }
-                        if (uiState.playerStatuses.isNotEmpty() || uiState.riposteReadySec > 0.0) {
+                        if (uiState.playerStatuses.isNotEmpty() || uiState.riposteReadySec > 0.0 || hasArtificeActive) {
                             PlayerCombatStatusStrip(
                                 statuses = uiState.playerStatuses,
                                 riposteReadySec = uiState.riposteReadySec,
+                                wardShield = uiState.activeAetherWardShield,
+                                wardMax = uiState.activeAetherWardMax,
+                                wardTimer = uiState.activeAetherWardTimer,
+                                constructTimer = uiState.activeConstructTimer,
                             )
                         }
                         if (showExposureOrStreak) {
@@ -815,6 +821,7 @@ private fun PlayTopHeader(
     zoneLabel: String,
     gold: Int,
     dayCount: Int,
+    season: Season,
     clock: String,
     weatherLabel: String,
     muted: Boolean,
@@ -858,14 +865,25 @@ private fun PlayTopHeader(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    text = "Day $dayCount · $clock · $weatherLabel",
-                    color = t.textSecondary,
-                    fontFamily = JetBrainsMonoFamily,
-                    fontSize = 11.5.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    RpgChipBadge(
+                        text = season.label,
+                        color = parseComposeColor(season.accentHex, t.accentText),
+                        fontSize = 9.5.sp,
+                        modifier = Modifier.testTag("hud_season_badge"),
+                    )
+                    Text(
+                        text = "Day $dayCount · $clock · $weatherLabel",
+                        color = t.textSecondary,
+                        fontFamily = JetBrainsMonoFamily,
+                        fontSize = 11.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
 
             RpgChipBadge("${gold}g", RpgColors.Gold, fontSize = 12.sp)
@@ -1526,6 +1544,10 @@ private fun BossHealthPhaseBanner(
 private fun PlayerCombatStatusStrip(
     statuses: List<CombatStatusEffect>,
     riposteReadySec: Double,
+    wardShield: Double = 0.0,
+    wardMax: Double = 0.0,
+    wardTimer: Double = 0.0,
+    constructTimer: Double = 0.0,
 ) {
     Row(
         modifier = Modifier
@@ -1534,6 +1556,20 @@ private fun PlayerCombatStatusStrip(
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (wardTimer > 0.0 && wardShield > 0.0) {
+            RpgChipBadge(
+                text = "Ward ${wardShield.roundToInt()}/${wardMax.roundToInt()} · ${kotlin.math.ceil(wardTimer).toInt()}s",
+                color = RpgColors.Cyan,
+                fontSize = 10.5.sp,
+            )
+        }
+        if (constructTimer > 0.0) {
+            RpgChipBadge(
+                text = "Sentinel ${kotlin.math.ceil(constructTimer).toInt()}s",
+                color = RpgColors.Gold,
+                fontSize = 10.5.sp,
+            )
+        }
         if (riposteReadySec > 0.0) {
             RpgChipBadge(
                 text = "★ RIPOSTE READY (${String.format("%.1fs", riposteReadySec)})",

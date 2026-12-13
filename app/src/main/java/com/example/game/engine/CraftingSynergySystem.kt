@@ -106,8 +106,10 @@ fun filletAllSurplusFish(
  */
 fun applyStackedConsumableBuff(player: PlayerState, item: GameItem) {
     val kind = item.buffKind ?: return
-    val duration = (item.buffDurationSec ?: 300).toDouble()
+    val alchLv = player.skills[SkillId.ALCHEMY] ?: 0.0
     val channel = getBuffChannel(kind)
+    val durMult = if (alchLv >= 25.0 && (channel == BuffChannel.ELIXIR || item.templateId.startsWith("elixir_") || item.templateId.startsWith("tonic_"))) 1.25 else 1.0
+    val duration = (item.buffDurationSec ?: 300).toDouble() * durMult
 
     if (channel == BuffChannel.INDEPENDENT) {
         player.activeBuffs.removeAll { it.kind == kind }
@@ -238,7 +240,8 @@ fun throwAlchemicalBomb(
     spawnFloatingText(session, impactX, impactY - 1.25, "${spec.name.substringBefore(' ')}!", spec.colorHex, 1.25)
     sfx.cast()
 
-    val dmgScale = (1.0 + alchLv * 0.014) * buffs.spellMult * setBonuses.spellMult
+    val volatileBonus = if (alchLv >= 75.0) 1.25 else 1.0
+    val dmgScale = (1.0 + alchLv * 0.014) * volatileBonus * buffs.spellMult * setBonuses.spellMult
     var hitCount = 0
     val victims = activeEnemies.filter {
         !it.dead &&
@@ -475,6 +478,7 @@ fun forgeBossSetPiece(
         durability = piece.durability,
         maxDurability = piece.durability,
         craftedBy = p.appearance.name,
+        sockets = if (piece.slot in setOf(EquipSlot.WEAPON, EquipSlot.CHEST, EquipSlot.OFFHAND, EquipSlot.HEAD)) 3 else 2,
         setId = piece.setId,
     )
     val finalItem = forged.copy(weight = getItemUnitWeight(forged))

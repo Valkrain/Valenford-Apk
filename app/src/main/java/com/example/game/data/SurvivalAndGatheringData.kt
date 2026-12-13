@@ -109,6 +109,86 @@ val SURVIVAL_GATHERING_ITEM_TEMPLATES: Map<String, GameItem> = mapOf(
         baseValue = 64,
         description = "Crystallized morning dew sphere formed inside luminous herb clusters. Sought by apothecaries.",
     ),
+    "gem_jade" to GameItem(
+        id = "tpl_gem_jade",
+        templateId = "gem_jade",
+        name = "Forest Jade",
+        category = ItemCategory.RESOURCE,
+        stackable = true,
+        quantity = 1,
+        baseValue = 52,
+        description = "Translucent emerald-green jade found in pristine forest oaks, copper seams, and moss beds. Socketable (+4% Move Speed & +15 Max Stamina).",
+    ),
+    "gem_ruby" to GameItem(
+        id = "tpl_gem_ruby",
+        templateId = "gem_ruby",
+        name = "Blood Ruby",
+        category = ItemCategory.RESOURCE,
+        stackable = true,
+        quantity = 1,
+        baseValue = 94,
+        description = "Fiery crimson ruby mined from deep Iron and Mithril veins. Socketable (+4 Weapon DMG & +18 Max HP).",
+    ),
+    "gem_opal" to GameItem(
+        id = "tpl_gem_opal",
+        templateId = "gem_opal",
+        name = "Arcane Fire Opal",
+        category = ItemCategory.RESOURCE,
+        stackable = true,
+        quantity = 1,
+        baseValue = 168,
+        description = "Iridescent prism crystal formed in Obsidian Caldera and Ruin vaults. Socketable (+6 Arcane Power, +2% Crit & +20 Max MP).",
+    ),
+    "lining_shadowweave" to GameItem(
+        id = "tpl_lining_shadowweave",
+        templateId = "lining_shadowweave",
+        name = "Shadowweave Lining Kit",
+        category = ItemCategory.RESOURCE,
+        stackable = true,
+        quantity = 1,
+        baseValue = 78,
+        description = "Tailoring Upgrade: Sew into armor or cloaks at the Forge for +6% Crit, +5% Move Speed, and +12% Cold/Rain insulation.",
+    ),
+    "lining_stormpelt" to GameItem(
+        id = "tpl_lining_stormpelt",
+        templateId = "lining_stormpelt",
+        name = "Stormpelt Thermal Lining",
+        category = ItemCategory.RESOURCE,
+        stackable = true,
+        quantity = 1,
+        baseValue = 82,
+        description = "Tailoring Upgrade: Sew into armor or cloaks at the Forge for +4 Armor, +22% Cold, and +16% Rain insulation.",
+    ),
+    "lining_runesilk" to GameItem(
+        id = "tpl_lining_runesilk",
+        templateId = "lining_runesilk",
+        name = "Runesilk Aether Lining",
+        category = ItemCategory.RESOURCE,
+        stackable = true,
+        quantity = 1,
+        baseValue = 96,
+        description = "Tailoring Upgrade: Sew into armor or cloaks at the Forge for +10 Arcane Power, +15% MP Regen, and +10% All-Weather insulation.",
+    ),
+    "artificer_ward_core" to GameItem(
+        id = "tpl_artificer_ward_core",
+        templateId = "artificer_ward_core",
+        name = "Aether Ward Core",
+        category = ItemCategory.CONSUMABLE,
+        stackable = true,
+        quantity = 1,
+        baseValue = 85,
+        description = "Artificer Device: Deploy from Pack or Forge to raise a shimmering 75-HP Aether Ward shield for 60s.",
+    ),
+    "construct_automaton_core" to GameItem(
+        id = "tpl_construct_automaton_core",
+        templateId = "construct_automaton_core",
+        name = "Clockwork Sentinel Core",
+        category = ItemCategory.CONSUMABLE,
+        stackable = true,
+        quantity = 1,
+        baseValue = 115,
+        description = "Artificer Construct: Activate from Pack or Forge to deploy an automated Clockwork Sentinel firing arcane bolts at nearby foes for 45s.",
+    ),
 )
 
 val SURVIVAL_GATHERING_ITEM_WEIGHTS: Map<String, Double> = mapOf(
@@ -122,6 +202,14 @@ val SURVIVAL_GATHERING_ITEM_WEIGHTS: Map<String, Double> = mapOf(
     "amber_resin" to 0.30,
     "gnarled_heartwood" to 1.2,
     "dewdrop_pearl" to 0.15,
+    "gem_jade" to 0.25,
+    "gem_ruby" to 0.25,
+    "gem_opal" to 0.25,
+    "lining_shadowweave" to 0.45,
+    "lining_stormpelt" to 0.65,
+    "lining_runesilk" to 0.35,
+    "artificer_ward_core" to 0.70,
+    "construct_automaton_core" to 1.15,
 )
 
 val SURVIVAL_CAMP_CRAFT_RECIPES: List<FieldCraftRecipeDef> = listOf(
@@ -168,6 +256,86 @@ val SURVIVAL_CAMP_CRAFT_RECIPES: List<FieldCraftRecipeDef> = listOf(
             Triple("lantern_oil", "Refined Lantern Oil", 1),
         ),
         "Reusable pack gear: deploys a long-burning brazier beside Wilderness Camps (5m burn, dries Wet & Chill 2x faster).",
+    ),
+    FieldCraftRecipeDef(
+        "craft_lining_shadowweave",
+        "Shadowweave Lining Kit",
+        "Tailoring",
+        "lining_shadowweave",
+        1,
+        SkillId.TAILORING,
+        24.0,
+        1.15,
+        listOf(
+            Triple("cured_hide", "Cured Hide", 3),
+            Triple("spider_venom", "Venomous Fang Sac", 1),
+            Triple("gem_jade", "Forest Jade", 1),
+        ),
+        "Armor/Cloak Lining: +6% Crit, +5% Move Speed & +12% Cold/Rain insulation when sewn at the Forge.",
+    ),
+    FieldCraftRecipeDef(
+        "craft_lining_stormpelt",
+        "Stormpelt Thermal Lining",
+        "Tailoring",
+        "lining_stormpelt",
+        1,
+        SkillId.TAILORING,
+        22.0,
+        1.15,
+        listOf(
+            Triple("cured_hide", "Cured Hide", 4),
+            Triple("amber_resin", "Golden Amber Resin", 1),
+            Triple("lantern_oil", "Refined Lantern Oil", 1),
+        ),
+        "Armor/Cloak Lining: +4 Armor, +22% Cold & +16% Rain insulation when sewn at the Forge.",
+    ),
+    FieldCraftRecipeDef(
+        "craft_lining_runesilk",
+        "Runesilk Aether Lining",
+        "Tailoring",
+        "lining_runesilk",
+        1,
+        SkillId.TAILORING,
+        36.0,
+        1.35,
+        listOf(
+            Triple("cured_hide", "Cured Hide", 2),
+            Triple("fey_dust", "Luminous Fey-Pollen", 2),
+            Triple("dewdrop_pearl", "Dewdrop Pearl", 1),
+        ),
+        "Armor/Cloak Lining: +10 Arcane Power, +15% MP Regen & +10% All-Weather insulation when sewn at the Forge.",
+    ),
+    FieldCraftRecipeDef(
+        "craft_artificer_ward",
+        "Aether Ward Core",
+        "Artificing",
+        "artificer_ward_core",
+        1,
+        SkillId.TINKERING,
+        28.0,
+        1.25,
+        listOf(
+            Triple("steel_ingot", "Steel Ingot", 2),
+            Triple("blank_runestone", "Carved Runestone", 1),
+            Triple("gem_sapphire", "Star Sapphire", 1),
+        ),
+        "Deployable Artifice: Raises a 75-HP Aether Ward shield that absorbs incoming hits for 60s.",
+    ),
+    FieldCraftRecipeDef(
+        "craft_construct_automaton",
+        "Clockwork Sentinel Core",
+        "Artificing",
+        "construct_automaton_core",
+        1,
+        SkillId.TINKERING,
+        42.0,
+        1.55,
+        listOf(
+            Triple("mithril_ingot", "Mithril Ingot", 2),
+            Triple("blank_runestone", "Carved Runestone", 2),
+            Triple("gem_sunstone", "Caldera Sunstone", 1),
+        ),
+        "Deployable Construct: Summons an automated Clockwork Sentinel turret fighting beside you for 45s.",
     ),
 )
 
@@ -269,6 +437,30 @@ fun computeGearInsulation(player: PlayerState): GearInsulationProfile {
                 }
             }
         }
+
+        // Tailoring Lining insulation bonuses
+        when (item.liningId) {
+            "lining_stormpelt" -> {
+                cold += 22.0
+                rain += 16.0
+            }
+            "lining_shadowweave" -> {
+                cold += 12.0
+                rain += 12.0
+            }
+            "lining_runesilk" -> {
+                cold += 10.0
+                heat += 10.0
+                rain += 10.0
+            }
+        }
+    }
+
+    // Tailoring Lv 50 Weatherproof Seams milestone perk
+    if ((player.skills[SkillId.TAILORING] ?: 0.0) >= 50.0) {
+        cold += 10.0
+        heat += 10.0
+        rain += 10.0
     }
 
     // Active elemental tonics & feasts

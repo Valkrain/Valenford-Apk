@@ -66,6 +66,7 @@ enum class ForgeTab(val label: String) {
     CRAFT("Field Craft"),
     REPAIR("Repair & Salvage"),
     RUNECRAFT("Runecraft"),
+    MASTERWORK("Masterwork"),
 }
 
 enum class SettingsTab(val label: String) {
@@ -181,6 +182,16 @@ data class GameUiSnapshot(
     val activeZoneCompletionPct: Int = 0,
     val claimableMilestonesCount: Int = 0,
     val realmSummaries: List<RealmExplorationSummary> = emptyList(),
+    // Living World & Expanded Crafting Mastery state
+    val season: Season = Season.SPRING,
+    val activeAetherWardShield: Double = 0.0,
+    val activeAetherWardMax: Double = 0.0,
+    val activeAetherWardTimer: Double = 0.0,
+    val activeConstructTimer: Double = 0.0,
+    val activeConstructCooldown: Double = 0.0,
+    val activeConstructName: String? = null,
+    val discoveredBlueprints: List<String> = emptyList(),
+    val unlockedCraftingPerks: List<String> = emptyList(),
 )
 
 data class ActiveBossHudInfo(
@@ -570,6 +581,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             randomEventAttemptedDay = session.randomEventAttemptedDay,
             scheduledEventTod = session.scheduledEventTod,
             lastCartographyEventDay = session.lastCartographyEventDay,
+            dungeonEncounterCooldowns = session.dungeonEncounterCooldowns,
         )
         if (ok) {
             hasSavedGame = true
@@ -1054,12 +1066,55 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         trim: TrimStyle,
         dyeColor: String,
         customName: String?,
+        focus: ModularCraftFocus = ModularCraftFocus.BALANCED,
     ): GameItem? {
         val crafted = handleForgeCustomItem(
-            session, blueprint, material, style, trim, dyeColor, customName, lastProximity.nearAnvilOrBank, simCallbacks
+            session, blueprint, material, style, trim, dyeColor, customName, lastProximity.nearAnvilOrBank, simCallbacks, focus = focus
         )
         emitUiNow()
         return crafted
+    }
+
+    fun punchGearSocket(item: GameItem): SocketEnhancementResult {
+        val res = punchEquipmentSocket(session, item, lastProximity.nearAnvilOrBank, simCallbacks)
+        emitUiNow()
+        return res
+    }
+
+    fun socketGearGem(item: GameItem, gemTemplateId: String): SocketEnhancementResult {
+        val res = socketItemWithGem(session, item, gemTemplateId, lastProximity.nearAnvilOrBank, simCallbacks)
+        emitUiNow()
+        return res
+    }
+
+    fun quenchGear(item: GameItem, oilTemplateId: String): SocketEnhancementResult {
+        val res = quenchEquipment(session, item, oilTemplateId, lastProximity.nearAnvilOrBank, simCallbacks)
+        emitUiNow()
+        return res
+    }
+
+    fun applyGearLining(item: GameItem, liningTemplateId: String): SocketEnhancementResult {
+        val res = applyTailoringLining(session, item, liningTemplateId, lastProximity.nearAnvilOrBank, simCallbacks)
+        emitUiNow()
+        return res
+    }
+
+    fun transmuteMaterialsAction(ruleId: String): GameItem? {
+        val out = transmuteMaterials(session, ruleId, lastProximity.nearAnvilOrBank, simCallbacks)
+        emitUiNow()
+        return out
+    }
+
+    fun deployAetherWard(): Boolean {
+        val ok = deployArtificerWard(session, simCallbacks)
+        emitUiNow()
+        return ok
+    }
+
+    fun summonClockworkConstruct(): Boolean {
+        val ok = summonArtificerConstruct(session, simCallbacks)
+        emitUiNow()
+        return ok
     }
 
     fun equipItem(item: GameItem, asSecondary: Boolean = false) {
@@ -1674,6 +1729,15 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 }
             } else 0,
             realmSummaries = if (session.world.isNotEmpty()) getAllRealmSummaries(session) else emptyList(),
+            season = getSeasonForDay(session.dayCount),
+            activeAetherWardShield = session.activeAetherWardShield,
+            activeAetherWardMax = session.activeAetherWardMax,
+            activeAetherWardTimer = session.activeAetherWardTimer,
+            activeConstructTimer = session.activeConstructTimer,
+            activeConstructCooldown = session.activeConstructCooldown,
+            activeConstructName = session.activeConstructName,
+            discoveredBlueprints = p.discoveredBlueprints.toList(),
+            unlockedCraftingPerks = p.unlockedCraftingPerks.toList(),
         )
     }
 

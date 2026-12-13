@@ -25,6 +25,7 @@ import com.example.game.ActiveModal
 import com.example.game.GameUiSnapshot
 import com.example.game.GameViewModel
 import com.example.game.data.*
+import com.example.game.engine.biomeName
 import com.example.game.engine.getDayPhaseInfo
 import com.example.game.model.DialogueChoice
 import com.example.game.model.DialogueContext
@@ -120,6 +121,13 @@ fun DialogueModal(
                                 fontStyle = FontStyle.Italic,
                                 fontSize = 11.sp,
                             )
+                        } else if (npc.id.startsWith("__lore_shrine_")) {
+                            Text(
+                                text = "Ancient Lore Shrine · ${biomeName(npc.zoneId)}",
+                                color = t.accentText,
+                                fontFamily = JetBrainsMonoFamily,
+                                fontSize = 10.5.sp,
+                            )
                         }
                     }
                     IconButton(onClick = onClose, modifier = Modifier.testTag("dialogue_close_button")) {
@@ -176,13 +184,18 @@ fun DialogueModal(
                         val itemOk = choice.requiresItem?.let { req ->
                             player.inventory.filter { it.templateId == req.templateId }.sumOf { it.quantity } >= req.quantity
                         } ?: true
-                        val canPick = skillOk && itemOk
+                        val goldCost = choice.effect?.takeGold
+                        val goldOk = goldCost?.let { player.gold >= it } ?: true
+                        val canPick = skillOk && itemOk && goldOk
                         val gateNote = buildList {
                             choice.requiresSkill?.let { req ->
                                 add("${getSkillDisplayName(req.skill)} ${req.min.toInt()}+")
                             }
                             choice.requiresItem?.let { req ->
                                 add("${req.quantity}x ${getItemDisplayName(req.templateId)}")
+                            }
+                            goldCost?.let { cost ->
+                                if (cost > 0) add("${cost}g")
                             }
                         }.joinToString(" · ")
 
@@ -196,7 +209,8 @@ fun DialogueModal(
                     }
 
                     // Arcane Mentorship & Hidden Spell Rumors
-                    val canShareArcaneRumor = npc.role in setOf(
+                    val isLoreShrine = npc.id.startsWith("__lore_shrine_")
+                    val canShareArcaneRumor = !isLoreShrine && npc.role in setOf(
                         com.example.game.model.NpcRole.ALCHEMIST,
                         com.example.game.model.NpcRole.HEALER,
                         com.example.game.model.NpcRole.SCHOLAR,
@@ -208,7 +222,7 @@ fun DialogueModal(
                         com.example.game.model.NpcRole.INNKEEPER,
                         com.example.game.model.NpcRole.ANGLER,
                     )
-                    val secretLessons = SECRET_TUTOR_SPELLS.filter { spec ->
+                    val secretLessons = if (isLoreShrine) emptyList() else SECRET_TUTOR_SPELLS.filter { spec ->
                         npc.role in spec.allowedRoles && spec.spellId !in uiState.knownSpells
                     }
                     if (canShareArcaneRumor || secretLessons.isNotEmpty()) {

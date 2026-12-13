@@ -840,6 +840,15 @@ fun getEffectiveBuffModifiers(buffs: List<TimedBuff>?, isDarkHours: Boolean = fa
                 elementalResist += 0.15
                 thornsRatio += 0.15
             }
+            BuffKind.ELIXIR_BERSERK -> {
+                dmgMult += 0.24
+                attackSpeedMult *= 1.16
+                critBonus += 0.08
+                armorBonus -= 6
+            }
+            BuffKind.ARTIFICER_WARD -> {
+                elementalResist += 0.12
+            }
             BuffKind.TONIC_PROSPECTOR -> {
                 gatherLuckBonus += 0.35
                 treasureLuckBonus += 0.20

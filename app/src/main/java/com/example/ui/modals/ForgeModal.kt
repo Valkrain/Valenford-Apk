@@ -110,6 +110,7 @@ fun ForgeModal(
                         ForgeTab.CRAFT -> FieldCraftTab(viewModel, uiState, nearBank)
                         ForgeTab.REPAIR -> RepairAndSalvageTab(viewModel, uiState)
                         ForgeTab.RUNECRAFT -> RunecraftTab(viewModel, uiState, nearBank)
+                        ForgeTab.MASTERWORK -> MasterworkAndArtificeTab(viewModel, uiState, nearBank)
                     }
                 }
             }
@@ -125,13 +126,18 @@ private fun CustomForgeTab(
 ) {
     val t = LocalUiTokens.current
     val player = viewModel.session.player
+    val availableBlueprints = remember(uiState.revision, uiState.discoveredBlueprints) {
+        getAvailableForgeBlueprints(player)
+    }
+    val rareBlueprintNames = remember { RARE_DISCOVERY_BLUEPRINTS.map { it.blueprint.name }.toSet() }
     var forgeSubMode by remember { mutableStateOf("custom") } // "custom" | "boss_sets"
     var selectedBpIdx by remember { mutableIntStateOf(2) } // Broadsword default
-    val bp = FORGE_BLUEPRINTS[selectedBpIdx.coerceIn(FORGE_BLUEPRINTS.indices)]
-    var selectedMat by remember(bp.archetype) { mutableStateOf(bp.allowedMaterials.first()) }
+    val bp = availableBlueprints[selectedBpIdx.coerceIn(availableBlueprints.indices)]
+    var selectedMat by remember(bp.archetype, bp.name) { mutableStateOf(bp.allowedMaterials.first()) }
     var selectedStyle by remember { mutableStateOf(VisualStyle.CLASSIC) }
     var selectedTrim by remember { mutableStateOf(TrimStyle.BRASS) }
     var selectedDye by remember { mutableStateOf(DYE_PALETTE.first().hex) }
+    var selectedFocus by remember { mutableStateOf(ModularCraftFocus.BALANCED) }
     var customName by remember { mutableStateOf("") }
     var lastForged by remember { mutableStateOf<GameItem?>(null) }
 
@@ -239,18 +245,19 @@ private fun CustomForgeTab(
         // Blueprint Picker
         item {
             RpgPanelCard {
-                Text("1. Blueprint (${FORGE_BLUEPRINTS.size})", color = t.accentText, fontFamily = CinzelFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text("1. Blueprint (${availableBlueprints.size})", color = t.accentText, fontFamily = CinzelFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 Spacer(Modifier.height(6.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
-                    FORGE_BLUEPRINTS.forEachIndexed { idx, candidate ->
+                    availableBlueprints.forEachIndexed { idx, candidate ->
+                        val isRare = candidate.name in rareBlueprintNames
                         RpgTabPill(
                             label = candidate.name,
                             selected = idx == selectedBpIdx,
                             onClick = { selectedBpIdx = idx },
-                            badge = candidate.slot.wire.uppercase().take(3),
+                            badge = if (isRare) "★RARE" else candidate.slot.wire.uppercase().take(3),
                         )
                     }
                 }
@@ -332,6 +339,27 @@ private fun CustomForgeTab(
             }
         }
 
+        // Modular Craft Focus Budgeting
+        item {
+            RpgPanelCard {
+                Text("4. Modular Stat Focus", color = t.accentText, fontFamily = CinzelFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Spacer(Modifier.height(6.dp))
+                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    ModularCraftFocus.entries.forEach { focusOpt ->
+                        RpgOutlineButton(
+                            text = focusOpt.label,
+                            selected = selectedFocus == focusOpt,
+                            compact = true,
+                            onClick = { selectedFocus = focusOpt },
+                            modifier = Modifier.testTag("forge_focus_${focusOpt.wire}"),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(selectedFocus.summary, color = RpgColors.Cyan, fontFamily = JetBrainsMonoFamily, fontSize = 10.5.sp)
+            }
+        }
+
         // Forge Action Button + Result Banner
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -346,6 +374,7 @@ private fun CustomForgeTab(
                             trim = selectedTrim,
                             dyeColor = selectedDye,
                             customName = customName.trim().ifEmpty { null },
+                            focus = selectedFocus,
                         )
                     },
                     modifier = Modifier.weight(1f).testTag("forge_strike_button"),

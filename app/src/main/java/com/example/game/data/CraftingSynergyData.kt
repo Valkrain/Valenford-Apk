@@ -27,7 +27,8 @@ fun getBuffChannel(kind: BuffKind): BuffChannel = when (kind) {
 
     BuffKind.ELIXIR_KEEN_EYE,
     BuffKind.ELIXIR_ARCHMAGE,
-    BuffKind.ELIXIR_IRONBARK -> BuffChannel.ELIXIR
+    BuffKind.ELIXIR_IRONBARK,
+    BuffKind.ELIXIR_BERSERK -> BuffChannel.ELIXIR
 
     BuffKind.RESTED_CAMP,
     BuffKind.RESTED_OUTPOST,
@@ -638,6 +639,15 @@ val CRAFTING_SYNERGY_ITEM_TEMPLATES: Map<String, GameItem> = mapOf(
         buffColor = "#10b981",
         description = "Heartwood-bark elixir hardening skin against blades and reflecting damage back at attackers.",
     ),
+    "elixir_berserk" to GameItem(
+        id = "tpl_elixir_berserk", templateId = "elixir_berserk", name = "Frenzy Berserk Elixir",
+        category = ItemCategory.CONSUMABLE, stackable = true, quantity = 1, baseValue = 74,
+        healStam = 45,
+        buffKind = BuffKind.ELIXIR_BERSERK, buffDurationSec = 300, buffLabel = "Berserk Frenzy",
+        buffSummary = "+24% Weapon DMG · +16% Attack Speed · +8% Crit · -6 Armor (5m)",
+        buffColor = "#ef4444",
+        description = "Volatile ruby-distilled battle draught trading defense for ferocious weapon fury. Stacks with Meals & Rested.",
+    ),
     "tonic_prospector_fortune" to GameItem(
         id = "tpl_tonic_prospector_fortune", templateId = "tonic_prospector_fortune", name = "Prospector's Fortune Tonic",
         category = ItemCategory.CONSUMABLE, stackable = true, quantity = 1, baseValue = 54,
@@ -718,6 +728,7 @@ val CRAFTING_SYNERGY_ITEM_WEIGHTS: Map<String, Double> = mapOf(
     "elixir_keen_eye" to 0.4,
     "elixir_archmage_surge" to 0.4,
     "elixir_ironbark_bulwark" to 0.45,
+    "elixir_berserk" to 0.45,
     "tonic_prospector_fortune" to 0.4,
     "tonic_weather_balm" to 0.35,
     "bomb_cinderblast" to 0.5,
@@ -777,6 +788,11 @@ val CRAFTING_SYNERGY_RECIPES: List<FieldCraftRecipeDef> = listOf(
         "craft_elixir_ironbark", "Ironbark Bulwark Draught", "Alchemy", "elixir_ironbark_bulwark", 2, SkillId.ALCHEMY, 28.0, 1.15,
         listOf(Triple("gnarled_heartwood", "Gnarled Heartwood", 1), Triple("arcane_herb", "Moonleaf Herb", 2)),
         "6m Combat Elixir: +12 Armor, +20 Max HP & 22% Thorns damage reflection.",
+    ),
+    FieldCraftRecipeDef(
+        "craft_elixir_berserk", "Frenzy Berserk Elixir", "Alchemy", "elixir_berserk", 2, SkillId.ALCHEMY, 36.0, 1.30,
+        listOf(Triple("gem_ruby", "Blood Ruby", 1), Triple("arcane_herb", "Moonleaf Herb", 2), Triple("spider_venom", "Venomous Fang Sac", 1)),
+        "5m Combat Elixir: +24% Weapon DMG, +16% Attack Speed, +8% Crit (-6 Armor). Stacks with Meals & Rested.",
     ),
     FieldCraftRecipeDef(
         "craft_tonic_prospector", "Prospector's Fortune Tonic", "Alchemy", "tonic_prospector_fortune", 2, SkillId.ALCHEMY, 18.0, 0.95,

@@ -138,6 +138,13 @@ data class GameItem(
     val craftedBy: String? = null,
     val enchantment: ItemEnchantment? = null,
     val statRollInfo: ItemStatRollInfo? = null,
+    var sockets: Int = 0,
+    var embeddedGems: List<String> = emptyList(),
+    var quenchedElement: String? = null,
+    var enchantmentBonus: Double? = null,
+    var liningId: String? = null,
+    var liningLabel: String? = null,
+    var craftFocus: String? = null,
     // Consumable & Buff fields
     val healHp: Int? = null,
     val healMp: Int? = null,
@@ -370,6 +377,10 @@ data class PlayerState(
     val unlockedCartographerRecipes: MutableList<String> = mutableListOf(),
     var treasureHuntsCompleted: Int = 0,
     var spyglassCooldownSec: Double = 0.0,
+    // Expanded Crafting & Living World state
+    val discoveredBlueprints: MutableList<String> = mutableListOf(),
+    val unlockedCraftingPerks: MutableList<String> = mutableListOf(),
+    val resolvedLoreShrines: MutableList<String> = mutableListOf(),
 )
 
 data class GearInsulationProfile(
@@ -756,6 +767,10 @@ data class DialogueEffect(
     val giveReputation: Int? = null,
     val giveSkillXp: Pair<SkillId, Double>? = null,
     val pinWaypoint: CustomWaypoint? = null,
+    val teachRareBlueprint: Boolean = false,
+    val healAndRestore: Boolean = false,
+    val grantCampSongBuff: Boolean = false,
+    val markLoreShrineId: String? = null,
 )
 
 data class DialogueChoice(
