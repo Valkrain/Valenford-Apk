@@ -42,6 +42,7 @@ import com.example.game.data.getEffectiveSpellManaCost
 import com.example.game.model.BladeOilKind
 import com.example.game.model.CombatStance
 import com.example.game.model.CompanionStance
+import com.example.game.model.EquipSlot
 import com.example.game.model.ItemArchetype
 import com.example.game.model.PlayerState
 import com.example.game.model.SpecialAmmoKind
@@ -49,6 +50,7 @@ import com.example.game.model.SpellId
 import com.example.game.model.TamedCompanion
 import com.example.ui.canvas.BestiaryPixelIllustrationCanvas
 import com.example.ui.canvas.SpellSigilCanvas
+import com.example.ui.inspector.*
 import com.example.ui.theme.*
 import java.util.Locale
 import kotlin.math.hypot
@@ -200,6 +202,7 @@ fun CombatActionCluster(
     modifier: Modifier = Modifier,
 ) {
     val t = LocalUiTokens.current
+    val inspector = LocalInspectorController.current
     var assigningSlotIndex by remember { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(hasArcaneFocus) {
@@ -300,6 +303,29 @@ fun CombatActionCluster(
                                         fontFamily = JetBrainsMonoFamily,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 10.5.sp,
+                                    )
+                                    InspectInfoButton(
+                                        onClick = {
+                                            inspector.show(
+                                                buildSpellDetail(
+                                                    spell = sp,
+                                                    player = player,
+                                                    known = true,
+                                                    veiled = false,
+                                                    assignedSlot = quickSpellSlots.indexOf(spId),
+                                                    actions = listOf(
+                                                        DetailAction(
+                                                            label = "Assign to Slot ${editSlot + 1}",
+                                                            isPrimary = true,
+                                                        ) {
+                                                            onAssignQuickSlot(editSlot, spId)
+                                                            assigningSlotIndex = null
+                                                        },
+                                                    ),
+                                                ),
+                                            )
+                                        },
+                                        contentDescription = "Inspect ${sp.name}",
                                     )
                                 }
                             }
@@ -461,6 +487,43 @@ fun CombatActionCluster(
             // Subtle Focus indicator + hold-to-reassign hint
             val focusNote = equippedFocusPerkBadge ?: equippedFocusLabel ?: "Arcane Focus"
             Surface(
+                modifier = Modifier.clickable {
+                    val focusItem = listOfNotNull(
+                        player.equipment[EquipSlot.OFFHAND],
+                        player.equipment[EquipSlot.WEAPON],
+                    ).firstOrNull {
+                        it.magicBonus != null && it.magicBonus > 0
+                    } ?: player.equipment[EquipSlot.WEAPON]
+                    if (focusItem != null) {
+                        inspector.show(
+                            buildItemDetail(
+                                item = focusItem,
+                                player = player,
+                                subtitleOverride = "Equipped Arcane Focus · Quick-Spell Bar",
+                                extraRows = listOf(
+                                    DetailRow(
+                                        "Quick-Cast Controls",
+                                        "Tap any spell circle to cast; press and hold any spell circle to reassign a known spell.",
+                                        DetailTone.ACCENT,
+                                    ),
+                                ),
+                            ),
+                        )
+                    } else {
+                        inspector.show(
+                            buildGenericInfoDetail(
+                                title = equippedFocusLabel ?: "Arcane Focus",
+                                subtitle = "Quick-Spell Casting Bar",
+                                accentHex = "#A855F7",
+                                monogram = "✦",
+                                paragraphs = listOf(
+                                    focusNote,
+                                    "Tap a spell slot to cast immediately, or press and hold a slot to assign any known spell from your Grimoire.",
+                                ),
+                            ),
+                        )
+                    }
+                },
                 shape = RoundedCornerShape(t.radiusSm),
                 color = t.bgHud.copy(alpha = 0.80f),
                 border = BorderStroke(1.dp, RpgColors.Violet.copy(alpha = 0.55f)),
@@ -754,6 +817,7 @@ fun ActiveCompanionPanelContent(
     modifier: Modifier = Modifier,
 ) {
     val t = LocalUiTokens.current
+    val inspector = LocalInspectorController.current
 
     Column(
         modifier = modifier
@@ -788,7 +852,7 @@ fun ActiveCompanionPanelContent(
                         .fillMaxWidth()
                         .clickable(onClick = onOpenPets),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Box(modifier = Modifier.size(38.dp)) {
                         BestiaryPixelIllustrationCanvas(
@@ -827,6 +891,20 @@ fun ActiveCompanionPanelContent(
                             )
                         }
                     }
+                    InspectInfoButton(
+                        onClick = {
+                            inspector.show(
+                                buildCompanionDetail(
+                                    comp = companion,
+                                    spec = spec,
+                                    actions = listOf(
+                                        DetailAction("Open Pets Roster", isPrimary = true) { onOpenPets() },
+                                    ),
+                                ),
+                            )
+                        },
+                        contentDescription = "Inspect ${companion.name}",
+                    )
                 }
                 RpgProgressBar(progress = hpFrac, color = RpgColors.Emerald, height = 5.dp)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

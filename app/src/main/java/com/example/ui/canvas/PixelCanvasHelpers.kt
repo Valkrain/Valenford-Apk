@@ -22,6 +22,7 @@ const val TILE_HF = 28f
 object PixelRenderState {
     var shadowFactor: Float = 1.0f
     var lightIntensity: Float = 1.0f
+    var resolvedLoreShrines: List<String> = emptyList()
 }
 
 object PixelPaints {

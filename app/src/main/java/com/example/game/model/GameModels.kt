@@ -381,6 +381,25 @@ data class PlayerState(
     val discoveredBlueprints: MutableList<String> = mutableListOf(),
     val unlockedCraftingPerks: MutableList<String> = mutableListOf(),
     val resolvedLoreShrines: MutableList<String> = mutableListOf(),
+    var difficulty: DifficultyMode = DifficultyMode.CLASSIC,
+)
+
+data class SaveSlotSummary(
+    val slotIndex: Int,
+    val occupied: Boolean = false,
+    val characterName: String = "",
+    val origin: CharacterOrigin = CharacterOrigin.WARRIOR,
+    val difficulty: DifficultyMode = DifficultyMode.CLASSIC,
+    val biome: BiomeId = BiomeId.VALENFORD,
+    val dayCount: Int = 1,
+    val season: Season = Season.SPRING,
+    val gold: Int = 0,
+    val fame: Int = 0,
+    val isDead: Boolean = false,
+    val topSkillLabel: String = "",
+    val lastSavedAtMs: Long = 0L,
+    val appearance: CharacterAppearance? = null,
+    val equipmentPreview: Map<EquipSlot, GameItem> = emptyMap(),
 )
 
 data class GearInsulationProfile(

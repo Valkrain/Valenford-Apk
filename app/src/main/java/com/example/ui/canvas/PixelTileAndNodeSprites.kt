@@ -447,7 +447,24 @@ fun drawWorldNodeStatic(
             drawRectI(canvas, sx + 2f, sy - 15f, 7f, 4f, "#38bdf8")
         }
         NodeKind.SHRINE -> {
-            drawRectI(canvas, sx - 12f, sy - 28f, 24f, 30f, "#474e5c")
+            if (node.id.startsWith("lore_shrine_")) {
+                // Carved basalt Lore Stele with stepped plinth and pyramidion capstone
+                drawEllipseFill(canvas, sx, sy + 2f, 15f, 7f, Color.argb(105, 0, 0, 0))
+                drawRectI(canvas, sx - 14f, sy - 4f, 28f, 6f, "#1e293b")
+                drawRectI(canvas, sx - 12f, sy - 7f, 24f, 4f, "#334155")
+                drawRectI(canvas, sx - 9f, sy - 30f, 18f, 24f, "#18181b")
+                drawRectI(canvas, sx - 7f, sy - 29f, 14f, 22f, "#27272a")
+                drawRectI(canvas, sx - 7f, sy - 34f, 14f, 5f, "#3f3f46")
+                drawRectI(canvas, sx - 4f, sy - 37f, 8f, 4f, "#52525b")
+                drawRectI(canvas, sx - 9f, sy - 27f, 18f, 2f, "#b45309")
+                drawRectI(canvas, sx - 9f, sy - 9f, 18f, 2f, "#b45309")
+            } else {
+                drawEllipseFill(canvas, sx, sy + 2f, 14f, 6f, Color.argb(95, 0, 0, 0))
+                drawRectI(canvas, sx - 13f, sy - 5f, 26f, 7f, "#334155")
+                drawRectI(canvas, sx - 11f, sy - 28f, 22f, 24f, "#474e5c")
+                drawRectI(canvas, sx - 12f, sy - 31f, 24f, 4f, "#64748b")
+                drawRectI(canvas, sx - 7f, sy - 25f, 14f, 17f, "#1e293b")
+            }
         }
         NodeKind.TREASURE_CHEST -> {
             val isRelic = node.relicLootId != null
@@ -970,8 +987,28 @@ fun drawWorldNodeDynamic(
             drawRectI(canvas, sx - 15f, sy - 22f, 10f, 8f, flicker)
         }
         node.kind == NodeKind.SHRINE -> {
-            val pulse = 0.6f + 0.4f * sin(time * 3f)
-            drawRectColorI(canvas, sx - 5f, sy - 24f, 10f, 14f, argbWithAlpha(parseHexColor("#60a5fa"), pulse))
+            if (node.id.startsWith("lore_shrine_")) {
+                val discovered = node.id in PixelRenderState.resolvedLoreShrines
+                if (discovered) {
+                    val calm = 0.55f + 0.15f * sin(time * 1.8f + node.x.toFloat())
+                    val teal = argbWithAlpha(parseHexColor("#2dd4bf"), calm)
+                    drawRectColorI(canvas, sx - 4f, sy - 24f, 8f, 3f, teal)
+                    drawRectColorI(canvas, sx - 2f, sy - 19f, 4f, 7f, teal)
+                    drawRectColorI(canvas, sx - 3f, sy - 35f, 6f, 2f, teal)
+                } else {
+                    val pulse = 0.55f + 0.45f * sin(time * 4.2f + node.x.toFloat())
+                    val goldCol = argbWithAlpha(parseHexColor("#fbbf24"), pulse)
+                    val arcaneCol = argbWithAlpha(parseHexColor("#c084fc"), 0.5f + 0.5f * cos(time * 4.2f))
+                    drawRectColorI(canvas, sx - 5f, sy - 24f, 10f, 3f, goldCol)
+                    drawRectColorI(canvas, sx - 2f, sy - 20f, 4f, 9f, arcaneCol)
+                    drawRectColorI(canvas, sx - 5f, sy - 14f, 10f, 2f, goldCol)
+                    val hoverY = sin(time * 3.5f + node.y.toFloat()) * 2.5f
+                    drawRectColorI(canvas, sx - 2f, sy - 43f + hoverY, 4f, 4f, goldCol)
+                }
+            } else {
+                val pulse = 0.6f + 0.4f * sin(time * 3f)
+                drawRectColorI(canvas, sx - 5f, sy - 24f, 10f, 14f, argbWithAlpha(parseHexColor("#60a5fa"), pulse))
+            }
         }
         node.kind == NodeKind.TREASURE_CHEST || node.kind == NodeKind.BANK_CHEST -> {
             if (node.relicLootId != null) {

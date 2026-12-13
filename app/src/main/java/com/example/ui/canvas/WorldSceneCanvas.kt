@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
+import com.example.game.data.getSeasonForDay
 import com.example.game.engine.TrapPhase
 import com.example.game.engine.getDayPhaseInfo
 import com.example.game.engine.getTrapPhase
@@ -50,6 +51,7 @@ import com.example.game.model.NPC
 import com.example.game.model.NodeKind
 import com.example.game.model.NpcRole
 import com.example.game.model.PlayerCorpse
+import com.example.game.model.Season
 import com.example.game.model.SkillId
 import com.example.game.model.SpecialAmmoKind
 import com.example.game.model.TamedCompanion
@@ -301,6 +303,7 @@ fun WorldSceneCanvas(
             val canvas = composeCanvas.nativeCanvas
             PixelRenderState.shadowFactor = (settings.shadowOpacity / 40f).coerceIn(0.2f, 2.5f)
             PixelRenderState.lightIntensity = (settings.lightingIntensity / 100f).coerceIn(0.4f, 2.2f)
+            PixelRenderState.resolvedLoreShrines = session.player.resolvedLoreShrines
 
             val dayInfo = getDayPhaseInfo(session.timeOfDay)
             val darkness = if (activeBuilding != null) 0.55f else dayInfo.darkness.toFloat()
@@ -839,6 +842,30 @@ fun WorldSceneCanvas(
                                 PixelPaints.rectF.set(r.sx - 22f * pulse, r.sy + 2f - 11f * pulse, r.sx + 22f * pulse, r.sy + 2f + 11f * pulse)
                                 canvas.drawOval(PixelPaints.rectF, st)
                             }
+                            // Aether Ward translucent arcane shield ring
+                            if (session.activeAetherWardTimer > 0.0 && session.activeAetherWardShield > 0.0) {
+                                val wardFrac = if (session.activeAetherWardMax > 0.0) {
+                                    (session.activeAetherWardShield / session.activeAetherWardMax).toFloat().coerceIn(0.2f, 1f)
+                                } else 1f
+                                val pulse = 1f + sin(time * 5.2f) * 0.05f
+                                val rx = 24f * pulse
+                                val ry = 12.5f * pulse
+                                PixelPaints.fill.color = Color.argb((42f * wardFrac).roundToInt(), 56, 189, 248)
+                                PixelPaints.rectF.set(r.sx - rx, r.sy + 1f - ry, r.sx + rx, r.sy + 1f + ry)
+                                canvas.drawOval(PixelPaints.rectF, PixelPaints.fill)
+                                val st = PixelPaints.stroke
+                                st.color = Color.argb((190f * wardFrac + 35f).roundToInt().coerceIn(0, 255), 103, 232, 249)
+                                st.strokeWidth = 2.1f
+                                canvas.drawOval(PixelPaints.rectF, st)
+                                // Orbiting rune sparks on the ward perimeter
+                                for (k in 0..3) {
+                                    val ang = time * 2.6f + k * (PI.toFloat() * 0.5f)
+                                    val wx = r.sx + cos(ang) * rx
+                                    val wy = r.sy - 10f + sin(ang) * (ry * 0.72f)
+                                    PixelPaints.fill.color = Color.argb(215, 165, 243, 252)
+                                    canvas.drawRect(wx - 1.5f, wy - 1.5f, wx + 1.5f, wy + 1.5f, PixelPaints.fill)
+                                }
+                            }
                             drawPixelCharacter(
                                 canvas,
                                 r.sx,
@@ -858,6 +885,34 @@ fun WorldSceneCanvas(
                                     hitFlash = p.hitFlash > 0.0,
                                 ),
                             )
+                            // Clockwork Sentinel hovering brass drone construct
+                            if (session.activeConstructTimer > 0.0) {
+                                val orbit = time * 1.9f
+                                val bob = sin(time * 4.5f) * 3.0f
+                                val dx = r.sx + cos(orbit) * 22f
+                                val dy = r.sy - 26f + sin(orbit) * 6.5f + bob
+                                val shY = r.sy + 2f + sin(orbit) * 4.5f
+                                drawEllipseFill(canvas, dx, shY, 5.5f, 2.5f, Color.argb(88, 0, 0, 0))
+                                // Rotating brass gear wings
+                                val gearAng = time * 5.2f
+                                PixelPaints.fill.color = parseHexColor("#d97706")
+                                for (g in 0..3) {
+                                    val ga = gearAng + g * (PI.toFloat() * 0.5f)
+                                    val gx = dx + cos(ga) * 6.5f
+                                    val gy = dy + sin(ga) * 6.5f
+                                    canvas.drawRect(gx - 1.5f, gy - 1.5f, gx + 1.5f, gy + 1.5f, PixelPaints.fill)
+                                }
+                                // Brass hull & glowing cyan optic
+                                drawRectI(canvas, dx - 5f, dy - 5f, 10f, 10f, "#78350f")
+                                drawRectI(canvas, dx - 4f, dy - 4f, 8f, 8f, "#d97706")
+                                drawRectI(canvas, dx - 3f, dy - 3f, 6f, 2f, "#fbbf24")
+                                drawRectI(canvas, dx - 2f, dy - 1f, 4f, 4f, "#0f172a")
+                                val eyePulse = 0.7f + 0.3f * sin(time * 9f)
+                                drawRectColorI(canvas, dx - 1.5f, dy - 0.5f, 3f, 3f, argbWithAlpha(parseHexColor("#38bdf8"), eyePulse))
+                                if (sin(time * 16f) > 0f) {
+                                    drawRectI(canvas, dx - 1f, dy + 5f, 2f, 2f, "#fde047")
+                                }
+                            }
                             // Active Blade Oil elemental shimmer specks around weapon side
                             if (p.activeBladeOil != BladeOilKind.NONE && p.bladeOilRemainingSec > 0.0) {
                                 val oilColor = parseHexColor(p.activeBladeOil.colorHex)
@@ -1531,6 +1586,65 @@ fun WorldSceneCanvas(
                         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), PixelPaints.fill)
                     }
                     WeatherKind.CLEAR -> {}
+                }
+            }
+
+            // 8b. Seasonal Outdoor Atmospheric Tints & Particles
+            if (activeBuilding == null && !p.isDead) {
+                val season = getSeasonForDay(session.dayCount)
+                val fw = width.toFloat()
+                val fh = height.toFloat()
+                when (season) {
+                    Season.SPRING -> {
+                        for (i in 0 until 22) {
+                            val pxS = (((i * 211f + time * 26f + sin(time * 1.4f + i) * 24f) % fw) + fw) % fw
+                            val pyS = (((i * 257f + time * 22f + cos(time * 1.1f + i) * 10f) % fh) + fh) % fh
+                            PixelPaints.fill.color = if (i % 3 == 0) Color.argb(145, 187, 247, 208) else Color.argb(155, 251, 207, 232)
+                            canvas.drawRect(pxS.roundToInt().toFloat(), pyS.roundToInt().toFloat(), pxS.roundToInt() + 2.5f, pyS.roundToInt() + 2f, PixelPaints.fill)
+                        }
+                    }
+                    Season.SUMMER -> {
+                        PixelPaints.fill.color = Color.argb(10, 251, 191, 36)
+                        canvas.drawRect(0f, 0f, fw, fh, PixelPaints.fill)
+                        for (i in 0 until 18) {
+                            val pxS = (((i * 239f + sin(time * 0.7f + i * 1.3f) * 28f) % fw) + fw) % fw
+                            val pyS = (((i * 193f - time * 10f + cos(time * 0.9f + i) * 14f) % fh) + fh) % fh
+                            val a = (75f + 55f * sin(time * 2.5f + i)).roundToInt().coerceIn(30, 150)
+                            PixelPaints.fill.color = Color.argb(a, 253, 230, 138)
+                            canvas.drawRect(pxS.roundToInt().toFloat(), pyS.roundToInt().toFloat(), pxS.roundToInt() + 2f, pyS.roundToInt() + 2f, PixelPaints.fill)
+                        }
+                    }
+                    Season.AUTUMN -> {
+                        PixelPaints.fill.color = Color.argb(13, 217, 119, 6)
+                        canvas.drawRect(0f, 0f, fw, fh, PixelPaints.fill)
+                        for (i in 0 until 26) {
+                            val pxS = (((i * 227f + time * 42f + sin(time * 1.8f + i) * 26f) % fw) + fw) % fw
+                            val pyS = (((i * 271f + time * 32f + cos(time * 1.3f + i) * 12f) % fh) + fh) % fh
+                            PixelPaints.fill.color = when (i % 3) {
+                                0 -> Color.argb(175, 249, 115, 22)
+                                1 -> Color.argb(165, 220, 38, 38)
+                                else -> Color.argb(170, 234, 179, 8)
+                            }
+                            val rx = pxS.roundToInt().toFloat()
+                            val ry = pyS.roundToInt().toFloat()
+                            canvas.drawRect(rx, ry, rx + 3f, ry + 2f, PixelPaints.fill)
+                        }
+                    }
+                    Season.WINTER -> {
+                        PixelPaints.fill.color = Color.argb(14, 186, 230, 253)
+                        canvas.drawRect(0f, 0f, fw, fh, PixelPaints.fill)
+                        if (weather != WeatherKind.BLIZZARD) {
+                            PixelPaints.fill.color = Color.argb(135, 224, 242, 254)
+                            for (i in 0 until 30) {
+                                val pxS = (((i * 241f + time * 18f + sin(time * 1.5f + i) * 18f) % fw) + fw) % fw
+                                val pyS = (((i * 283f + time * 36f) % fh) + fh) % fh
+                                val sz = if (i % 4 == 0) 2.5f else 2f
+                                val rx = pxS.roundToInt().toFloat()
+                                val ry = pyS.roundToInt().toFloat()
+                                canvas.drawRect(rx, ry, rx + sz, ry + sz, PixelPaints.fill)
+                            }
+                        }
+                    }
                 }
             }
 

@@ -328,7 +328,10 @@ fun createInitialEconomy(): EconomyState {
     )
 }
 
-fun createFreshPlayer(appearance: CharacterAppearance): PlayerState {
+fun createFreshPlayer(
+    appearance: CharacterAppearance,
+    difficulty: DifficultyMode = DifficultyMode.CLASSIC,
+): PlayerState {
     val normalizedAppearance = appearance.copy(origin = normalizeOriginToCurrent(appearance.origin))
     val loadout = createStarterLoadout(normalizedAppearance)
     val starterSkills = SkillId.entries.associateWith { 0.0 }.toMutableMap()
@@ -352,6 +355,7 @@ fun createFreshPlayer(appearance: CharacterAppearance): PlayerState {
         stamina = maxStam,
         maxStamina = maxStam,
         gold = 65,
+        difficulty = difficulty,
         appearance = normalizedAppearance,
         skills = starterSkills,
         skillXp = starterXp,

@@ -110,6 +110,51 @@ fun getSeasonalCreatureFlavor(season: Season, zoneId: BiomeId): String = when (s
     }
 }
 
+data class SeasonalHerbBoost(
+    val bonusHerbQty: Int = 0,
+    val bonusFeyDustChance: Double = 0.0,
+    val bonusAmberChance: Double = 0.0,
+    val note: String? = null,
+)
+
+fun getSeasonalHerbBoost(season: Season, isBerry: Boolean): SeasonalHerbBoost = when (season) {
+    Season.SPRING -> if (isBerry) {
+        SeasonalHerbBoost(bonusHerbQty = 1, note = "Spring Bloom")
+    } else {
+        SeasonalHerbBoost(bonusHerbQty = 1, bonusFeyDustChance = 0.22, note = "Spring Bloom")
+    }
+    Season.SUMMER -> if (isBerry) {
+        SeasonalHerbBoost(bonusHerbQty = 2, note = "Summer Harvest")
+    } else {
+        SeasonalHerbBoost(bonusHerbQty = 0, bonusFeyDustChance = 0.12, note = "Summer Pollen")
+    }
+    Season.AUTUMN -> SeasonalHerbBoost(
+        bonusHerbQty = if (isBerry) 1 else 0,
+        bonusAmberChance = 0.22,
+        note = "Autumn Resin",
+    )
+    Season.WINTER -> SeasonalHerbBoost(
+        bonusHerbQty = 0,
+        bonusFeyDustChance = 0.18,
+        note = "Winter Frost-Bloom",
+    )
+}
+
+data class SeasonalFishingBonus(
+    val tierLuckBonus: Double,
+    val trophyWeightBonus: Double,
+    val preferredFamily: FishFamily?,
+    val familyMult: Double,
+    val label: String,
+)
+
+fun getSeasonalFishingBonus(season: Season): SeasonalFishingBonus = when (season) {
+    Season.SPRING -> SeasonalFishingBonus(0.08, 0.06, FishFamily.STREAM, 1.35, "Spring Spawning")
+    Season.SUMMER -> SeasonalFishingBonus(0.06, 0.12, FishFamily.COAST_REEF, 1.35, "Summer Currents")
+    Season.AUTUMN -> SeasonalFishingBonus(0.11, 0.09, FishFamily.MARSH_LAKE, 1.40, "Autumn Tide")
+    Season.WINTER -> SeasonalFishingBonus(0.10, 0.14, FishFamily.MYSTIC_ABYSSAL, 1.40, "Winter Deepwater")
+}
+
 data class TravelingNpcSpec(
     val id: String,
     val name: String,

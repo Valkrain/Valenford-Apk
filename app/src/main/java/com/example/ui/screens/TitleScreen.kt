@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import com.example.game.data.*
 import com.example.game.model.*
 import com.example.ui.canvas.PaperdollCanvas
+import com.example.ui.inspector.*
 import com.example.ui.theme.*
 import kotlin.random.Random
 
@@ -45,16 +47,25 @@ private val HERO_FIRST_NAMES_F = listOf("Elara", "Lyra", "Freya", "Seraphina", "
 
 @Composable
 fun TitleScreen(
-    hasSave: Boolean,
-    onContinue: () -> Unit,
-    onDeleteSave: () -> Unit,
-    onStartNew: (CharacterAppearance) -> Unit,
+    saveSlots: List<SaveSlotSummary>,
+    activeSaveSlot: Int,
+    onContinueSlot: (Int) -> Unit,
+    onDeleteSlot: (Int) -> Unit,
+    onStartNew: (CharacterAppearance, DifficultyMode, Int) -> Unit,
     onOpenSettings: () -> Unit,
     onReplayCutscene: () -> Unit,
 ) {
     val t = LocalUiTokens.current
-    var step by remember { mutableIntStateOf(0) } // 0 = Welcome, 1 = Appearance, 2 = Starting Path
-    var showDeleteConfirm by remember { mutableStateOf(false) }
+    var step by remember { mutableIntStateOf(0) } // 0 = Welcome, 1 = Appearance, 2 = Starting Path & Difficulty
+    var pendingDeleteSlot by remember { mutableStateOf<Int?>(null) }
+    var targetSlotIndex by remember(saveSlots, activeSaveSlot) {
+        mutableIntStateOf(saveSlots.firstOrNull { !it.occupied }?.slotIndex ?: activeSaveSlot.coerceIn(1, 3))
+    }
+    var difficulty by remember { mutableStateOf(DifficultyMode.CLASSIC) }
+
+    BackHandler(enabled = step > 0) {
+        step = (step - 1).coerceAtLeast(0)
+    }
 
     var name by remember { mutableStateOf("Alden") }
     var gender by remember { mutableStateOf(CharacterGender.MALE) }
@@ -100,12 +111,16 @@ fun TitleScreen(
     ) {
         when (step) {
             0 -> WelcomeStep(
-                hasSave = hasSave,
-                onContinue = onContinue,
-                onNewCharacter = { step = 1 },
+                saveSlots = saveSlots,
+                activeSaveSlot = activeSaveSlot,
+                onContinueSlot = onContinueSlot,
+                onNewCharacter = { slotIdx ->
+                    targetSlotIndex = slotIdx
+                    step = 1
+                },
                 onOpenSettings = onOpenSettings,
                 onReplayCutscene = onReplayCutscene,
-                onRequestDeleteSave = { showDeleteConfirm = true },
+                onRequestDeleteSlot = { slotIdx -> pendingDeleteSlot = slotIdx },
             )
             1 -> AppearanceStep(
                 name = name,
@@ -145,6 +160,11 @@ fun TitleScreen(
             2 -> OriginStep(
                 origin = origin,
                 onOriginChange = { origin = it },
+                difficulty = difficulty,
+                onDifficultyChange = { difficulty = it },
+                saveSlots = saveSlots,
+                targetSlotIndex = targetSlotIndex,
+                onTargetSlotChange = { targetSlotIndex = it },
                 customSkillA = customSkillA,
                 customSkillB = customSkillB,
                 onCustomSkillAChange = { picked ->
@@ -160,26 +180,29 @@ fun TitleScreen(
                 previewLoadout = previewLoadout,
                 originBlurb = originBlurb,
                 onBack = { step = 1 },
-                onStart = { onStartNew(appearance) },
+                onStart = { onStartNew(appearance, difficulty, targetSlotIndex) },
             )
         }
     }
 
-    if (showDeleteConfirm) {
+    val deleteTarget = pendingDeleteSlot
+    if (deleteTarget != null) {
+        val targetInfo = saveSlots.firstOrNull { it.slotIndex == deleteTarget }
+        val heroLabel = targetInfo?.characterName?.takeIf { it.isNotBlank() } ?: "Slot $deleteTarget"
         AlertDialog(
-            onDismissRequest = { showDeleteConfirm = false },
+            onDismissRequest = { pendingDeleteSlot = null },
             containerColor = t.bgFrame,
             titleContentColor = t.textTitle,
             textContentColor = t.textSecondary,
-            title = { Text("Erase Saved Chronicle?") },
-            text = { Text("This permanently deletes your current Valenford adventurer and world progress on this device.") },
+            title = { Text("Erase Chronicle Slot $deleteTarget?") },
+            text = { Text("This permanently deletes $heroLabel and all progress in Save Slot $deleteTarget on this device.") },
             confirmButton = {
                 RpgPrimaryButton(
-                    text = "Delete Save",
+                    text = "Delete Slot $deleteTarget",
                     accentColor = RpgColors.HpRed,
                     onClick = {
-                        showDeleteConfirm = false
-                        onDeleteSave()
+                        pendingDeleteSlot = null
+                        onDeleteSlot(deleteTarget)
                     },
                     modifier = Modifier.testTag("confirm_delete_save_button"),
                 )
@@ -187,7 +210,7 @@ fun TitleScreen(
             dismissButton = {
                 RpgOutlineButton(
                     text = "Cancel",
-                    onClick = { showDeleteConfirm = false },
+                    onClick = { pendingDeleteSlot = null },
                 )
             },
         )
@@ -196,14 +219,16 @@ fun TitleScreen(
 
 @Composable
 private fun WelcomeStep(
-    hasSave: Boolean,
-    onContinue: () -> Unit,
-    onNewCharacter: () -> Unit,
+    saveSlots: List<SaveSlotSummary>,
+    activeSaveSlot: Int,
+    onContinueSlot: (Int) -> Unit,
+    onNewCharacter: (Int) -> Unit,
     onOpenSettings: () -> Unit,
     onReplayCutscene: () -> Unit,
-    onRequestDeleteSave: () -> Unit,
+    onRequestDeleteSlot: (Int) -> Unit,
 ) {
     val t = LocalUiTokens.current
+    val defaultNewSlot = saveSlots.firstOrNull { !it.occupied }?.slotIndex ?: activeSaveSlot.coerceIn(1, 3)
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -213,7 +238,7 @@ private fun WelcomeStep(
         verticalArrangement = Arrangement.Center,
     ) {
         Column(
-            modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
+            modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             RpgChipBadge("2.5D RETRO SANDBOX RPG", color = t.accentText)
@@ -230,44 +255,35 @@ private fun WelcomeStep(
                 color = t.accent,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(12.dp))
             Text(
                 text = "Forge custom arms across six living realms, train nineteen skills through action, tame wild beasts, delve hidden dungeons, and shape Valenford's fate.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = t.textSecondary,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(18.dp))
 
+            SaveSlotChronicleList(
+                slots = saveSlots,
+                activeSlot = activeSaveSlot,
+                onContinueSlot = onContinueSlot,
+                onNewInSlot = onNewCharacter,
+                onRequestDeleteSlot = onRequestDeleteSlot,
+            )
+
+            Spacer(Modifier.height(12.dp))
             RpgPanelCard(
                 modifier = Modifier.fillMaxWidth(),
-                accentBorder = true,
-                contentPadding = PaddingValues(18.dp),
+                contentPadding = PaddingValues(14.dp),
             ) {
-                if (hasSave) {
-                    RpgPrimaryButton(
-                        text = "Continue Adventure",
-                        onClick = onContinue,
-                        modifier = Modifier.fillMaxWidth().testTag("continue_game_button"),
-                        leadingIcon = { Icon(Icons.Default.PlayArrow, contentDescription = null) },
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    RpgOutlineButton(
-                        text = "Forge New Character",
-                        onClick = onNewCharacter,
-                        modifier = Modifier.fillMaxWidth().testTag("new_character_button"),
-                        leadingIcon = { Icon(Icons.Default.Shield, contentDescription = null) },
-                    )
-                } else {
-                    RpgPrimaryButton(
-                        text = "Forge New Character",
-                        onClick = onNewCharacter,
-                        modifier = Modifier.fillMaxWidth().testTag("new_character_button"),
-                        leadingIcon = { Icon(Icons.Default.PlayArrow, contentDescription = null) },
-                    )
-                }
-
-                Spacer(Modifier.height(12.dp))
+                RpgOutlineButton(
+                    text = "Forge New Character",
+                    onClick = { onNewCharacter(defaultNewSlot) },
+                    modifier = Modifier.fillMaxWidth().testTag("new_character_button"),
+                    leadingIcon = { Icon(Icons.Default.Shield, contentDescription = null) },
+                )
+                Spacer(Modifier.height(10.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -285,26 +301,14 @@ private fun WelcomeStep(
                         leadingIcon = { Icon(Icons.Default.Replay, contentDescription = null, modifier = Modifier.size(16.dp)) },
                     )
                 }
-
-                if (hasSave) {
-                    Spacer(Modifier.height(10.dp))
-                    TextButton(
-                        onClick = onRequestDeleteSave,
-                        modifier = Modifier.align(Alignment.CenterHorizontally).defaultMinSize(minHeight = 48.dp).testTag("delete_save_button"),
-                    ) {
-                        Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = RpgColors.HpBright, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Delete Saved Game", color = RpgColors.HpBright, fontSize = 12.sp)
-                    }
-                }
             }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(16.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                listOf("19 Use-Skills", "6 Realms", "Custom Forging", "Pet Taming").forEach { tag ->
+                listOf("19 Use-Skills", "6 Realms", "3 Save Slots", "Pet Taming").forEach { tag ->
                     RpgChipBadge(tag, color = t.textSecondary, modifier = Modifier.weight(1f))
                 }
             }
@@ -541,6 +545,11 @@ private fun SwatchRow(
 private fun OriginStep(
     origin: CharacterOrigin,
     onOriginChange: (CharacterOrigin) -> Unit,
+    difficulty: DifficultyMode,
+    onDifficultyChange: (DifficultyMode) -> Unit,
+    saveSlots: List<SaveSlotSummary>,
+    targetSlotIndex: Int,
+    onTargetSlotChange: (Int) -> Unit,
     customSkillA: SkillId,
     customSkillB: SkillId,
     onCustomSkillAChange: (SkillId) -> Unit,
@@ -553,6 +562,7 @@ private fun OriginStep(
     onStart: () -> Unit,
 ) {
     val t = LocalUiTokens.current
+    val inspector = LocalInspectorController.current
     val origins = listOf(
         CharacterOrigin.WARRIOR,
         CharacterOrigin.CASTER,
@@ -642,7 +652,34 @@ private fun OriginStep(
                 }
 
                 // Preview & Story Blurb
-                RpgPanelCard(modifier = Modifier.fillMaxWidth(), accentBorder = true) {
+                RpgPanelCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            val activeSkills = previewLoadout.skills.filterValues { it > 0.0 }.entries.sortedByDescending { it.value }
+                            inspector.show(
+                                buildGenericInfoDetail(
+                                    title = "${appearance.name} · ${originBlurb.hookTitle}",
+                                    subtitle = "${origin.wire} Origin · Starting Purse ${previewLoadout.gold}g",
+                                    accentHex = "#E5B94C",
+                                    monogram = origin.wire.take(2).uppercase(),
+                                    paragraphs = listOf(originBlurb.arrivalReason),
+                                    sections = listOf(
+                                        DetailSection(
+                                            heading = "Origin Highlights",
+                                            rows = buildList {
+                                                add(DetailRow("Starting Purse", "${previewLoadout.gold}g", DetailTone.GOLD))
+                                                activeSkills.forEach { (sid, lv) ->
+                                                    add(DetailRow(getSkillDisplayName(sid), "+${lv.toInt()} Starting Skill", DetailTone.ACCENT))
+                                                }
+                                            },
+                                        ),
+                                    ),
+                                ),
+                            )
+                        },
+                    accentBorder = true,
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -666,10 +703,65 @@ private fun OriginStep(
                 }
 
                 // Starting Skills & Gear Breakdown
-                RpgPanelCard(modifier = Modifier.fillMaxWidth()) {
-                    Text("Starting Skills", style = MaterialTheme.typography.titleSmall, color = t.textTitle)
-                    Spacer(Modifier.height(6.dp))
-                    val activeSkills = previewLoadout.skills.filterValues { it > 0.0 }.entries.sortedByDescending { it.value }
+                val activeSkills = previewLoadout.skills.filterValues { it > 0.0 }.entries.sortedByDescending { it.value }
+                fun openStartingGearDossier() {
+                    inspector.show(
+                        buildGenericInfoDetail(
+                            title = "${origin.wire} Starting Kit & Skills",
+                            subtitle = "${appearance.name} · ${previewLoadout.gold}g Purse",
+                            accentHex = "#38BDF8",
+                            monogram = "⚔",
+                            paragraphs = listOf("Complete breakdown of your starting discipline bonuses, equipped arms, and pack supplies."),
+                            sections = listOf(
+                                DetailSection(
+                                    heading = "Starting Discipline Bonuses",
+                                    rows = activeSkills.map { (sid, lv) ->
+                                        DetailRow(getSkillDisplayName(sid), "+${lv.toInt()} Levels", DetailTone.POSITIVE)
+                                    },
+                                ),
+                                DetailSection(
+                                    heading = "Equipped Starting Gear",
+                                    rows = previewLoadout.equipment.entries.map { (slot, item) ->
+                                        val stats = buildList {
+                                            if ((item.damage ?: 0) > 0) add("DMG ${item.damage}")
+                                            if ((item.armor ?: 0) > 0) add("DEF +${item.armor}")
+                                            if ((item.magicBonus ?: 0) > 0) add("ARC +${item.magicBonus}")
+                                        }.joinToString(" · ")
+                                        DetailRow(
+                                            label = "${slot.wire.uppercase()}: ${item.name}",
+                                            value = stats.ifBlank { item.description.ifBlank { "Starting equipment" } },
+                                            tone = DetailTone.ACCENT,
+                                        )
+                                    },
+                                ),
+                                DetailSection(
+                                    heading = "Pack Supplies (${previewLoadout.inventory.size} entries)",
+                                    rows = previewLoadout.inventory.map { item ->
+                                        val qtyLabel = if (item.quantity > 1) "${item.quantity}x ${item.name}" else item.name
+                                        DetailRow(qtyLabel, item.description.ifBlank { item.category.wire }, DetailTone.NEUTRAL)
+                                    },
+                                ),
+                            ),
+                        ),
+                    )
+                }
+                RpgPanelCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { openStartingGearDossier() },
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text("Starting Skills", style = MaterialTheme.typography.titleSmall, color = t.textTitle)
+                        InspectInfoButton(
+                            onClick = { openStartingGearDossier() },
+                            contentDescription = "Inspect full starting skills and gear",
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -690,11 +782,50 @@ private fun OriginStep(
                     }
                     Text(packSummary, style = MaterialTheme.typography.bodySmall, color = t.textMuted, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 }
+
+                // Difficulty Mode Selector
+                DifficultySelectorCard(
+                    selected = difficulty,
+                    onSelect = onDifficultyChange,
+                )
+
+                // Destination Save Slot Selector
+                RpgPanelCard(modifier = Modifier.fillMaxWidth()) {
+                    Text("Chronicle Save Slot", style = MaterialTheme.typography.titleSmall, color = t.textTitle)
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        (1..3).forEach { idx ->
+                            val existing = saveSlots.firstOrNull { it.slotIndex == idx }
+                            val label = if (existing?.occupied == true) {
+                                "Slot $idx (${existing.characterName})"
+                            } else {
+                                "Slot $idx (Empty)"
+                            }
+                            RpgTabPill(
+                                label = label,
+                                selected = targetSlotIndex == idx,
+                                onClick = { onTargetSlotChange(idx) },
+                                modifier = Modifier.weight(1f).testTag("target_slot_$idx"),
+                            )
+                        }
+                    }
+                    if (saveSlots.firstOrNull { it.slotIndex == targetSlotIndex }?.occupied == true) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "Starting in Slot $targetSlotIndex will overwrite that chronicle.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = RpgColors.HpBright,
+                        )
+                    }
+                }
             }
 
             Spacer(Modifier.height(10.dp))
             RpgPrimaryButton(
-                text = "Start Adventure in Valenford",
+                text = "Start ${difficulty.label} Adventure (Slot $targetSlotIndex)",
                 onClick = onStart,
                 modifier = Modifier.fillMaxWidth().testTag("start_adventure_button"),
                 leadingIcon = { Icon(Icons.Default.PlayArrow, contentDescription = null) },

@@ -1009,3 +1009,54 @@ enum class ModularCraftFocus(
     }
 }
 
+enum class DifficultyMode(
+    val wire: String,
+    val label: String,
+    val accentHex: String,
+    val summary: String,
+    val damageTakenMult: Double,
+    val exposureRateMult: Double,
+    val xpMult: Double,
+    val goldBonusMult: Double,
+    val keepInventoryOnDeath: Boolean,
+) {
+    STORY(
+        wire = "story",
+        label = "Story",
+        accentHex = "#4ade80",
+        summary = "0.65x Damage · +25% XP · Keep Gear on Death",
+        damageTakenMult = 0.65,
+        exposureRateMult = 0.70,
+        xpMult = 1.25,
+        goldBonusMult = 1.0,
+        keepInventoryOnDeath = true,
+    ),
+    CLASSIC(
+        wire = "classic",
+        label = "Classic",
+        accentHex = "#fbbf24",
+        summary = "Balanced Damage, Exposure & Corpse-Run Rules",
+        damageTakenMult = 1.0,
+        exposureRateMult = 1.0,
+        xpMult = 1.0,
+        goldBonusMult = 1.0,
+        keepInventoryOnDeath = false,
+    ),
+    HARDCORE(
+        wire = "hardcore",
+        label = "Hardcore",
+        accentHex = "#ef4444",
+        summary = "1.35x Damage · Harsh Climate · +20% XP & Gold",
+        damageTakenMult = 1.35,
+        exposureRateMult = 1.30,
+        xpMult = 1.20,
+        goldBonusMult = 1.20,
+        keepInventoryOnDeath = false,
+    );
+
+    companion object {
+        fun fromWire(v: String?): DifficultyMode =
+            entries.firstOrNull { it.wire == v } ?: CLASSIC
+    }
+}
+

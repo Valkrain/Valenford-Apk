@@ -2,6 +2,7 @@ package com.example.ui.modals
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -27,6 +28,7 @@ import com.example.game.engine.getEffectiveSellPrice
 import com.example.game.model.MarketKind
 import com.example.game.model.SkillId
 import com.example.ui.canvas.MagicItemSpriteCanvas
+import com.example.ui.inspector.*
 import com.example.ui.theme.*
 import kotlin.math.roundToInt
 
@@ -37,6 +39,7 @@ fun MarketModal(
     onClose: () -> Unit,
 ) {
     val t = LocalUiTokens.current
+    val inspector = LocalInspectorController.current
     val session = viewModel.session
     val player = session.player
     val merchant = uiState.activeMerchantNpc
@@ -83,7 +86,22 @@ fun MarketModal(
                 }
 
                 if (activeEvt != null) {
-                    RpgPanelCard(elevated = true, accentBorder = true, contentPadding = PaddingValues(8.dp)) {
+                    RpgPanelCard(
+                        modifier = Modifier.clickable {
+                            inspector.show(
+                                buildGenericInfoDetail(
+                                    title = "Market Event: ${activeEvt.title}",
+                                    subtitle = "Realm Economy Shift",
+                                    accentHex = "#E5B94C",
+                                    monogram = "⚖",
+                                    paragraphs = listOf(activeEvt.description),
+                                ),
+                            )
+                        },
+                        elevated = true,
+                        accentBorder = true,
+                        contentPadding = PaddingValues(8.dp),
+                    ) {
                         Text("Market Event: ${activeEvt.title}", color = RpgColors.Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         Text(activeEvt.description, color = t.textSecondary, fontSize = 11.sp)
                     }
@@ -101,7 +119,24 @@ fun MarketModal(
                             val price = getEffectiveBuyPrice(session, sample, merchant?.id)
                             val canBuy1 = player.gold >= price
                             val canBuy5 = sample.stackable && player.gold >= price * 5
-                            RpgPanelCard {
+                            RpgPanelCard(
+                                modifier = Modifier.clickable {
+                                    inspector.show(
+                                        buildItemDetail(
+                                            item = sample,
+                                            player = player,
+                                            subtitleOverride = "${merchant?.name ?: "Merchant"} Stock · ${price}g each",
+                                            extraRows = listOf(DetailRow("Effective Buy Price", "${price}g each (Mercantile $mercLvl)", DetailTone.GOLD)),
+                                            actions = buildList {
+                                                add(DetailAction("Buy 1 (${price}g)", isPrimary = true, enabled = canBuy1) { viewModel.buyMarket(templateId, 1) })
+                                                if (sample.stackable) {
+                                                    add(DetailAction("Buy x5 (${price * 5}g)", enabled = canBuy5) { viewModel.buyMarket(templateId, 5) })
+                                                }
+                                            },
+                                        ),
+                                    )
+                                },
+                            ) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     MagicItemSpriteCanvas(sample.visuals, sample.templateId, Modifier.size(34.dp))
                                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -156,7 +191,27 @@ fun MarketModal(
                         } else {
                             items(packItems, key = { it.id }) { item ->
                                 val unitSell = getEffectiveSellPrice(session, item, merchant?.id)
-                                RpgPanelCard {
+                                RpgPanelCard(
+                                    modifier = Modifier.clickable {
+                                        inspector.show(
+                                            buildItemDetail(
+                                                item = item,
+                                                player = player,
+                                                subtitleOverride = "Pack Item · Sells for ${unitSell}g each",
+                                                extraRows = listOf(
+                                                    DetailRow("Sell Appraisal", "${unitSell}g each (${unitSell * item.quantity}g full stack)", DetailTone.GOLD),
+                                                ),
+                                                actions = buildList {
+                                                    add(DetailAction(if (item.locked) "Unlock" else "Lock") { viewModel.toggleLockItem(item) })
+                                                    add(DetailAction("Sell 1 (${unitSell}g)", isPrimary = true, enabled = !item.locked) { viewModel.sellMarket(item, 1) })
+                                                    if (item.quantity > 1) {
+                                                        add(DetailAction("Sell All (${unitSell * item.quantity}g)", enabled = !item.locked) { viewModel.sellMarket(item, item.quantity) })
+                                                    }
+                                                },
+                                            ),
+                                        )
+                                    },
+                                ) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         MagicItemSpriteCanvas(item.visuals, item.templateId, Modifier.size(34.dp))
                                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {

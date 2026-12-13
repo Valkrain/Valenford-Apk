@@ -1,5 +1,6 @@
 package com.example.ui.modals
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -18,6 +19,7 @@ import com.example.game.data.*
 import com.example.game.model.QuestCategory
 import com.example.game.world.BIOME_META
 import com.example.ui.canvas.CompendiumFishIllustrationCanvas
+import com.example.ui.inspector.*
 import com.example.ui.theme.*
 import kotlin.math.roundToInt
 
@@ -27,6 +29,7 @@ fun QuestsAndBountiesTab(
     uiState: GameUiSnapshot,
 ) {
     val t = LocalUiTokens.current
+    val inspector = LocalInspectorController.current
     val player = viewModel.session.player
     val allQuests = viewModel.session.quests
     val mainSaga = allQuests.firstOrNull { it.category == QuestCategory.MAIN_STORY }
@@ -69,7 +72,26 @@ fun QuestsAndBountiesTab(
             val stageWaypoint = if (sagaStarted && !sagaDone) getQuestStageWaypoint(mainSaga) else null
 
             RpgPanelCard(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        val dest = if (stageWaypoint != null) {
+                            stageWaypoint.label ?: BIOME_META[stageWaypoint.zoneId]?.shortName ?: ""
+                        } else {
+                            hint?.destinationHint ?: "Valenford Town Hall"
+                        }
+                        inspector.show(
+                            buildQuestDetail(
+                                quest = mainSaga,
+                                destinationHint = dest,
+                                actions = if (stageWaypoint != null) {
+                                    listOf(
+                                        DetailAction("Pin on Map", isPrimary = true) { viewModel.pinQuestWaypoint(mainSaga) },
+                                    )
+                                } else emptyList(),
+                            ),
+                        )
+                    },
                 elevated = true,
                 accentBorder = true,
             ) {
@@ -171,7 +193,22 @@ fun QuestsAndBountiesTab(
                     val wp = if (q.stage in 1..98) getQuestStageWaypoint(q) else null
                     val statusColor = if (q.stage >= 99) RpgColors.EmeraldLight else RpgColors.Gold
                     val statusLabel = if (q.stage >= 99) "Completed" else "Stage ${q.stage}"
-                    RpgPanelCard(modifier = Modifier.fillMaxWidth(), accentBorder = q.stage in 1..98) {
+                    RpgPanelCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                inspector.show(
+                                    buildQuestDetail(
+                                        quest = q,
+                                        destinationHint = hint?.destinationHint ?: wp?.label,
+                                        actions = if (wp != null && q.stage < 99) {
+                                            listOf(DetailAction("Pin on Map", isPrimary = true) { viewModel.pinQuestWaypoint(q) })
+                                        } else emptyList(),
+                                    ),
+                                )
+                            },
+                        accentBorder = q.stage in 1..98,
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -262,7 +299,46 @@ fun QuestsAndBountiesTab(
                 }
             } else {
                 player.contracts.forEach { c ->
-                    RpgPanelCard(modifier = Modifier.fillMaxWidth(), accentBorder = c.completed && !c.claimed) {
+                    RpgPanelCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                inspector.show(
+                                    buildGenericInfoDetail(
+                                        title = c.title,
+                                        subtitle = "Guild Bounty Contract",
+                                        accentHex = if (c.completed) "#34D399" else "#E5B94C",
+                                        monogram = "📜",
+                                        badges = listOf(
+                                            DetailBadge(
+                                                when {
+                                                    c.claimed -> "Claimed"
+                                                    c.completed -> "Ready to Claim"
+                                                    else -> "In Progress (${c.progress}/${c.goal})"
+                                                },
+                                                if (c.completed) "#34D399" else "#38BDF8",
+                                            ),
+                                        ),
+                                        paragraphs = listOf("Complete this guild contract to earn coin, renown, and discipline mastery."),
+                                        sections = listOf(
+                                            DetailSection(
+                                                heading = "Contract Terms & Rewards",
+                                                rows = listOf(
+                                                    DetailRow("Target Objective", "${c.targetLabel}: ${c.progress} / ${c.goal}", DetailTone.ACCENT),
+                                                    DetailRow("Gold Bounty", "${c.rewardGold}g", DetailTone.GOLD),
+                                                    DetailRow("Fame Reward", "+${c.rewardFame} Fame", DetailTone.GOLD),
+                                                    DetailRow("Skill Experience", "+${c.rewardXp} ${getSkillDisplayName(c.rewardSkill)} XP", DetailTone.POSITIVE),
+                                                ),
+                                            ),
+                                        ),
+                                        actions = if (c.completed && !c.claimed) {
+                                            listOf(DetailAction("Claim Bounty", isPrimary = true, accentColorHex = "#10B981") { viewModel.claimContract(c.id) })
+                                        } else emptyList(),
+                                    ),
+                                )
+                            },
+                        accentBorder = c.completed && !c.claimed,
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -307,7 +383,36 @@ fun QuestsAndBountiesTab(
             )
             knownElites.forEach { eq ->
                 val defeated = eq.id in player.defeatedElites
-                RpgPanelCard(modifier = Modifier.fillMaxWidth(), accentBorder = defeated) {
+                RpgPanelCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            inspector.show(
+                                buildGenericInfoDetail(
+                                    title = eq.name,
+                                    subtitle = "${eq.title} · ${BIOME_META[eq.zoneId]?.name ?: eq.zoneId.wire}",
+                                    accentHex = if (defeated) "#34D399" else "#FB923C",
+                                    monogram = "☠",
+                                    badges = listOf(
+                                        DetailBadge(if (defeated) "Slain" else "Active Quarry", if (defeated) "#34D399" else "#FB923C"),
+                                        DetailBadge("+${eq.fameReward} Fame", "#E5B94C"),
+                                    ),
+                                    paragraphs = listOf(eq.lore),
+                                    sections = listOf(
+                                        DetailSection(
+                                            heading = "Quarry Hunting Dossier",
+                                            rows = listOf(
+                                                DetailRow("Hunting Grounds", BIOME_META[eq.zoneId]?.name ?: eq.zoneId.wire, DetailTone.ACCENT),
+                                                DetailRow("Bounty Renown", "+${eq.fameReward} Fame", DetailTone.GOLD),
+                                                DetailRow("Status", if (defeated) "Slain in combat" else "Prowling the realm", if (defeated) DetailTone.POSITIVE else DetailTone.DANGER),
+                                            ),
+                                        ),
+                                    ),
+                                ),
+                            )
+                        },
+                    accentBorder = defeated,
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -333,6 +438,7 @@ fun LoreAndCompendiumTab(
     uiState: GameUiSnapshot,
 ) {
     val t = LocalUiTokens.current
+    val inspector = LocalInspectorController.current
     val player = viewModel.session.player
     var subTab by remember { mutableStateOf("chronicles") }
 
@@ -370,7 +476,22 @@ fun LoreAndCompendiumTab(
             when (subTab) {
                 "chronicles" -> {
                     // Opening Intro Lore (the only entry recorded at the start of a new journey)
-                    RpgPanelCard(modifier = Modifier.fillMaxWidth(), accentBorder = true) {
+                    RpgPanelCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                inspector.show(
+                                    buildGenericInfoDetail(
+                                        title = "Prologue: ${OPENING_VALENFORD_INTRO.heading}",
+                                        subtitle = "Opening Chronicle · Valenford",
+                                        accentHex = "#E5B94C",
+                                        monogram = "📖",
+                                        paragraphs = OPENING_VALENFORD_INTRO.paragraphs,
+                                    ),
+                                )
+                            },
+                        accentBorder = true,
+                    ) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Prologue: ${OPENING_VALENFORD_INTRO.heading}", style = MaterialTheme.typography.titleSmall, color = t.textTitle)
                             Text("Opening Lore", style = MaterialTheme.typography.labelSmall, color = t.accentText)
@@ -392,7 +513,22 @@ fun LoreAndCompendiumTab(
                         }
                     } else {
                         discoveredChronicles.forEach { ch ->
-                            RpgPanelCard(modifier = Modifier.fillMaxWidth(), accentBorder = true) {
+                            RpgPanelCard(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        inspector.show(
+                                            buildGenericInfoDetail(
+                                                title = "${ch.chapter}: ${ch.title}",
+                                                subtitle = "World Chronicle · ${ch.era}",
+                                                accentHex = "#E5B94C",
+                                                monogram = "📖",
+                                                paragraphs = ch.paragraphs,
+                                            ),
+                                        )
+                                    },
+                                accentBorder = true,
+                            ) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text("${ch.chapter}: ${ch.title}", style = MaterialTheme.typography.titleSmall, color = t.textTitle)
                                     Text(ch.era, style = MaterialTheme.typography.labelSmall, color = t.textMuted)
@@ -451,7 +587,22 @@ fun LoreAndCompendiumTab(
                         }
                     } else {
                         knownRumors.forEach { r ->
-                            RpgPanelCard(modifier = Modifier.fillMaxWidth()) {
+                            RpgPanelCard(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        inspector.show(
+                                            buildGenericInfoDetail(
+                                                title = r.title,
+                                                subtitle = "Recorded Rumor · ${r.category.label}",
+                                                accentHex = "#38BDF8",
+                                                monogram = "💬",
+                                                badges = listOf(DetailBadge(r.category.label, "#38BDF8")),
+                                                paragraphs = listOf(r.text),
+                                            ),
+                                        )
+                                    },
+                            ) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text(r.title, style = MaterialTheme.typography.titleSmall, color = t.textPrimary)
                                     RpgChipBadge(r.category.label, color = t.accentText)
@@ -585,7 +736,15 @@ fun LoreAndCompendiumTab(
                                     2 -> RpgColors.EmeraldLight
                                     else -> t.accentText
                                 }
-                                RpgPanelCard(modifier = Modifier.fillMaxWidth(), accentBorder = sp.tier >= 4, contentPadding = PaddingValues(10.dp)) {
+                                RpgPanelCard(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            inspector.show(buildFishSpeciesDetail(sp, rec))
+                                        },
+                                    accentBorder = sp.tier >= 4,
+                                    contentPadding = PaddingValues(10.dp),
+                                ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -644,7 +803,36 @@ fun LoreAndCompendiumTab(
                         }
                     } else {
                         metPeople.forEach { entry ->
-                            RpgPanelCard(modifier = Modifier.fillMaxWidth(), accentBorder = true, contentPadding = PaddingValues(10.dp)) {
+                            RpgPanelCard(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        inspector.show(
+                                            buildGenericInfoDetail(
+                                                title = entry.name,
+                                                subtitle = "${entry.role} · ${entry.location}",
+                                                accentHex = "#34D399",
+                                                monogram = entry.name.take(2).uppercase(),
+                                                badges = listOf(
+                                                    DetailBadge(entry.role, "#34D399"),
+                                                    DetailBadge(BIOME_META[entry.zoneId]?.name ?: entry.zoneId.wire, "#67E8F9"),
+                                                ),
+                                                paragraphs = listOf(entry.notes),
+                                                sections = listOf(
+                                                    DetailSection(
+                                                        heading = "Directory Entry",
+                                                        rows = listOf(
+                                                            DetailRow("Residence / Post", "${entry.location} (${BIOME_META[entry.zoneId]?.name ?: entry.zoneId.wire})", DetailTone.ACCENT),
+                                                            DetailRow("Vocation / Role", entry.role, DetailTone.POSITIVE),
+                                                        ),
+                                                    ),
+                                                ),
+                                            ),
+                                        )
+                                    },
+                                accentBorder = true,
+                                contentPadding = PaddingValues(10.dp),
+                            ) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text(entry.name, style = MaterialTheme.typography.titleSmall, color = t.textPrimary)
                                     RpgChipBadge(entry.role, color = RpgColors.EmeraldLight)
@@ -677,7 +865,43 @@ fun LoreAndCompendiumTab(
                             }
                             val minorSites = viewModel.session.world[realm.id]?.buildings?.filter { it.isMinorSite }.orEmpty()
                             val discoveredSites = minorSites.filter { it.discovered || it.id in player.discoveredStructures }
-                            RpgPanelCard(modifier = Modifier.fillMaxWidth(), accentBorder = true) {
+                            RpgPanelCard(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        inspector.show(
+                                            buildGenericInfoDetail(
+                                                title = realm.name,
+                                                subtitle = "Realm Gazetteer · ${realm.danger}",
+                                                accentHex = BIOME_META[realm.id]?.colorHex,
+                                                monogram = realm.name.take(2).uppercase(),
+                                                badges = listOf(
+                                                    DetailBadge(realm.danger, "#FB923C"),
+                                                    DetailBadge(climate.climateLabel, "#67E8F9"),
+                                                ),
+                                                paragraphs = listOf(realm.description),
+                                                sections = listOf(
+                                                    DetailSection(
+                                                        heading = "Ecology, Climate & Routes",
+                                                        rows = listOf(
+                                                            DetailRow("Climate & Weather Odds", "${climate.climateLabel}: $weatherSummary", DetailTone.ACCENT),
+                                                            DetailRow("Primary Resources", realm.resources.joinToString(", "), DetailTone.POSITIVE),
+                                                            DetailRow("Border Routes", realm.routes.joinToString(" | "), DetailTone.NEUTRAL),
+                                                            DetailRow(
+                                                                "Minor Ruins & Huts",
+                                                                if (minorSites.isEmpty()) "None"
+                                                                else "${discoveredSites.size}/${minorSites.size} charted" +
+                                                                    if (discoveredSites.isNotEmpty()) ": ${discoveredSites.joinToString(", ") { it.name }}" else "",
+                                                                DetailTone.GOLD,
+                                                            ),
+                                                        ),
+                                                    ),
+                                                ),
+                                            ),
+                                        )
+                                    },
+                                accentBorder = true,
+                            ) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text(realm.name, style = MaterialTheme.typography.titleSmall, color = parseComposeColor(BIOME_META[realm.id]?.colorHex))
                                     RpgChipBadge(realm.danger, color = t.textSecondary)

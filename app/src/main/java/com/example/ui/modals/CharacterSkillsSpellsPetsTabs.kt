@@ -29,6 +29,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.graphics.Color
 import com.example.game.world.BIOME_META
 import com.example.ui.canvas.BestiaryPixelIllustrationCanvas
+import com.example.ui.inspector.*
 
 private fun rarityAccentColor(rarity: CreatureRarity): Color = when (rarity) {
     CreatureRarity.COMMON -> Color(0xFF94A3B8)
@@ -45,6 +46,7 @@ fun CompanionsAndBestiaryTab(
     uiState: GameUiSnapshot,
 ) {
     val t = LocalUiTokens.current
+    val inspector = LocalInspectorController.current
     val player = viewModel.session.player
     val tamingSkill = player.skills[SkillId.TAMING] ?: 0.0
     val maxSlots = getMaxActiveCompanions(tamingSkill)
@@ -111,7 +113,33 @@ fun CompanionsAndBestiaryTab(
             if (subTab == "roster") {
                 // Active Formation & Combined Aura Banner
                 RpgPanelCard(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            inspector.show(
+                                buildGenericInfoDetail(
+                                    title = "Companion Formation & Bonding",
+                                    subtitle = "Active Slots: ${activeList.size} / $maxSlots",
+                                    accentHex = "#34D399",
+                                    monogram = "🐾",
+                                    paragraphs = listOf(
+                                        if (activeList.isNotEmpty()) "Active Combined Aura: ${combinedAura.summary}"
+                                        else "Summon tamed companions to gain passive combat & carry weight auras while fighting together.",
+                                    ),
+                                    sections = listOf(
+                                        DetailSection(
+                                            heading = "Taming & Awakening Progression",
+                                            rows = listOf(
+                                                DetailRow("Taming Skill", "Lv.${tamingSkill.roundToInt()} / 100", DetailTone.ACCENT),
+                                                DetailRow("Formation Capacity", if (maxSlots >= 2) "2 Active Companions Unlocked" else "1 Active Slot (Unlocks 2nd slot at Taming 50)", DetailTone.GOLD),
+                                                DetailRow("Bond Ranks", "Feed treats and fight alongside companions to raise Bond up to Rank 5.", DetailTone.POSITIVE),
+                                                DetailRow("Awakening", "Reach ★ to ★★★ Awakening stages using rare essences to empower stats and signature skills.", DetailTone.MAGIC),
+                                            ),
+                                        ),
+                                    ),
+                                ),
+                            )
+                        },
                     accentBorder = true,
                     contentPadding = PaddingValues(10.dp),
                 ) {
@@ -161,7 +189,42 @@ fun CompanionsAndBestiaryTab(
                         val starStr = if (comp.awakeningStage > 0) "★".repeat(comp.awakeningStage) else "Unawakened"
 
                         RpgPanelCard(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    inspector.show(
+                                        buildCompanionDetail(
+                                            comp = comp,
+                                            spec = spec,
+                                            actions = buildList {
+                                                add(
+                                                    DetailAction(
+                                                        label = if (comp.active) "Stable" else "Summon",
+                                                        isPrimary = true,
+                                                    ) { viewModel.toggleCompanionActive(comp.id) },
+                                                )
+                                                add(
+                                                    DetailAction("Feed (+Bond)") { viewModel.healCompanion(comp.id) },
+                                                )
+                                                if (comp.awakeningStage < 3) {
+                                                    add(
+                                                        DetailAction(
+                                                            label = awakenLabel,
+                                                            enabled = canAwaken,
+                                                            accentColorHex = "#E5B94C",
+                                                        ) { viewModel.awakenCompanion(comp.id) },
+                                                    )
+                                                }
+                                                add(
+                                                    DetailAction(
+                                                        label = "Release",
+                                                        accentColorHex = "#EF4444",
+                                                    ) { viewModel.releaseCompanion(comp.id) },
+                                                )
+                                            },
+                                        ),
+                                    )
+                                },
                             accentBorder = comp.active,
                             contentPadding = PaddingValues(10.dp),
                         ) {
@@ -320,21 +383,32 @@ fun CompanionsAndBestiaryTab(
                                 )
                             }
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.Top,
                                 ) {
-                                    Text(
-                                        text = if (seen) spec.label else "??? Unknown ${spec.rarityLabel.label}",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = if (tamed != null) RpgColors.EmeraldLight else t.textPrimary,
-                                    )
-                                    RpgChipBadge(spec.rarityLabel.label, color = tierColor)
-                                    RpgChipBadge(spec.companionRole.label, color = t.textSecondary)
-                                    RpgChipBadge("Taming ${spec.minTaming.toInt()}+", color = t.accentText)
-                                    if (tamed != null) {
-                                        RpgChipBadge("Tamed", color = RpgColors.EmeraldLight)
+                                    FlowRow(
+                                        modifier = Modifier.weight(1f),
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                                    ) {
+                                        Text(
+                                            text = if (seen) spec.label else "??? Unknown ${spec.rarityLabel.label}",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = if (tamed != null) RpgColors.EmeraldLight else t.textPrimary,
+                                        )
+                                        RpgChipBadge(spec.rarityLabel.label, color = tierColor)
+                                        RpgChipBadge(spec.companionRole.label, color = t.textSecondary)
+                                        RpgChipBadge("Taming ${spec.minTaming.toInt()}+", color = t.accentText)
+                                        if (tamed != null) {
+                                            RpgChipBadge("Tamed", color = RpgColors.EmeraldLight)
+                                        }
                                     }
+                                    InspectInfoButton(
+                                        onClick = { inspector.show(buildBestiaryDetail(spec, seen, tamed)) },
+                                        contentDescription = "Inspect Bestiary Dossier",
+                                    )
                                 }
 
                                 if (seen) {

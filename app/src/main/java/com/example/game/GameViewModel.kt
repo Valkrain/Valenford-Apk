@@ -91,6 +91,9 @@ data class GameUiSnapshot(
     val trackedSkill: SkillId = SkillId.SWORDSMANSHIP,
     val trackedSkillLevel: Double = 0.0,
     val hasSavedGame: Boolean = false,
+    val saveSlots: List<SaveSlotSummary> = emptyList(),
+    val activeSaveSlot: Int = 1,
+    val difficulty: DifficultyMode = DifficultyMode.CLASSIC,
     val proximity: ProximitySnapshot = ProximitySnapshot(),
     val autoMarchActive: Boolean = false,
     val isBlocking: Boolean = false,
@@ -217,7 +220,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val _themeTokens = MutableStateFlow(SettingsManager.computeThemeTokens(_settings.value))
     val themeTokens: StateFlow<UiThemeTokens> = _themeTokens.asStateFlow()
 
-    private var hasSavedGame: Boolean = SaveRepository.hasSave(appContext)
+    private var activeSaveSlot: Int = SaveRepository.getActiveSlotIndex(appContext)
+    private var saveSlots: List<SaveSlotSummary> = SaveRepository.loadAllSlotSummaries(appContext)
+    private var hasSavedGame: Boolean = saveSlots.any { it.occupied }
     private var screen: ScreenMode = if (!hasSavedGame && !SaveRepository.hasSeenOpeningCutscene(appContext)) {
         ScreenMode.CUTSCENE
     } else {
@@ -369,13 +374,26 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         sfx.click()
     }
 
-    fun startNewGame(appearance: CharacterAppearance) {
+    private fun refreshSlotMetadata() {
+        saveSlots = SaveRepository.loadAllSlotSummaries(appContext)
+        hasSavedGame = saveSlots.any { it.occupied }
+    }
+
+    fun startNewGame(
+        appearance: CharacterAppearance,
+        difficulty: DifficultyMode = DifficultyMode.CLASSIC,
+        slotIndex: Int = activeSaveSlot,
+    ) {
+        val targetSlot = slotIndex.coerceIn(1, SaveRepository.MAX_SAVE_SLOTS)
+        activeSaveSlot = targetSlot
+        SaveRepository.setActiveSlotIndex(appContext, targetSlot)
+
         session.world = generateWorld().toMutableMap()
         session.world.values.forEach { rollPristineNodesForZone(it) }
         session.gatherStreak = 0
         session.gatherStreakTimer = 0.0
         session.activeLockpick = null
-        session.player = createFreshPlayer(appearance)
+        session.player = createFreshPlayer(appearance, difficulty)
         session.currentZone = BiomeId.VALENFORD
         session.currentInterior = null
         session.overworldReturnPos = PLAYER_SPAWN.first.toDouble() to PLAYER_SPAWN.second.toDouble()
@@ -420,19 +438,23 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             session.player.y.roundToInt(),
             getCartographyRevealRadius(session.player.skills[SkillId.CARTOGRAPHY] ?: 0.0),
         )
-        setStatus(session, "Welcome to Valenford, ${appearance.name}! Explore the square, craft gear, or speak with townsfolk.")
+        setStatus(session, "Welcome to Valenford, ${appearance.name} (${difficulty.label})! Explore the square, craft gear, or speak with townsfolk.")
 
         pendingIntroOnStart = false
         activeModal = ActiveModal.NONE
         SaveRepository.markOpeningCutsceneSeen(appContext)
         saveGame(silent = true)
-        hasSavedGame = true
+        refreshSlotMetadata()
         enterPlayingMode(showIntroIfPending = true)
     }
 
-    fun continueSavedGame(): Boolean {
-        val bundle = SaveRepository.loadSave(appContext) ?: return false
+    fun continueSavedGame(slotIndex: Int = activeSaveSlot): Boolean {
+        val targetSlot = slotIndex.coerceIn(1, SaveRepository.MAX_SAVE_SLOTS)
+        val bundle = SaveRepository.loadSave(appContext, targetSlot) ?: return false
+        activeSaveSlot = targetSlot
+        SaveRepository.setActiveSlotIndex(appContext, targetSlot)
         applyLoadedSaveToSession(session, bundle)
+        refreshSlotMetadata()
         pendingIntroOnStart = false
         activeModal = ActiveModal.NONE
         enterPlayingMode(showIntroIfPending = false)
@@ -441,9 +463,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         return true
     }
 
-    fun deleteSaveData() {
-        SaveRepository.clearSave(appContext)
-        hasSavedGame = false
+    fun deleteSaveData(slotIndex: Int = activeSaveSlot) {
+        val targetSlot = slotIndex.coerceIn(1, SaveRepository.MAX_SAVE_SLOTS)
+        SaveRepository.clearSave(appContext, targetSlot)
+        refreshSlotMetadata()
+        if (activeSaveSlot == targetSlot || saveSlots.firstOrNull { it.slotIndex == activeSaveSlot }?.occupied != true) {
+            activeSaveSlot = saveSlots.firstOrNull { it.occupied }?.slotIndex ?: 1
+            SaveRepository.setActiveSlotIndex(appContext, activeSaveSlot)
+        }
         sfx.click()
         emitUiNow()
     }
@@ -493,6 +520,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun returnToTitle() {
         saveGame(silent = true)
+        refreshSlotMetadata()
         simJob?.cancel()
         simJob = null
         screen = ScreenMode.TITLE
@@ -582,11 +610,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             scheduledEventTod = session.scheduledEventTod,
             lastCartographyEventDay = session.lastCartographyEventDay,
             dungeonEncounterCooldowns = session.dungeonEncounterCooldowns,
+            slotIndex = activeSaveSlot,
         )
         if (ok) {
-            hasSavedGame = true
+            refreshSlotMetadata()
             if (!silent) {
-                setStatus(session, "Progress saved cleanly to device.")
+                setStatus(session, "Progress saved to Chronicle Slot $activeSaveSlot.")
                 sfx.click()
                 emitUiNow()
             }
@@ -1638,6 +1667,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             trackedSkill = trackedSkill,
             trackedSkillLevel = p.skills[trackedSkill] ?: 0.0,
             hasSavedGame = hasSavedGame,
+            saveSlots = saveSlots,
+            activeSaveSlot = activeSaveSlot,
+            difficulty = p.difficulty,
             proximity = lastProximity,
             autoMarchActive = session.autoMarchActive,
             isBlocking = p.blocking,

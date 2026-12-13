@@ -297,10 +297,11 @@ fun stepSimulation(
                         session.lastCartographyEventDay = session.dayCount
                         session.lastRandomEventDay = session.dayCount
                         session.scheduledEventTod = -1.0
-                        p.gold += drop.gold
+                        val scaledGold = (drop.gold * p.difficulty.goldBonusMult).roundToInt()
+                        p.gold += scaledGold
                         drop.items.forEach { addInventoryItem(session, it) }
                         spawnFloatingText(session, p.x, p.y - 1.3, "Survey Find: ${drop.label}!", drop.colorHex, 1.8)
-                        setStatus(session, "Cartography Survey! Uncovered ${drop.label} (+${drop.gold}g).")
+                        setStatus(session, "Cartography Survey! Uncovered ${drop.label} (+${scaledGold}g).")
                         sfx.chest()
                     }
                 }
@@ -1234,7 +1235,8 @@ fun applyDamageToPlayer(
         setBonuses.armorBonus +
         getCombinedCompanionPlayerBonuses(getActiveCompanions(p)).armorBonus
     val totalArmor = if (hasCombatStatus(p.statusEffects, CombatStatusKind.SUNDER)) (baseArmor * 0.65) else baseArmor.toDouble()
-    var dmg = rawDmg * (100.0 / (100.0 + max(0.0, totalArmor) * 2.2))
+    val scaledRawDmg = rawDmg * p.difficulty.damageTakenMult
+    var dmg = scaledRawDmg * (100.0 / (100.0 + max(0.0, totalArmor) * 2.2))
 
     if (isElemental) {
         dmg *= max(0.35, 1.0 - buffs.elementalResist)

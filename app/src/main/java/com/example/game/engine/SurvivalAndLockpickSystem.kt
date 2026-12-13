@@ -71,7 +71,9 @@ fun tickWeatherExposureAndInsulation(
         }
         if (nearFire) wetDelta = min(wetDelta, -13.5 * dryBoost)
     }
-    p.exposureWet = (p.exposureWet + wetDelta * stepSec).coerceIn(0.0, 100.0)
+    val expMult = p.difficulty.exposureRateMult
+    val adjWetDelta = if (wetDelta > 0.0) wetDelta * expMult else wetDelta
+    p.exposureWet = (p.exposureWet + adjWetDelta * stepSec).coerceIn(0.0, 100.0)
 
     // 2. Chill / Cold Exposure (0..100)
     var coldDelta = 0.0
@@ -92,7 +94,8 @@ fun tickWeatherExposureAndInsulation(
             else -> -3.8
         }
     }
-    p.exposureCold = (p.exposureCold + coldDelta * stepSec).coerceIn(0.0, 100.0)
+    val adjColdDelta = if (coldDelta > 0.0) coldDelta * expMult else coldDelta
+    p.exposureCold = (p.exposureCold + adjColdDelta * stepSec).coerceIn(0.0, 100.0)
 
     // 3. Heat Stress (0..100)
     var heatDelta = 0.0
@@ -108,7 +111,8 @@ fun tickWeatherExposureAndInsulation(
         }
         if (nearWater) heatDelta -= 4.5
     }
-    p.exposureHeat = (p.exposureHeat + heatDelta * stepSec).coerceIn(0.0, 100.0)
+    val adjHeatDelta = if (heatDelta > 0.0) heatDelta * expMult else heatDelta
+    p.exposureHeat = (p.exposureHeat + adjHeatDelta * stepSec).coerceIn(0.0, 100.0)
 
     // 4. Gradual, fair gameplay penalties when exposure crosses thresholds
     if (p.exposureCold >= 45.0) {

@@ -564,9 +564,11 @@ fun rollFishingCatch(
     dayPhase: DayPhase,
     gear: FishingGearAndBaitInfo,
     knownChronicles: List<String> = emptyList(),
+    season: Season = Season.SPRING,
 ): FishingCatchResult {
     val lv = fishingLevel.coerceIn(0.0, 100.0)
     val isDark = dayPhase == DayPhase.DUSK || dayPhase == DayPhase.NIGHT
+    val seasonalBonus = getSeasonalFishingBonus(season)
 
     // 1. Cursed / Haunted Sunken Catches (interactive surprises!)
     val baseCursed = (if (lv >= 15) 0.018 else 0.005) + (if (isDark) 0.014 else 0.0) +
@@ -784,7 +786,7 @@ fun rollFishingCatch(
 
     // 7. Expanded 5-Tier Weighted Fish Catch Roll (30 Species)
     val nightBonus = if (isDark) 0.07 else 0.0
-    val luck = gear.tierLuckBonus + nightBonus
+    val luck = gear.tierLuckBonus + nightBonus + seasonalBonus.tierLuckBonus
     var fishTier = 1
     if (lv >= 80 && Random.nextDouble() < min(0.42, 0.10 + (lv - 80) * 0.008 + luck * 0.32 + gear.apexBonus)) {
         fishTier = 5
@@ -802,12 +804,13 @@ fun rollFishingCatch(
             .ifEmpty { EXPANDED_FISH_SPECIES.filter { it.tier == 1 } }
     }
 
-    // Weighted selection using Biome affinity, Time-of-Day window, and Lure/Gear Fish-Family modifiers!
+    // Weighted selection using Biome affinity, Time-of-Day window, Season, and Lure/Gear Fish-Family modifiers!
     val weighted = candidates.map { sp ->
         var w = 1.0
         if (zoneId in sp.preferredBiomes) w *= 2.4 else w *= 0.65
         if (sp.preferredPhases.isEmpty() || dayPhase in sp.preferredPhases) w *= 1.35 else w *= 0.72
         w *= (gear.familyMultipliers[sp.family] ?: 1.0)
+        if (sp.family == seasonalBonus.preferredFamily) w *= seasonalBonus.familyMult
         sp to w
     }
     val totalWeight = weighted.sumOf { it.second }
@@ -837,11 +840,12 @@ fun rollFishingCatch(
         2 -> "Wild Tier II"
         else -> "Tier I"
     }
+    val seasonTag = if (chosen.tier >= 3 || chosen.family == seasonalBonus.preferredFamily) " · ${seasonalBonus.label}" else ""
     return FishingCatchResult(
         FishingCatchKind.FISH, chosen.tier, round2(0.45 + chosen.tier * 0.30), 0,
         if (chosen.tier >= 3) chosen.tier * 2 else 0, listOf(fishItem),
         fishItem.name, "Caught ${if (qty > 1) "${qty}x " else ""}${fishItem.name}!",
-        "Landed ${if (qty > 1) "${qty}x " else ""}${fishItem.name} ($tierLabel · ${chosen.family.label}).", tierColor,
+        "Landed ${if (qty > 1) "${qty}x " else ""}${fishItem.name} ($tierLabel · ${chosen.family.label}$seasonTag).", tierColor,
     )
 }
 

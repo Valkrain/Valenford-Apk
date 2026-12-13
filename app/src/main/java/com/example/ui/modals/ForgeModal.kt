@@ -37,6 +37,7 @@ import com.example.ui.canvas.MagicItemSpriteCanvas
 import com.example.ui.canvas.hasCustomFishingSprite
 import com.example.ui.canvas.hasCustomMagicSprite
 import com.example.ui.canvas.PaperdollCanvas
+import com.example.ui.inspector.*
 import com.example.ui.theme.*
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -125,6 +126,7 @@ private fun CustomForgeTab(
     nearBank: Boolean,
 ) {
     val t = LocalUiTokens.current
+    val inspector = LocalInspectorController.current
     val player = viewModel.session.player
     val availableBlueprints = remember(uiState.revision, uiState.discoveredBlueprints) {
         getAvailableForgeBlueprints(player)
@@ -191,7 +193,38 @@ private fun CustomForgeTab(
     LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Live Preview + Mastery Odds
         item {
-            RpgPanelCard(elevated = true, accentBorder = true) {
+            RpgPanelCard(
+                modifier = Modifier.clickable {
+                    inspector.show(
+                        buildForgeBlueprintDetail(
+                            bp = bp,
+                            selectedMat = selectedMat,
+                            player = player,
+                            nearBank = nearBank,
+                            isRare = bp.name in rareBlueprintNames,
+                            actions = listOf(
+                                DetailAction(
+                                    label = if (canForge) "Strike Anvil & Forge" else "Missing Skill or Materials",
+                                    isPrimary = true,
+                                    enabled = canForge,
+                                ) {
+                                    lastForged = viewModel.forgeItem(
+                                        blueprint = bp,
+                                        material = selectedMat,
+                                        style = selectedStyle,
+                                        trim = selectedTrim,
+                                        dyeColor = selectedDye,
+                                        customName = customName.trim().ifEmpty { null },
+                                        focus = selectedFocus,
+                                    )
+                                },
+                            ),
+                        ),
+                    )
+                },
+                elevated = true,
+                accentBorder = true,
+            ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
@@ -382,7 +415,12 @@ private fun CustomForgeTab(
             }
             lastForged?.let { crafted ->
                 Spacer(Modifier.height(6.dp))
-                RpgPanelCard(accentBorder = true) {
+                RpgPanelCard(
+                    modifier = Modifier.clickable {
+                        inspector.show(buildItemDetail(crafted, player))
+                    },
+                    accentBorder = true,
+                ) {
                     Text("Forged: ${crafted.name}", color = qualityColor(crafted.quality, crafted.isSuperior), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Text(buildItemStatsLine(crafted), color = t.textSecondary, fontFamily = JetBrainsMonoFamily, fontSize = 11.sp)
                 }
@@ -399,6 +437,7 @@ private fun BossSetsForgeView(
     nearBank: Boolean,
 ) {
     val t = LocalUiTokens.current
+    val inspector = LocalInspectorController.current
     val player = viewModel.session.player
     var selectedSetId by remember { mutableStateOf(BOSS_LEGENDARY_SETS.first().setId) }
     val activeSet = BOSS_SET_BY_ID[selectedSetId] ?: BOSS_LEGENDARY_SETS.first()
@@ -426,7 +465,36 @@ private fun BossSetsForgeView(
 
         LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
-                RpgPanelCard(elevated = true, accentBorder = true) {
+                RpgPanelCard(
+                    modifier = Modifier.clickable {
+                        inspector.show(
+                            buildGenericInfoDetail(
+                                title = activeSet.name,
+                                subtitle = "${activeSet.realmLabel} · Boss Trophy Set ($equippedCount/${activeSet.pieces.size} Equipped)",
+                                accentHex = activeSet.accentHex,
+                                monogram = "★",
+                                badges = listOf(
+                                    DetailBadge("${activeSet.trophyName}: $trophyQty", if (trophyQty > 0) "#E5B94C" else "#EF4444"),
+                                ),
+                                paragraphs = listOf(
+                                    "Trophy Source: ${activeSet.trophySource}",
+                                    "Forge each piece using boss trophies and high-tier realm materials to awaken 2-piece and 4-piece set resonance.",
+                                ),
+                                sections = listOf(
+                                    DetailSection(
+                                        heading = "Set Resonance Bonuses",
+                                        rows = listOf(
+                                            DetailRow("2-Piece Bonus", activeSet.twoPieceSummary, if (equippedCount >= 2) DetailTone.POSITIVE else DetailTone.NEUTRAL),
+                                            DetailRow("4-Piece Bonus", activeSet.fourPieceSummary, if (equippedCount >= 4) DetailTone.GOLD else DetailTone.NEUTRAL),
+                                        ),
+                                    ),
+                                ),
+                            ),
+                        )
+                    },
+                    elevated = true,
+                    accentBorder = true,
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -474,7 +542,23 @@ private fun BossSetsForgeView(
                     piece.critBonus?.let { add("CRIT +${(it * 100).roundToInt()}%") }
                 }.joinToString(" · ")
 
-                RpgPanelCard {
+                RpgPanelCard(
+                    modifier = Modifier.clickable {
+                        inspector.show(
+                            buildBossSetPieceDetail(
+                                setDef = activeSet,
+                                piece = piece,
+                                player = player,
+                                nearBank = nearBank,
+                                actions = listOf(
+                                    DetailAction("Forge Piece", isPrimary = true, enabled = canForge) {
+                                        viewModel.forgeBossSetPiece(piece.id)
+                                    },
+                                ),
+                            ),
+                        )
+                    },
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(
                             modifier = Modifier
@@ -527,6 +611,7 @@ private fun SmeltTab(
     nearBank: Boolean,
 ) {
     val t = LocalUiTokens.current
+    val inspector = LocalInspectorController.current
     val player = viewModel.session.player
     val bs = player.skills[SkillId.BLACKSMITHING] ?: 0.0
 
@@ -536,7 +621,23 @@ private fun SmeltTab(
                 getAvailableResourceQty(player, tid, nearBank) / max(1, qty)
             } ?: 0
             val canSmelt = bs >= rec.minSkill && maxBatch >= 1
-            RpgPanelCard {
+            RpgPanelCard(
+                modifier = Modifier.clickable {
+                    inspector.show(
+                        buildSmeltRecipeDetail(
+                            recipe = rec,
+                            player = player,
+                            nearBank = nearBank,
+                            actions = buildList {
+                                add(DetailAction("Smelt x1", isPrimary = true, enabled = canSmelt) { viewModel.smelt(rec.id) })
+                                if (maxBatch >= 5) {
+                                    add(DetailAction("Smelt x5", enabled = canSmelt) { repeat(5) { viewModel.smelt(rec.id) } })
+                                }
+                            },
+                        ),
+                    )
+                },
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(rec.name, color = t.textPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -579,6 +680,7 @@ private fun FieldCraftTab(
     nearBank: Boolean,
 ) {
     val t = LocalUiTokens.current
+    val inspector = LocalInspectorController.current
     val player = viewModel.session.player
     val categories = remember { listOf("All") + FIELD_CRAFT_RECIPES.map { it.categoryLabel }.distinct() }
     val defaultCat = remember(uiState.activeHouseStation) {
@@ -674,7 +776,23 @@ private fun FieldCraftTab(
                 val canCraft = (sk >= rec.minSkill || blueprintUnlocked) && maxBatch >= 1
                 val previewItem = remember(rec.id) { createItemFromTemplate(rec.outputId, 1) }
                 val previewSpriteTid = if (rec.categoryLabel == "Trash Salvage") rec.inputs.firstOrNull()?.first else rec.outputId
-                RpgPanelCard {
+                RpgPanelCard(
+                    modifier = Modifier.clickable {
+                        inspector.show(
+                            buildFieldCraftRecipeDetail(
+                                recipe = rec,
+                                player = player,
+                                nearBank = nearBank,
+                                actions = buildList {
+                                    add(DetailAction("Craft x1", isPrimary = true, enabled = canCraft) { viewModel.craftSupply(rec.id) })
+                                    if (maxBatch >= 5) {
+                                        add(DetailAction("Craft x5", enabled = canCraft) { repeat(5) { viewModel.craftSupply(rec.id) } })
+                                    }
+                                },
+                            ),
+                        )
+                    },
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (previewItem.visuals != null || hasCustomFishingSprite(previewSpriteTid) || hasCustomMagicSprite(previewSpriteTid)) {
                             Box(
@@ -738,6 +856,7 @@ private fun RepairAndSalvageTab(
     uiState: GameUiSnapshot,
 ) {
     val t = LocalUiTokens.current
+    val inspector = LocalInspectorController.current
     val player = viewModel.session.player
     val damagedGear = remember(uiState.revision) {
         (player.equipment.values + player.inventory.filter { it.category == ItemCategory.EQUIPMENT })
@@ -772,7 +891,18 @@ private fun RepairAndSalvageTab(
                 val maxD = item.maxDurability ?: 100
                 val curD = item.durability ?: maxD
                 val cost = max(2, ((maxD - curD) * 0.25).roundToInt())
-                RpgPanelCard {
+                RpgPanelCard(
+                    modifier = Modifier.clickable {
+                        inspector.show(
+                            buildItemDetail(
+                                item = item,
+                                player = player,
+                                extraRows = listOf(DetailRow("Repair Cost", "${cost}g", DetailTone.GOLD)),
+                                actions = listOf(DetailAction("Repair (${cost}g)", isPrimary = true) { viewModel.repairItem(item) }),
+                            ),
+                        )
+                    },
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ItemSpriteCanvas(item.visuals, Modifier.size(34.dp))
                         Column(modifier = Modifier.weight(1f)) {
@@ -789,7 +919,25 @@ private fun RepairAndSalvageTab(
             item { Text("No spare equipment in your pack.", color = t.textMuted, fontSize = 12.sp) }
         } else {
             items(salvageable, key = { "sal_${it.id}" }) { item ->
-                RpgPanelCard {
+                RpgPanelCard(
+                    modifier = Modifier.clickable {
+                        inspector.show(
+                            buildItemDetail(
+                                item = item,
+                                player = player,
+                                actions = listOf(
+                                    DetailAction(if (item.locked) "Unlock" else "Lock") { viewModel.toggleLockItem(item) },
+                                    DetailAction(
+                                        label = "Salvage",
+                                        isPrimary = true,
+                                        enabled = !item.locked,
+                                        accentColorHex = "#FB923C",
+                                    ) { viewModel.salvageItem(item) },
+                                ),
+                            ),
+                        )
+                    },
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ItemSpriteCanvas(item.visuals, Modifier.size(34.dp))
                         Column(modifier = Modifier.weight(1f)) {
@@ -823,6 +971,7 @@ private fun RunecraftTab(
     nearBank: Boolean,
 ) {
     val t = LocalUiTokens.current
+    val inspector = LocalInspectorController.current
     val player = viewModel.session.player
     val rcLevel = player.skills[SkillId.RUNECRAFT] ?: 0.0
     val blankStones = getAvailableResourceQty(player, "blank_runestone", nearBank)
@@ -874,7 +1023,27 @@ private fun RunecraftTab(
             val hasExtra = extra == null || extraHave >= extra.third
             val canEtch = selectedItem != null && matchesType && rcLevel >= recipe.minRunecraft && blankStones >= 1 && hasExtra
 
-            RpgPanelCard {
+            RpgPanelCard(
+                modifier = Modifier.clickable {
+                    inspector.show(
+                        buildRuneRecipeDetail(
+                            recipe = recipe,
+                            player = player,
+                            nearBank = nearBank,
+                            actions = if (selectedItem != null) {
+                                listOf(
+                                    DetailAction(
+                                        label = "Etch onto ${selectedItem.name}",
+                                        isPrimary = true,
+                                        enabled = canEtch,
+                                        accentColorHex = "#C084FC",
+                                    ) { viewModel.etchRune(selectedItem, recipe) },
+                                )
+                            } else emptyList(),
+                        ),
+                    )
+                },
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {

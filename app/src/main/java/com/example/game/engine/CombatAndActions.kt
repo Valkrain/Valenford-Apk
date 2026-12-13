@@ -64,7 +64,7 @@ fun gainSkill(
         else -> 1.0
     }
     val restXpMult = getEffectiveBuffModifiers(p.activeBuffs).xpBonusMult
-    effXp = max(0.015, effXp * tierDrag * restXpMult)
+    effXp = max(0.015, effXp * tierDrag * restXpMult * p.difficulty.xpMult)
 
     var newVal = min(100.0, prevVal + effXp)
     newVal = (newVal * 10.0).roundToInt() / 10.0
@@ -366,7 +366,8 @@ fun handleEnemyDeath(
     advanceBountyProgress(session, ContractKind.HUNT, en.kind.wire, 1)
 
     val (minGold, maxGold) = en.goldDrop
-    val goldAmt = minGold + Random.nextInt(max(1, maxGold - minGold + 1))
+    val baseGoldAmt = minGold + Random.nextInt(max(1, maxGold - minGold + 1))
+    val goldAmt = (baseGoldAmt * p.difficulty.goldBonusMult).roundToInt()
     val dropItems = mutableListOf<GameItem>()
     if (en.lootTable.isNotEmpty()) {
         val count = if (en.isBoss || en.isElite) 2 else 1
@@ -640,7 +641,8 @@ fun handleNpcDeath(
     sfx.humanVoice(sfx.getNpcVoiceProfile(npc.role.wire), VoiceEmotion.WARN, sfx.getNpcPitchBias(npc.id), calcAudioPan(npc.x, p.x))
 
     val (minGold, maxGold) = npc.goldDrop ?: (12 to 28)
-    val goldAmt = minGold + Random.nextInt(max(1, maxGold - minGold + 1))
+    val baseGoldAmt = minGold + Random.nextInt(max(1, maxGold - minGold + 1))
+    val goldAmt = (baseGoldAmt * p.difficulty.goldBonusMult).roundToInt()
     val dropItems = mutableListOf<GameItem>()
     val table = npc.lootTable ?: emptyList()
     if (table.isNotEmpty()) {
@@ -699,27 +701,34 @@ fun triggerPlayerDeath(
     session.fishingPhase = "idle"
     session.lockedEnemyId = null
 
-    val droppedItems = p.inventory.toList()
-    val droppedGold = p.gold
-    p.inventory.clear()
-    p.gold = 0
+    if (!p.difficulty.keepInventoryOnDeath) {
+        val droppedItems = p.inventory.toList()
+        val droppedGold = p.gold
+        p.inventory.clear()
+        p.gold = 0
 
-    if (droppedGold > 0 || droppedItems.isNotEmpty()) {
-        session.corpses += PlayerCorpse(
-            id = "corpse_${System.currentTimeMillis()}",
-            x = p.x,
-            y = p.y,
-            name = "${p.appearance.name}'s Remains",
-            gold = droppedGold,
-            items = droppedItems,
-            zoneId = session.currentZone,
-            interiorId = session.currentInterior,
-        )
+        if (droppedGold > 0 || droppedItems.isNotEmpty()) {
+            session.corpses += PlayerCorpse(
+                id = "corpse_${System.currentTimeMillis()}",
+                x = p.x,
+                y = p.y,
+                name = "${p.appearance.name}'s Remains",
+                gold = droppedGold,
+                items = droppedItems,
+                zoneId = session.currentZone,
+                interiorId = session.currentInterior,
+            )
+        }
     }
 
     sfx.setSpiritMode(true)
     sfx.death()
-    setStatus(session, "Slain by $cause! You now walk as a Spirit. Return to Valenford, any Healer, or a Waystone Shrine to resurrect.")
+    val deathNote = if (p.difficulty.keepInventoryOnDeath) {
+        "Slain by $cause! (Story Mode: Pack & gold preserved.) Walk as a Spirit to Valenford, any Healer, or a Waystone Shrine to resurrect."
+    } else {
+        "Slain by $cause! You now walk as a Spirit. Return to Valenford, any Healer, or a Waystone Shrine to resurrect."
+    }
+    setStatus(session, deathNote)
     callbacks?.onPlayerDied(cause)
 }
 
@@ -1120,6 +1129,15 @@ fun harvestNode(
     node.respawnTimer = penalty.effectiveSeconds.toDouble()
     session.rebuildBlockedNodeGridsForZone(session.currentZone)
 
+    val season = getSeasonForDay(session.dayCount)
+    val isBerryPatch = node.kind == NodeKind.HERB_PATCH &&
+        (node.name.contains("Berry", ignoreCase = true) || Random.nextDouble() < 0.35)
+    val herbBoost = if (node.kind == NodeKind.HERB_PATCH) {
+        getSeasonalHerbBoost(season, isBerryPatch)
+    } else {
+        null
+    }
+
     val (yieldTemplate, baseQty, baseXp) = when (node.kind) {
         NodeKind.TREE_OAK -> Triple("oak_timber", 2 + if (skillVal >= 35 && Random.nextBoolean()) 1 else 0, 0.55)
         NodeKind.TREE_YEW -> Triple("yew_timber", 2 + if (skillVal >= 55 && Random.nextBoolean()) 1 else 0, 0.9)
@@ -1127,10 +1145,10 @@ fun harvestNode(
         NodeKind.ORE_IRON -> Triple("iron_ore", 2 + if (skillVal >= 45 && Random.nextBoolean()) 1 else 0, 0.75)
         NodeKind.ORE_MITHRIL -> Triple("mithril_ore", 1 + if (skillVal >= 70 && Random.nextDouble() < 0.45) 1 else 0, 1.2)
         NodeKind.ORE_OBSIDIAN -> Triple("obsidian_shard", 1 + if (skillVal >= 75 && Random.nextDouble() < 0.45) 1 else 0, 1.35)
-        NodeKind.HERB_PATCH -> if (node.name.contains("Berry", ignoreCase = true) || Random.nextDouble() < 0.35) {
-            Triple("wild_berries", 2, 0.35)
+        NodeKind.HERB_PATCH -> if (isBerryPatch) {
+            Triple("wild_berries", 2 + (herbBoost?.bonusHerbQty ?: 0), 0.35)
         } else {
-            Triple("arcane_herb", 2, 0.55)
+            Triple("arcane_herb", 2 + (herbBoost?.bonusHerbQty ?: 0), 0.55)
         }
         else -> Triple("oak_timber", 1, 0.3)
     }
@@ -1144,16 +1162,29 @@ fun harvestNode(
     if (isOre && Random.nextDouble() < 0.25) {
         addInventoryItem(session, createItemFromTemplate("coal", 1))
     }
-    if (node.kind == NodeKind.HERB_PATCH && yieldTemplate == "arcane_herb" && Random.nextDouble() < 0.16) {
-        addInventoryItem(session, createItemFromTemplate("fey_dust", 1))
+    var seasonalExtraNote = ""
+    if (node.kind == NodeKind.HERB_PATCH) {
+        val feyChance = (if (yieldTemplate == "arcane_herb") 0.16 else 0.0) + (herbBoost?.bonusFeyDustChance ?: 0.0)
+        if (feyChance > 0.0 && Random.nextDouble() < feyChance) {
+            addInventoryItem(session, createItemFromTemplate("fey_dust", 1))
+            seasonalExtraNote += " + Fey Dust"
+        }
+        val amberChance = herbBoost?.bonusAmberChance ?: 0.0
+        if (amberChance > 0.0 && Random.nextDouble() < amberChance) {
+            addInventoryItem(session, createItemFromTemplate("amber_resin", 1))
+            seasonalExtraNote += " + Amber Resin"
+        }
     }
 
     gainSkill(session, gatherSkill, xp, null, callbacks)
     val streakTag = if (outcome.streakLevel >= 2) " (Streak x${outcome.streakLevel})" else ""
     val pristineTag = if (outcome.wasPristine) "Pristine " else ""
     val rareTag = outcome.rareDropName?.let { " + ★ $it!" } ?: ""
+    val seasonTag = if (herbBoost != null && (herbBoost.bonusHerbQty > 0 || seasonalExtraNote.isNotEmpty())) {
+        herbBoost.note?.let { " [$it]" } ?: ""
+    } else ""
     spawnFloatingText(session, node.x, node.y - 1.0, "+${qty}x ${item.name}", if (outcome.wasPristine) "#38bdf8" else "#4ade80", 1.25)
-    setStatus(session, "Harvested ${pristineTag}${qty}x ${item.name}$streakTag$rareTag.")
+    setStatus(session, "Harvested ${pristineTag}${qty}x ${item.name}$seasonalExtraNote$streakTag$rareTag$seasonTag.")
     return true
 }
 
@@ -1179,7 +1210,7 @@ fun lootTreasureChestNode(
         else -> 1
     }
     val tier = max(zoneDanger, lockDiff)
-    val goldDrop = 24 * tier + Random.nextInt(18 * tier + 1)
+    val goldDrop = ((24 * tier + Random.nextInt(18 * tier + 1)) * p.difficulty.goldBonusMult).roundToInt()
     p.gold += goldDrop
 
     val lootCandidates = when (tier) {
@@ -1936,14 +1967,16 @@ fun completeFishingCatch(
     }
     val fishSkill = p.skills[SkillId.FISHING] ?: 0.0
     val cartSkill = p.skills[SkillId.CARTOGRAPHY] ?: 0.0
-    val res = rollFishingCatch(fishSkill, cartSkill, session.fishingZone, dayPhase, gear, p.knownChronicles)
+    val season = getSeasonForDay(session.dayCount)
+    val seasonFishBonus = getSeasonalFishingBonus(season)
+    val res = rollFishingCatch(fishSkill, cartSkill, session.fishingZone, dayPhase, gear, p.knownChronicles, season)
 
     sfx.fishCatch()
     spawnParticles(session, session.fishingSpotX, session.fishingSpotY, res.colorHex, 14, 2.5)
     spawnFloatingText(session, p.x, p.y - 1.25, res.floatText, res.colorHex, 1.65)
     gainSkill(session, SkillId.FISHING, res.xpGain, null, callbacks)
 
-    if (res.gold > 0) p.gold += res.gold
+    if (res.gold > 0) p.gold += (res.gold * p.difficulty.goldBonusMult).roundToInt()
     if (res.fame > 0) awardFame(session, res.fame, "fishing catch")
 
     var statusMsg = res.statusMessage
@@ -1954,7 +1987,7 @@ fun completeFishingCatch(
             val isNew = !p.fishingStats.species.containsKey(item.templateId)
             val rec = p.fishingStats.species.getOrPut(item.templateId) { FishCatchRecord() }
             rec.count += item.quantity
-            val w = rollFishCatchWeightLb(item.templateId, fishSkill, gear.trophyWeightBonus)
+            val w = rollFishCatchWeightLb(item.templateId, fishSkill, gear.trophyWeightBonus + seasonFishBonus.trophyWeightBonus)
             val isRecord = w > rec.heaviestLb
             if (isRecord) rec.heaviestLb = w
             val tag = when {

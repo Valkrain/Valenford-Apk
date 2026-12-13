@@ -18,11 +18,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.clickable
 import com.example.game.CharacterTab
 import com.example.game.GameUiSnapshot
 import com.example.game.GameViewModel
 import com.example.game.data.*
 import com.example.game.model.*
+import com.example.ui.inspector.*
 import com.example.ui.theme.*
 import kotlin.math.roundToInt
 
@@ -134,6 +136,7 @@ private fun StatsAndSkillsTab(
     uiState: GameUiSnapshot,
 ) {
     val t = LocalUiTokens.current
+    val inspector = LocalInspectorController.current
     val player = viewModel.session.player
     val fameInfo = remember(uiState.fame) { getFameInfo(uiState.fame) }
     val repInfo = remember(uiState.reputation) { getReputationTitle(uiState.reputation) }
@@ -149,13 +152,47 @@ private fun StatsAndSkillsTab(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         // Overview Stats Row
-        RpgPanelCard(modifier = Modifier.fillMaxWidth(), accentBorder = true) {
+        RpgPanelCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable {
+                    inspector.show(
+                        buildGenericInfoDetail(
+                            title = "${player.appearance.name} · Combat & Renown",
+                            subtitle = "${fameInfo.label} · ${repInfo.label}",
+                            accentHex = fameInfo.colorHex,
+                            monogram = "⚔",
+                            badges = listOf(
+                                DetailBadge("Fame ${uiState.fame}", fameInfo.colorHex),
+                                DetailBadge("${repInfo.label} (${if (uiState.reputation > 0) "+" else ""}${uiState.reputation})", repInfo.colorHex),
+                            ),
+                            paragraphs = listOf(
+                                "Your standing across the frontier realms reflects deeds, slain bosses, crafted masterpieces, and completed guild contracts.",
+                            ),
+                            sections = listOf(
+                                DetailSection(
+                                    heading = "Vitals & Combat Totals",
+                                    rows = listOf(
+                                        DetailRow("Health / Mana / Stamina", "${uiState.hp.roundToInt()}/${uiState.maxHp.roundToInt()} HP · ${uiState.mp.roundToInt()}/${uiState.maxMp.roundToInt()} MP · ${uiState.stamina.roundToInt()}/${uiState.maxStamina.roundToInt()} Stam", DetailTone.POSITIVE),
+                                        DetailRow("Mainhand Weapon Damage", "${wepRange.first} – ${wepRange.second}", DetailTone.WARNING),
+                                        DetailRow("Total Armor Defense", "$totalArmor", DetailTone.POSITIVE),
+                                        DetailRow("Arcane Focus Bonus", "+$totalMagic", DetailTone.MAGIC),
+                                        DetailRow("Career Tallies", "${player.kills} Foes Slain · ${player.itemsForged} Items Forged", DetailTone.GOLD),
+                                        DetailRow("Next Fame Rank", fameInfo.nextTierLabel?.let { "$it at ${fameInfo.nextTierMin} Fame" } ?: "Highest Renown Tier Reached", DetailTone.ACCENT),
+                                    ),
+                                ),
+                            ),
+                        ),
+                    )
+                },
+            accentBorder = true,
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(fameInfo.label, style = MaterialTheme.typography.titleSmall, color = parseComposeColor(fameInfo.colorHex))
                     Text("Fame ${uiState.fame} · ${fameInfo.nextTierLabel?.let { "Next: $it (${fameInfo.nextTierMin})" } ?: "Max Tier"}", style = MaterialTheme.typography.bodySmall, color = t.textMuted)
                 }
@@ -188,7 +225,33 @@ private fun StatsAndSkillsTab(
         }
 
         // Survival & Carry Summary
-        RpgPanelCard(modifier = Modifier.fillMaxWidth()) {
+        RpgPanelCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable {
+                    inspector.show(
+                        buildGenericInfoDetail(
+                            title = "Survival & Pack Encumbrance",
+                            subtitle = "${uiState.encumbrance.label} (${uiState.encumbrance.pct}%)",
+                            accentHex = uiState.encumbrance.colorHex,
+                            monogram = "⚖",
+                            paragraphs = listOf(uiState.encumbrance.summary),
+                            sections = listOf(
+                                DetailSection(
+                                    heading = "Survival Gauges",
+                                    rows = listOf(
+                                        DetailRow("Food (Nourishment)", "${uiState.hunger.roundToInt()}%", DetailTone.WARNING),
+                                        DetailRow("Water (Hydration)", "${uiState.hydration.roundToInt()}%", DetailTone.ACCENT),
+                                        DetailRow("Rest (Fatigue)", "${uiState.rest.roundToInt()}%", DetailTone.MAGIC),
+                                        DetailRow("Carry Weight", "${uiState.carryWeightLb} / ${uiState.maxCarryWeightLb} lb", DetailTone.GOLD),
+                                    ),
+                                ),
+                            ),
+                            tipOrLore = "Eat cooked rations, drink purified water, rest at campfires or inns, and bank heavy ore or timber to stay Light and swift.",
+                        ),
+                    )
+                },
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -226,7 +289,24 @@ private fun StatsAndSkillsTab(
             val rank = getSkillRankInfo(lv)
             val isTracked = uiState.trackedSkill == sk.id
             RpgPanelCard(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        inspector.show(
+                            buildSkillDetail(
+                                skill = sk,
+                                level = lv,
+                                isTracked = isTracked,
+                                actions = listOf(
+                                    DetailAction(
+                                        label = if (isTracked) "Tracked on HUD" else "Track on HUD",
+                                        isPrimary = true,
+                                        enabled = !isTracked,
+                                    ) { viewModel.selectTrackedSkill(sk.id) },
+                                ),
+                            ),
+                        )
+                    },
                 accentBorder = isTracked,
                 contentPadding = PaddingValues(10.dp),
             ) {

@@ -20,6 +20,7 @@ import com.example.game.data.SKILLS
 import com.example.game.data.getSkillDisplayName
 import com.example.game.data.getSkillRankInfo
 import com.example.game.model.SkillId
+import com.example.ui.inspector.*
 import com.example.ui.theme.*
 import kotlin.math.floor
 
@@ -32,12 +33,14 @@ fun TrackedSkillPanelContent(
     modifier: Modifier = Modifier,
 ) {
     val t = LocalUiTokens.current
+    val inspector = LocalInspectorController.current
     var menuExpanded by remember { mutableStateOf(false) }
 
     val level = trackedLevel
     val rank = getSkillRankInfo(level)
     val fracToNextWhole = (level - floor(level)).toFloat().coerceIn(0f, 1f)
     val idx = SKILLS.indexOfFirst { it.id == trackedSkill }.coerceAtLeast(0)
+    val skillInfo = SKILLS.getOrNull(idx)
 
     Box(modifier = modifier.width(232.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -121,11 +124,32 @@ fun TrackedSkillPanelContent(
                 }
             }
 
-            RpgProgressBar(
-                progress = if (level >= 100.0) 1f else fracToNextWhole,
-                color = t.accent,
-                height = 6.dp,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                RpgProgressBar(
+                    progress = if (level >= 100.0) 1f else fracToNextWhole,
+                    color = t.accent,
+                    height = 6.dp,
+                    modifier = Modifier.weight(1f),
+                )
+                if (skillInfo != null) {
+                    InspectInfoButton(
+                        onClick = {
+                            inspector.show(
+                                buildSkillDetail(
+                                    skill = skillInfo,
+                                    level = level,
+                                    isTracked = true,
+                                ),
+                            )
+                        },
+                        contentDescription = "Inspect ${skillInfo.name} details",
+                    )
+                }
+            }
         }
 
         DropdownMenu(

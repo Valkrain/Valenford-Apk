@@ -2,6 +2,7 @@ package com.example.ui.modals
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -23,6 +24,7 @@ import com.example.game.GameViewModel
 import com.example.game.data.*
 import com.example.game.engine.*
 import com.example.game.model.*
+import com.example.ui.inspector.*
 import com.example.ui.theme.*
 import kotlin.math.ceil
 import kotlin.math.max
@@ -87,6 +89,7 @@ private fun AugmentGearView(
     nearBank: Boolean,
 ) {
     val t = LocalUiTokens.current
+    val inspector = LocalInspectorController.current
     val player = viewModel.session.player
     val gearPool = remember(uiState.revision) {
         buildList {
@@ -128,7 +131,13 @@ private fun AugmentGearView(
 
         if (selectedGear != null) {
             item {
-                RpgPanelCard(elevated = true, accentBorder = true) {
+                RpgPanelCard(
+                    modifier = Modifier.clickable {
+                        inspector.show(buildItemDetail(selectedGear, player, subtitleOverride = "Masterwork Target Equipment"))
+                    },
+                    elevated = true,
+                    accentBorder = true,
+                ) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text(selectedGear.name, color = qualityColor(selectedGear.quality, selectedGear.isSuperior), fontFamily = CinzelFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f))
                         val gearFocus = ModularCraftFocus.fromWire(selectedGear.craftFocus)
@@ -206,7 +215,27 @@ private fun AugmentGearView(
                             val have = getAvailableResourceQty(player, gem.templateId, nearBank)
                             val canSocket = freeSockets > 0 && have >= 1
                             Row(
-                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(t.radiusSm)).background(t.bgCanvas.copy(alpha = 0.65f)).padding(8.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(t.radiusSm))
+                                    .background(t.bgCanvas.copy(alpha = 0.65f))
+                                    .clickable {
+                                        val gemItem = createItemFromTemplate(gem.templateId, max(1, have))
+                                        inspector.show(
+                                            buildItemDetail(
+                                                item = gemItem,
+                                                player = player,
+                                                subtitleOverride = "Socketable Gem · Owned: $have",
+                                                extraRows = listOf(DetailRow("Socket Bonus", gem.bonusLabel, DetailTone.GOLD)),
+                                                actions = listOf(
+                                                    DetailAction("Socket into ${selectedGear.name}", isPrimary = true, enabled = canSocket) {
+                                                        lastResult = viewModel.socketGearGem(selectedGear, gem.templateId)
+                                                    },
+                                                ),
+                                            ),
+                                        )
+                                    }
+                                    .padding(8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
@@ -239,7 +268,27 @@ private fun AugmentGearView(
                                 val tid = oil.templateId!!
                                 val have = getAvailableResourceQty(player, tid, nearBank)
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(t.radiusSm)).background(t.bgCanvas.copy(alpha = 0.65f)).padding(8.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(t.radiusSm))
+                                        .background(t.bgCanvas.copy(alpha = 0.65f))
+                                        .clickable {
+                                            val oilItem = createItemFromTemplate(tid, max(1, have))
+                                            inspector.show(
+                                                buildItemDetail(
+                                                    item = oilItem,
+                                                    player = player,
+                                                    subtitleOverride = "Permanent Quenching Oil · Owned: $have",
+                                                    extraRows = listOf(DetailRow("Elemental Imbuement", "Permanently infuses ${oil.shortLabel} onto ${selectedGear.name}", DetailTone.WARNING)),
+                                                    actions = listOf(
+                                                        DetailAction("Quench ${selectedGear.name}", isPrimary = true, enabled = have >= 1) {
+                                                            lastResult = viewModel.quenchGear(selectedGear, tid)
+                                                        },
+                                                    ),
+                                                ),
+                                            )
+                                        }
+                                        .padding(8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
@@ -271,7 +320,27 @@ private fun AugmentGearView(
                             TAILORING_LININGS.values.forEach { lining ->
                                 val have = getAvailableResourceQty(player, lining.templateId, nearBank)
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(t.radiusSm)).background(t.bgCanvas.copy(alpha = 0.65f)).padding(8.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(t.radiusSm))
+                                        .background(t.bgCanvas.copy(alpha = 0.65f))
+                                        .clickable {
+                                            val linItem = createItemFromTemplate(lining.templateId, max(1, have))
+                                            inspector.show(
+                                                buildItemDetail(
+                                                    item = linItem,
+                                                    player = player,
+                                                    subtitleOverride = "Tailored Armor Lining · Owned: $have",
+                                                    extraRows = listOf(DetailRow("Lining Bonus", lining.summary, DetailTone.MAGIC)),
+                                                    actions = listOf(
+                                                        DetailAction("Sew onto ${selectedGear.name}", isPrimary = true, enabled = have >= 1) {
+                                                            lastResult = viewModel.applyGearLining(selectedGear, lining.templateId)
+                                                        },
+                                                    ),
+                                                ),
+                                            )
+                                        }
+                                        .padding(8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
@@ -303,6 +372,7 @@ private fun TransmuteView(
     nearBank: Boolean,
 ) {
     val t = LocalUiTokens.current
+    val inspector = LocalInspectorController.current
     val player = viewModel.session.player
     val alchLv = player.skills[SkillId.ALCHEMY] ?: 0.0
 
@@ -322,7 +392,22 @@ private fun TransmuteView(
             val secHave = rule.secondaryId?.let { getAvailableResourceQty(player, it, nearBank) } ?: 999
             val canMake = alchLv >= rule.minAlchemy && inHave >= rule.inputQty && (rule.secondaryId == null || secHave >= rule.secondaryQty)
 
-            RpgPanelCard {
+            RpgPanelCard(
+                modifier = Modifier.clickable {
+                    inspector.show(
+                        buildTransmuteDetail(
+                            rule = rule,
+                            player = player,
+                            nearBank = nearBank,
+                            actions = listOf(
+                                DetailAction("Transmute", isPrimary = true, enabled = canMake) {
+                                    viewModel.transmuteMaterialsAction(rule.id)
+                                },
+                            ),
+                        ),
+                    )
+                },
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -356,6 +441,7 @@ private fun ArtificeView(
     nearBank: Boolean,
 ) {
     val t = LocalUiTokens.current
+    val inspector = LocalInspectorController.current
     val player = viewModel.session.player
     val tinkLv = player.skills[SkillId.TINKERING] ?: 0.0
     val wardCount = getInventoryResourceQty(player, "artificer_ward_core")
@@ -373,7 +459,27 @@ private fun ArtificeView(
             }
         }
         item {
-            RpgPanelCard(accentBorder = uiState.activeAetherWardTimer > 0.0) {
+            RpgPanelCard(
+                modifier = Modifier.clickable {
+                    val wardItem = createItemFromTemplate("artificer_ward_core", max(1, wardCount))
+                    inspector.show(
+                        buildItemDetail(
+                            item = wardItem,
+                            player = player,
+                            subtitleOverride = "Artifice Deployment · In Pack: $wardCount",
+                            extraRows = if (uiState.activeAetherWardTimer > 0.0) {
+                                listOf(DetailRow("Active Shield", "${uiState.activeAetherWardShield.roundToInt()}/${uiState.activeAetherWardMax.roundToInt()} (${ceil(uiState.activeAetherWardTimer).toInt()}s)", DetailTone.POSITIVE))
+                            } else emptyList(),
+                            actions = listOf(
+                                DetailAction("Deploy Ward", isPrimary = true, enabled = wardCount >= 1 && !uiState.isDead) {
+                                    viewModel.deployAetherWard()
+                                },
+                            ),
+                        ),
+                    )
+                },
+                accentBorder = uiState.activeAetherWardTimer > 0.0,
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("Aether Ward Core (In Pack: $wardCount)", color = RpgColors.Cyan, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -399,7 +505,27 @@ private fun ArtificeView(
             }
         }
         item {
-            RpgPanelCard(accentBorder = uiState.activeConstructTimer > 0.0) {
+            RpgPanelCard(
+                modifier = Modifier.clickable {
+                    val botItem = createItemFromTemplate("construct_automaton_core", max(1, constructCount))
+                    inspector.show(
+                        buildItemDetail(
+                            item = botItem,
+                            player = player,
+                            subtitleOverride = "Artifice Deployment · In Pack: $constructCount",
+                            extraRows = if (uiState.activeConstructTimer > 0.0) {
+                                listOf(DetailRow("Active Construct", "${uiState.activeConstructName ?: "Clockwork Sentinel"} (${ceil(uiState.activeConstructTimer).toInt()}s)", DetailTone.POSITIVE))
+                            } else emptyList(),
+                            actions = listOf(
+                                DetailAction("Activate Construct", isPrimary = true, enabled = constructCount >= 1 && !uiState.isDead) {
+                                    viewModel.summonClockworkConstruct()
+                                },
+                            ),
+                        ),
+                    )
+                },
+                accentBorder = uiState.activeConstructTimer > 0.0,
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("Clockwork Sentinel Core (In Pack: $constructCount)", color = RpgColors.Gold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -440,6 +566,7 @@ private fun PerksAndBlueprintsView(
     uiState: GameUiSnapshot,
 ) {
     val t = LocalUiTokens.current
+    val inspector = LocalInspectorController.current
     val player = viewModel.session.player
 
     LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -451,7 +578,36 @@ private fun PerksAndBlueprintsView(
         }
         items(RARE_DISCOVERY_BLUEPRINTS, key = { it.blueprintId }) { rare ->
             val unlocked = rare.blueprintId in uiState.discoveredBlueprints
-            RpgPanelCard(accentBorder = unlocked) {
+            RpgPanelCard(
+                modifier = Modifier.clickable {
+                    if (unlocked) {
+                        inspector.show(
+                            buildForgeBlueprintDetail(
+                                bp = rare.blueprint,
+                                selectedMat = rare.blueprint.allowedMaterials.first(),
+                                player = player,
+                                nearBank = false,
+                                isRare = true,
+                            ),
+                        )
+                    } else {
+                        inspector.show(
+                            buildGenericInfoDetail(
+                                title = rare.title,
+                                subtitle = "Uncharted Rare Blueprint",
+                                accentHex = "#E5B94C",
+                                monogram = "★",
+                                badges = listOf(DetailBadge("Hidden Discovery", "#94A3B8")),
+                                paragraphs = listOf(
+                                    rare.blueprint.description,
+                                    "Recovery Leads: Uncover this blueprint from Dungeon Explorers, Lore Shrines, Tier 2+ Chests, Realm Bosses, or Scholar Lyris.",
+                                ),
+                            ),
+                        )
+                    }
+                },
+                accentBorder = unlocked,
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(rare.title, color = if (unlocked) RpgColors.Gold else t.textSecondary, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
@@ -470,7 +626,32 @@ private fun PerksAndBlueprintsView(
         items(CRAFTING_MILESTONE_PERKS, key = { it.id }) { perk ->
             val currentLv = (player.skills[perk.skillId] ?: 0.0).toInt()
             val unlocked = perk.id in uiState.unlockedCraftingPerks || currentLv >= perk.requiredLevel
-            RpgPanelCard(accentBorder = unlocked) {
+            RpgPanelCard(
+                modifier = Modifier.clickable {
+                    inspector.show(
+                        buildGenericInfoDetail(
+                            title = perk.title,
+                            subtitle = "${getSkillDisplayName(perk.skillId)} Level ${perk.requiredLevel} Milestone Perk",
+                            accentHex = if (unlocked) "#34D399" else "#E5B94C",
+                            monogram = "⚒",
+                            badges = listOf(
+                                DetailBadge(if (unlocked) "Active" else "Progress $currentLv/${perk.requiredLevel}", if (unlocked) "#34D399" else "#38BDF8"),
+                            ),
+                            paragraphs = listOf(perk.summary),
+                            sections = listOf(
+                                DetailSection(
+                                    heading = "Unlock Requirements",
+                                    rows = listOf(
+                                        DetailRow("Discipline", getSkillDisplayName(perk.skillId), DetailTone.ACCENT),
+                                        DetailRow("Threshold", "Level ${perk.requiredLevel} (Current: $currentLv)", if (unlocked) DetailTone.POSITIVE else DetailTone.WARNING),
+                                    ),
+                                ),
+                            ),
+                        ),
+                    )
+                },
+                accentBorder = unlocked,
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text("${perk.title} (${getSkillDisplayName(perk.skillId)} ${perk.requiredLevel})", color = if (unlocked) RpgColors.EmeraldLight else t.textPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)

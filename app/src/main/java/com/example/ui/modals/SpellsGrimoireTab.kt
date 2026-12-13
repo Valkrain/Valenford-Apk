@@ -29,6 +29,7 @@ import com.example.game.data.*
 import com.example.game.model.*
 import com.example.ui.canvas.ItemSpriteCanvas
 import com.example.ui.canvas.SpellSigilCanvas
+import com.example.ui.inspector.*
 import com.example.ui.theme.*
 import kotlin.math.roundToInt
 
@@ -46,6 +47,7 @@ fun SpellsGrimoireTab(
     uiState: GameUiSnapshot,
 ) {
     val t = LocalUiTokens.current
+    val inspector = LocalInspectorController.current
     val player = viewModel.session.player
     val magery = player.skills[SkillId.MAGERY] ?: 0.0
     val focus = getEquippedArcaneFocus(player)
@@ -68,7 +70,35 @@ fun SpellsGrimoireTab(
     ) {
         // 1. Equipped Mainhand Arcane Focus Banner + 3-Slot Active Spell Bar
         RpgPanelCard(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable {
+                    if (focus != null) {
+                        inspector.show(
+                            buildItemDetail(
+                                item = focus,
+                                player = player,
+                                subtitleOverride = "Equipped Arcane Focus · Mainhand",
+                                extraRows = listOfNotNull(
+                                    focusPerk?.let { DetailRow("Focus Resonance (${it.label})", it.perkSummary, DetailTone.MAGIC) },
+                                ),
+                            ),
+                        )
+                    } else {
+                        inspector.show(
+                            buildGenericInfoDetail(
+                                title = "Arcane Focus Requirement",
+                                subtitle = "Spellcasting Channeling Gear",
+                                accentHex = "#C084FC",
+                                monogram = "✦",
+                                paragraphs = listOf(
+                                    "To channel active spells onto the 3 HUD quick-cast buttons, equip a Wand, Crystal Orb, Scepter, Tome, or Arcane Staff in your Mainhand.",
+                                ),
+                                tipOrLore = "Different Arcane Focus archetypes grant unique perks such as mana conservation, cooldown haste, or reagent preservation.",
+                            ),
+                        )
+                    }
+                },
             accentBorder = focus != null,
             contentPadding = PaddingValues(10.dp),
         ) {
@@ -253,7 +283,64 @@ fun SpellsGrimoireTab(
                 val assignedSlot = uiState.quickSpellSlots.indexOf(spell.id)
 
                 RpgPanelCard(
-                    modifier = Modifier.fillMaxWidth().testTag("spell_card_${spell.id.wire}"),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("spell_card_${spell.id.wire}")
+                        .clickable {
+                            val actions = buildList {
+                                if (known) {
+                                    for (sIdx in 0 until 3) {
+                                        val isInSlot = uiState.quickSpellSlots.getOrNull(sIdx) == spell.id
+                                        add(
+                                            DetailAction(
+                                                label = if (isInSlot) "Slot ${sIdx + 1} ✓" else "Bind Slot ${sIdx + 1}",
+                                                dismissOnClick = false,
+                                            ) { viewModel.assignQuickSpell(sIdx, spell.id) },
+                                        )
+                                    }
+                                    add(
+                                        DetailAction(
+                                            label = if (uiState.hasArcaneFocus) "Cast Now" else "Need Focus",
+                                            isPrimary = true,
+                                            enabled = uiState.hasArcaneFocus,
+                                            accentColorHex = spell.color,
+                                        ) {
+                                            viewModel.selectActiveSpell(spell.id)
+                                            viewModel.closeModal()
+                                            viewModel.castSpell(spell.id)
+                                        },
+                                    )
+                                } else if (!isRareOrHidden) {
+                                    spell.researchCost?.let { rc ->
+                                        add(
+                                            DetailAction(
+                                                label = "Research (${rc.gold}g)",
+                                                isPrimary = true,
+                                                enabled = magery >= spell.minMagery,
+                                            ) { viewModel.researchSpell(spell.id, tutorGoldOnly = false) },
+                                        )
+                                    }
+                                    spell.tutorCostGold?.let { fee ->
+                                        add(
+                                            DetailAction(
+                                                label = "Guild Tuition (${fee}g)",
+                                                enabled = magery >= spell.minMagery && uiState.gold >= fee,
+                                            ) { viewModel.researchSpell(spell.id, tutorGoldOnly = true) },
+                                        )
+                                    }
+                                }
+                            }
+                            inspector.show(
+                                buildSpellDetail(
+                                    spell = spell,
+                                    player = player,
+                                    known = known,
+                                    veiled = veiled,
+                                    assignedSlot = assignedSlot,
+                                    actions = actions,
+                                ),
+                            )
+                        },
                     accentBorder = assignedSlot >= 0,
                     contentPadding = PaddingValues(10.dp),
                 ) {

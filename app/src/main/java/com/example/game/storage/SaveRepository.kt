@@ -41,13 +41,87 @@ data class LoadedSaveBundle(
 )
 
 object SaveRepository {
+    const val MAX_SAVE_SLOTS = 3
     private const val PREFS_NAME = "valenford_saves_v1"
-    private const val SAVE_KEY = "valenford_rpg_save_v1"
+    private const val LEGACY_SAVE_KEY = "valenford_rpg_save_v1"
+    private const val ACTIVE_SLOT_KEY = "valenford_active_save_slot_v1"
     private const val TRACKED_SKILL_KEY = "valenford_tracked_skill_v1"
     private const val OPENING_CUTSCENE_SEEN_KEY = "valenford_opening_cutscene_seen_v1"
 
-    fun hasSave(context: Context): Boolean =
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).contains(SAVE_KEY)
+    private fun slotKey(slotIndex: Int): String =
+        "valenford_rpg_save_slot_${slotIndex.coerceIn(1, MAX_SAVE_SLOTS)}"
+
+    private fun slotMetaKey(slotIndex: Int): String =
+        "valenford_rpg_meta_slot_${slotIndex.coerceIn(1, MAX_SAVE_SLOTS)}"
+
+    fun ensureLegacySaveMigrated(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val legacyRaw = prefs.getString(LEGACY_SAVE_KEY, null) ?: return
+        val s1Key = slotKey(1)
+        if (!prefs.contains(s1Key)) {
+            val editor = prefs.edit().putString(s1Key, legacyRaw)
+            buildSlotMetaFromRawJson(1, legacyRaw)?.let { metaJson ->
+                editor.putString(slotMetaKey(1), metaJson.toString())
+            }
+            if (!prefs.contains(ACTIVE_SLOT_KEY)) {
+                editor.putInt(ACTIVE_SLOT_KEY, 1)
+            }
+            editor.remove(LEGACY_SAVE_KEY).apply()
+        } else {
+            prefs.edit().remove(LEGACY_SAVE_KEY).apply()
+        }
+    }
+
+    fun getActiveSlotIndex(context: Context): Int {
+        ensureLegacySaveMigrated(context)
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val raw = prefs.getInt(ACTIVE_SLOT_KEY, 1)
+        return raw.coerceIn(1, MAX_SAVE_SLOTS)
+    }
+
+    fun setActiveSlotIndex(context: Context, slotIndex: Int) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(ACTIVE_SLOT_KEY, slotIndex.coerceIn(1, MAX_SAVE_SLOTS))
+            .apply()
+    }
+
+    fun hasSave(context: Context, slotIndex: Int = getActiveSlotIndex(context)): Boolean {
+        ensureLegacySaveMigrated(context)
+        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .contains(slotKey(slotIndex))
+    }
+
+    fun hasAnySave(context: Context): Boolean {
+        ensureLegacySaveMigrated(context)
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return (1..MAX_SAVE_SLOTS).any { prefs.contains(slotKey(it)) }
+    }
+
+    fun loadAllSlotSummaries(context: Context): List<SaveSlotSummary> {
+        ensureLegacySaveMigrated(context)
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return (1..MAX_SAVE_SLOTS).map { idx ->
+            val rawSave = prefs.getString(slotKey(idx), null)
+            if (rawSave == null) {
+                SaveSlotSummary(slotIndex = idx, occupied = false)
+            } else {
+                val metaRaw = prefs.getString(slotMetaKey(idx), null)
+                val parsedMeta = metaRaw?.let { runCatching { decodeSlotSummaryJson(idx, JSONObject(it)) }.getOrNull() }
+                if (parsedMeta != null) {
+                    parsedMeta
+                } else {
+                    val rebuilt = buildSlotMetaFromRawJson(idx, rawSave)
+                    if (rebuilt != null) {
+                        prefs.edit().putString(slotMetaKey(idx), rebuilt.toString()).apply()
+                        decodeSlotSummaryJson(idx, rebuilt)
+                    } else {
+                        SaveSlotSummary(slotIndex = idx, occupied = true, characterName = "Slot $idx Traveler")
+                    }
+                }
+            }
+        }
+    }
 
     fun hasSeenOpeningCutscene(context: Context): Boolean =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -60,10 +134,13 @@ object SaveRepository {
             .apply()
     }
 
-    fun clearSave(context: Context) {
+    fun clearSave(context: Context, slotIndex: Int = getActiveSlotIndex(context)) {
+        ensureLegacySaveMigrated(context)
+        val sIdx = slotIndex.coerceIn(1, MAX_SAVE_SLOTS)
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
-            .remove(SAVE_KEY)
+            .remove(slotKey(sIdx))
+            .remove(slotMetaKey(sIdx))
             .apply()
     }
 
@@ -167,8 +244,10 @@ object SaveRepository {
         scheduledEventTod: Double = -1.0,
         lastCartographyEventDay: Int = 0,
         dungeonEncounterCooldowns: Map<String, Int> = emptyMap(),
+        slotIndex: Int = getActiveSlotIndex(context),
     ): Boolean {
         return try {
+            val sIdx = slotIndex.coerceIn(1, MAX_SAVE_SLOTS)
             val root = JSONObject().apply {
                 put("worldFormat", "separated_biomes_v1")
                 put("mapSize", MAP_SIZE)
@@ -253,9 +332,12 @@ object SaveRepository {
                 })
             }
 
+            val metaJson = buildSlotMetaJson(player, currentZone, dayCount, System.currentTimeMillis())
             context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .edit()
-                .putString(SAVE_KEY, root.toString())
+                .putString(slotKey(sIdx), root.toString())
+                .putString(slotMetaKey(sIdx), metaJson.toString())
+                .putInt(ACTIVE_SLOT_KEY, sIdx)
                 .commit()
             true
         } catch (_: Throwable) {
@@ -263,10 +345,13 @@ object SaveRepository {
         }
     }
 
-    fun loadSave(context: Context): LoadedSaveBundle? {
+    fun loadSave(context: Context, slotIndex: Int = getActiveSlotIndex(context)): LoadedSaveBundle? {
         return try {
-            val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .getString(SAVE_KEY, null) ?: return null
+            ensureLegacySaveMigrated(context)
+            val sIdx = slotIndex.coerceIn(1, MAX_SAVE_SLOTS)
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val raw = prefs.getString(slotKey(sIdx), null) ?: return null
+            prefs.edit().putInt(ACTIVE_SLOT_KEY, sIdx).apply()
             val root = JSONObject(raw)
             val playerObj = root.optJSONObject("player") ?: return null
             val player = decodePlayer(playerObj)
@@ -549,6 +634,138 @@ object SaveRepository {
         put("discoveredBlueprints", JSONArray().apply { p.discoveredBlueprints.forEach { put(it) } })
         put("unlockedCraftingPerks", JSONArray().apply { p.unlockedCraftingPerks.forEach { put(it) } })
         put("resolvedLoreShrines", JSONArray().apply { p.resolvedLoreShrines.forEach { put(it) } })
+        put("difficulty", p.difficulty.wire)
+    }
+
+    private fun buildSlotMetaJson(
+        player: PlayerState,
+        zone: BiomeId,
+        dayCount: Int,
+        savedAtMs: Long,
+    ): JSONObject {
+        val topSkill = player.skills.entries.maxByOrNull { it.value }
+        val topSkillLabel = if (topSkill != null && topSkill.value >= 1.0) {
+            "${getSkillDisplayName(topSkill.key)} ${topSkill.value.toInt()}"
+        } else {
+            "Novice Adventurer"
+        }
+        return JSONObject().apply {
+            put("characterName", player.appearance.name)
+            put("origin", player.appearance.origin.wire)
+            put("difficulty", player.difficulty.wire)
+            put("biome", zone.wire)
+            put("dayCount", max(1, dayCount))
+            put("gold", player.gold)
+            put("fame", player.fame)
+            put("isDead", player.isDead)
+            put("topSkillLabel", topSkillLabel)
+            put("lastSavedAtMs", savedAtMs)
+            put("appearance", encodeAppearance(player.appearance))
+            put("equipmentVisuals", JSONObject().apply {
+                for ((slot, item) in player.equipment) {
+                    item.visuals?.let { v ->
+                        put(slot.wire, JSONObject().apply {
+                            put("archetype", v.archetype.wire)
+                            put("material", v.material.wire)
+                            put("style", v.style.wire)
+                            put("trim", v.trim.wire)
+                            put("dyeColor", v.dyeColor)
+                        })
+                    }
+                }
+            })
+        }
+    }
+
+    private fun buildSlotMetaFromRawJson(slotIndex: Int, rawJson: String): JSONObject? = try {
+        val root = JSONObject(rawJson)
+        val pObj = root.optJSONObject("player") ?: return null
+        val app = decodeAppearance(pObj.optJSONObject("appearance"))
+        val skillsObj = pObj.optJSONObject("skills")
+        var bestSkillName = "Novice Adventurer"
+        var bestSkillVal = 0.0
+        if (skillsObj != null) {
+            for (s in SkillId.entries) {
+                val v = skillsObj.optDouble(s.wire, 0.0)
+                if (v > bestSkillVal) {
+                    bestSkillVal = v
+                    bestSkillName = "${getSkillDisplayName(s)} ${v.toInt()}"
+                }
+            }
+        }
+        val eqVis = JSONObject()
+        val eqObj = pObj.optJSONObject("equipment")
+        if (eqObj != null) {
+            val keys = eqObj.keys()
+            while (keys.hasNext()) {
+                val rk = keys.next()
+                val slot = normalizeEquipSlot(rk) ?: continue
+                val vo = eqObj.optJSONObject(rk)?.optJSONObject("visuals") ?: continue
+                eqVis.put(slot.wire, vo)
+            }
+        }
+        JSONObject().apply {
+            put("characterName", app.name)
+            put("origin", app.origin.wire)
+            put("difficulty", pObj.optString("difficulty", "classic"))
+            put("biome", root.optString("currentZone", "valenford"))
+            put("dayCount", max(1, root.optInt("dayCount", 1)))
+            put("gold", pObj.optInt("gold", 0))
+            put("fame", pObj.optInt("fame", 0))
+            put("isDead", pObj.optBoolean("isDead", false))
+            put("topSkillLabel", bestSkillName)
+            put("lastSavedAtMs", System.currentTimeMillis())
+            put("appearance", encodeAppearance(app))
+            put("equipmentVisuals", eqVis)
+        }
+    } catch (_: Throwable) {
+        null
+    }
+
+    private fun decodeSlotSummaryJson(slotIndex: Int, o: JSONObject): SaveSlotSummary {
+        val dayCount = max(1, o.optInt("dayCount", 1))
+        val eqPreview = mutableMapOf<EquipSlot, GameItem>()
+        val eqObj = o.optJSONObject("equipmentVisuals")
+        if (eqObj != null) {
+            val keys = eqObj.keys()
+            while (keys.hasNext()) {
+                val rk = keys.next()
+                val slot = normalizeEquipSlot(rk) ?: continue
+                val vo = eqObj.optJSONObject(rk) ?: continue
+                val vis = ItemVisuals(
+                    archetype = ItemArchetype.fromWire(vo.optString("archetype", "broadsword")) ?: ItemArchetype.BROADSWORD,
+                    material = MaterialId.fromWire(vo.optString("material", "iron")),
+                    style = VisualStyle.fromWire(vo.optString("style", "classic")),
+                    trim = TrimStyle.fromWire(vo.optString("trim", "none")),
+                    dyeColor = vo.optString("dyeColor", "#4b5563"),
+                )
+                eqPreview[slot] = GameItem(
+                    id = "preview_${slot.wire}",
+                    templateId = "preview_${slot.wire}",
+                    name = "",
+                    category = ItemCategory.EQUIPMENT,
+                    slot = slot,
+                    visuals = vis,
+                )
+            }
+        }
+        return SaveSlotSummary(
+            slotIndex = slotIndex,
+            occupied = true,
+            characterName = o.optString("characterName", "Adventurer"),
+            origin = CharacterOrigin.fromWire(o.optString("origin", "Warrior")),
+            difficulty = DifficultyMode.fromWire(o.optString("difficulty", "classic")),
+            biome = BiomeId.fromWire(o.optString("biome", "valenford")),
+            dayCount = dayCount,
+            season = getSeasonForDay(dayCount),
+            gold = o.optInt("gold", 0),
+            fame = o.optInt("fame", 0),
+            isDead = o.optBoolean("isDead", false),
+            topSkillLabel = o.optString("topSkillLabel", ""),
+            lastSavedAtMs = o.optLong("lastSavedAtMs", 0L),
+            appearance = decodeAppearance(o.optJSONObject("appearance")),
+            equipmentPreview = eqPreview,
+        )
     }
 
     private fun decodePlayer(o: JSONObject): PlayerState {
@@ -883,6 +1100,7 @@ object SaveRepository {
             discoveredBlueprints = discoveredBlueprints,
             unlockedCraftingPerks = unlockedCraftingPerks,
             resolvedLoreShrines = resolvedLoreShrines,
+            difficulty = DifficultyMode.fromWire(o.optString("difficulty", "classic")),
         )
         normalizePlayerEquipment(player)
         return player

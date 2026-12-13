@@ -21,11 +21,16 @@ import com.example.game.ActiveModal
 import com.example.game.CharacterTab
 import com.example.game.GameViewModel
 import com.example.game.ScreenMode
+import com.example.ui.inspector.InspectorController
+import com.example.ui.inspector.InspectorPopoutOverlay
+import com.example.ui.inspector.LocalInspectorController
 import com.example.ui.modals.*
 import com.example.ui.screens.GameHudScreen
 import com.example.ui.screens.OpeningCutscene
 import com.example.ui.screens.TitleScreen
 import com.example.ui.theme.ValenfordTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -46,6 +51,7 @@ private fun ValenfordAppRoot(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val themeTokens by viewModel.themeTokens.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
+    val inspectorController = remember { InspectorController() }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -69,94 +75,102 @@ private fun ValenfordAppRoot(
     }
 
     ValenfordTheme(tokens = themeTokens) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            when (uiState.screen) {
-                ScreenMode.TITLE -> {
-                    TitleScreen(
-                        hasSave = uiState.hasSavedGame,
-                        onContinue = { viewModel.continueSavedGame() },
-                        onDeleteSave = { viewModel.deleteSaveData() },
-                        onStartNew = { appearance -> viewModel.startNewGame(appearance) },
-                        onOpenSettings = { viewModel.openModal(ActiveModal.SETTINGS) },
-                        onReplayCutscene = { viewModel.debugReplayCutscene() },
-                    )
+        CompositionLocalProvider(LocalInspectorController provides inspectorController) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                when (uiState.screen) {
+                    ScreenMode.TITLE -> {
+                        TitleScreen(
+                            saveSlots = uiState.saveSlots,
+                            activeSaveSlot = uiState.activeSaveSlot,
+                            onContinueSlot = { slotIdx -> viewModel.continueSavedGame(slotIdx) },
+                            onDeleteSlot = { slotIdx -> viewModel.deleteSaveData(slotIdx) },
+                            onStartNew = { appearance, difficulty, slotIdx ->
+                                viewModel.startNewGame(appearance, difficulty, slotIdx)
+                            },
+                            onOpenSettings = { viewModel.openModal(ActiveModal.SETTINGS) },
+                            onReplayCutscene = { viewModel.debugReplayCutscene() },
+                        )
+                    }
+
+                    ScreenMode.CUTSCENE -> {
+                        OpeningCutscene(
+                            onFinish = { viewModel.finishCutscene() },
+                        )
+                    }
+
+                    ScreenMode.PLAYING -> {
+                        GameHudScreen(
+                            viewModel = viewModel,
+                            uiState = uiState,
+                            settings = settings,
+                        )
+                    }
                 }
 
-                ScreenMode.CUTSCENE -> {
-                    OpeningCutscene(
-                        onFinish = { viewModel.finishCutscene() },
-                    )
-                }
-
-                ScreenMode.PLAYING -> {
-                    GameHudScreen(
+                // Modal Layer (Settings accessible from Title or Playing; all gameplay modals over Playing)
+                when (uiState.activeModal) {
+                    ActiveModal.NONE -> Unit
+                    ActiveModal.SETTINGS -> SettingsModal(
                         viewModel = viewModel,
                         uiState = uiState,
                         settings = settings,
+                        onClose = { viewModel.closeModal() },
+                    )
+                    ActiveModal.CHARACTER -> CharacterPanelModal(
+                        viewModel = viewModel,
+                        uiState = uiState,
+                        onClose = { viewModel.closeModal() },
+                    )
+                    ActiveModal.FORGE -> ForgeModal(
+                        viewModel = viewModel,
+                        uiState = uiState,
+                        onClose = { viewModel.closeModal() },
+                    )
+                    ActiveModal.MARKET -> MarketModal(
+                        viewModel = viewModel,
+                        uiState = uiState,
+                        onClose = { viewModel.closeModal() },
+                    )
+                    ActiveModal.BANK -> BankModal(
+                        viewModel = viewModel,
+                        uiState = uiState,
+                        onClose = { viewModel.closeModal() },
+                    )
+                    ActiveModal.DIALOGUE -> DialogueModal(
+                        viewModel = viewModel,
+                        uiState = uiState,
+                        onClose = { viewModel.closeModal() },
+                    )
+                    ActiveModal.LORE_BOOK -> LoreBookModal(
+                        bookId = uiState.activeLoreBookId,
+                        onClose = { viewModel.closeModal() },
+                    )
+                    ActiveModal.WORLD_MAP -> WorldMapModal(
+                        viewModel = viewModel,
+                        uiState = uiState,
+                        onClose = { viewModel.closeModal() },
+                    )
+                    ActiveModal.STORY_INTRO -> StoryIntroModal(
+                        appearance = viewModel.session.player.appearance,
+                        onEnterWorld = { viewModel.closeModal() },
+                        onOpenChronicle = {
+                            viewModel.setCharacterTab(CharacterTab.LORE)
+                            viewModel.openModal(ActiveModal.CHARACTER)
+                        },
+                    )
+                    ActiveModal.LOCKPICK -> LockpickModal(
+                        state = uiState.activeLockpick,
+                        playerStamina = uiState.stamina,
+                        onSetAngle = { viewModel.setLockpickAngle(it) },
+                        onNudgeAngle = { viewModel.nudgeLockpickAngle(it) },
+                        onTurnCylinder = { viewModel.turnLockpickCylinder() },
+                        onForcePry = { viewModel.forcePryLockpick() },
+                        onClose = { viewModel.closeLockpickModal() },
                     )
                 }
-            }
 
-            // Modal Layer (Settings accessible from Title or Playing; all gameplay modals over Playing)
-            when (uiState.activeModal) {
-                ActiveModal.NONE -> Unit
-                ActiveModal.SETTINGS -> SettingsModal(
-                    viewModel = viewModel,
-                    uiState = uiState,
-                    settings = settings,
-                    onClose = { viewModel.closeModal() },
-                )
-                ActiveModal.CHARACTER -> CharacterPanelModal(
-                    viewModel = viewModel,
-                    uiState = uiState,
-                    onClose = { viewModel.closeModal() },
-                )
-                ActiveModal.FORGE -> ForgeModal(
-                    viewModel = viewModel,
-                    uiState = uiState,
-                    onClose = { viewModel.closeModal() },
-                )
-                ActiveModal.MARKET -> MarketModal(
-                    viewModel = viewModel,
-                    uiState = uiState,
-                    onClose = { viewModel.closeModal() },
-                )
-                ActiveModal.BANK -> BankModal(
-                    viewModel = viewModel,
-                    uiState = uiState,
-                    onClose = { viewModel.closeModal() },
-                )
-                ActiveModal.DIALOGUE -> DialogueModal(
-                    viewModel = viewModel,
-                    uiState = uiState,
-                    onClose = { viewModel.closeModal() },
-                )
-                ActiveModal.LORE_BOOK -> LoreBookModal(
-                    bookId = uiState.activeLoreBookId,
-                    onClose = { viewModel.closeModal() },
-                )
-                ActiveModal.WORLD_MAP -> WorldMapModal(
-                    viewModel = viewModel,
-                    uiState = uiState,
-                    onClose = { viewModel.closeModal() },
-                )
-                ActiveModal.STORY_INTRO -> StoryIntroModal(
-                    appearance = viewModel.session.player.appearance,
-                    onEnterWorld = { viewModel.closeModal() },
-                    onOpenChronicle = {
-                        viewModel.setCharacterTab(CharacterTab.LORE)
-                        viewModel.openModal(ActiveModal.CHARACTER)
-                    },
-                )
-                ActiveModal.LOCKPICK -> LockpickModal(
-                    state = uiState.activeLockpick,
-                    playerStamina = uiState.stamina,
-                    onSetAngle = { viewModel.setLockpickAngle(it) },
-                    onNudgeAngle = { viewModel.nudgeLockpickAngle(it) },
-                    onTurnCylinder = { viewModel.turnLockpickCylinder() },
-                    onForcePry = { viewModel.forcePryLockpick() },
-                    onClose = { viewModel.closeLockpickModal() },
-                )
+                // Global Popout Inspector Layer (above all screens & modals)
+                InspectorPopoutOverlay(controller = inspectorController)
             }
         }
     }

@@ -41,6 +41,7 @@ import com.example.game.world.BIOME_META
 import com.example.ui.canvas.FishingItemSpriteCanvas
 import com.example.ui.canvas.MinimapCanvas
 import com.example.ui.canvas.WorldSceneCanvas
+import com.example.ui.inspector.*
 import com.example.ui.theme.*
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -54,6 +55,7 @@ fun GameHudScreen(
     val t = LocalUiTokens.current
     val density = LocalDensity.current
     val layoutController = rememberHudLayoutController()
+    val inspector = LocalInspectorController.current
 
     var minimapLarge by remember { mutableStateOf(false) }
     var showExitConfirm by remember { mutableStateOf(false) }
@@ -101,8 +103,11 @@ fun GameHudScreen(
                 gold = uiState.gold,
                 dayCount = uiState.dayCount,
                 season = uiState.season,
+                difficulty = uiState.difficulty,
                 clock = dayInfo.clock,
                 weatherLabel = weatherMeta.label,
+                weatherHint = weatherMeta.hint,
+                zoneDisplayName = zoneMeta?.name ?: uiState.currentZone.wire,
                 muted = settings.muted,
                 musicEnabled = settings.musicEnabled,
                 dockCollapsed = layoutController.dockCollapsed,
@@ -316,7 +321,19 @@ fun GameHudScreen(
                                 lineHeight = 18.sp,
                                 maxLines = 3,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.widthIn(min = 176.dp, max = 280.dp),
+                                modifier = Modifier
+                                    .widthIn(min = 176.dp, max = 280.dp)
+                                    .clickable {
+                                        inspector.show(
+                                            buildStatusMessageDetail(
+                                                statusMessage = uiState.statusMessage,
+                                                zoneName = zoneMeta?.name ?: uiState.currentZone.wire,
+                                                weatherLabel = weatherMeta.label,
+                                                clock = dayInfo.clock,
+                                                season = uiState.season,
+                                            ),
+                                        )
+                                    },
                             )
                         },
                     )
@@ -352,7 +369,29 @@ fun GameHudScreen(
                                 modifier = Modifier.widthIn(max = 260.dp),
                             ) {
                                 if (uiState.isDead) {
-                                    RpgChipBadge("SPIRIT FORM · Seek Healer", RpgColors.Cyan, fontSize = 12.sp)
+                                    RpgChipBadge(
+                                        text = "SPIRIT FORM · Seek Healer",
+                                        color = RpgColors.Cyan,
+                                        fontSize = 12.sp,
+                                        modifier = Modifier.clickable {
+                                            inspector.show(
+                                                buildGenericInfoDetail(
+                                                    title = "Spirit Form",
+                                                    subtitle = "Death & Recovery State",
+                                                    accentHex = "#22D3EE",
+                                                    monogram = "✦",
+                                                    paragraphs = listOf(
+                                                        "Your mortal body has fallen and you walk Valenford as a Spirit. Combat, gathering, and forging are suspended until restored.",
+                                                        if (uiState.difficulty.keepInventoryOnDeath) {
+                                                            "Story Mode protection kept your inventory intact. Visit any Sanctuary Healer or Chapel to return to life."
+                                                        } else {
+                                                            "Speak with a Town Healer to revive, or reclaim your dropped satchel at your spirit-grave marker."
+                                                        },
+                                                    ),
+                                                ),
+                                            )
+                                        },
+                                    )
                                 }
                                 if (wornGearCount > 0) {
                                     RpgChipBadge(
@@ -369,6 +408,29 @@ fun GameHudScreen(
                                         text = "${uiState.encumbrance.label} (${uiState.carryWeightLb.roundToInt()}/${uiState.maxCarryWeightLb} lb)",
                                         color = if (uiState.encumbrance.tier == EncumbranceTier.OVERBURDENED) RpgColors.HpBright else RpgColors.StamBright,
                                         fontSize = 12.sp,
+                                        modifier = Modifier.clickable {
+                                            inspector.show(
+                                                buildGenericInfoDetail(
+                                                    title = "Encumbrance: ${uiState.encumbrance.label}",
+                                                    subtitle = "Pack Weight ${uiState.carryWeightLb.roundToInt()} / ${uiState.maxCarryWeightLb} lb",
+                                                    accentHex = if (uiState.encumbrance.tier == EncumbranceTier.OVERBURDENED) "#EF4444" else "#FBBF24",
+                                                    monogram = "lb",
+                                                    paragraphs = listOf(
+                                                        "Carrying heavy ore, timber, and spare armaments slows movement and taxes stamina recovery.",
+                                                        "Deposit surplus crafting materials in any Town Bank Vault or sell unneeded loot at a Merchant Market.",
+                                                    ),
+                                                    sections = listOf(
+                                                        DetailSection(
+                                                            heading = "Carry Thresholds",
+                                                            rows = listOf(
+                                                                DetailRow("Current Load", "${String.format("%.1f", uiState.carryWeightLb)} / ${uiState.maxCarryWeightLb} lb", DetailTone.WARNING),
+                                                                DetailRow("Status", uiState.encumbrance.label, DetailTone.DANGER),
+                                                            ),
+                                                        ),
+                                                    ),
+                                                ),
+                                            )
+                                        },
                                     )
                                 }
                                 if (hasWaypoint) {
@@ -382,7 +444,12 @@ fun GameHudScreen(
                                     )
                                 }
                                 for (buff in uiState.activeBuffs.take(3)) {
-                                    RpgChipBadge("${buff.label} ${buff.remainingSec.roundToInt()}s", RpgColors.Violet, fontSize = 12.sp)
+                                    RpgChipBadge(
+                                        text = "${buff.label} ${buff.remainingSec.roundToInt()}s",
+                                        color = RpgColors.Violet,
+                                        fontSize = 12.sp,
+                                        modifier = Modifier.clickable { inspector.show(buildBuffDetail(buff)) },
+                                    )
                                 }
                             }
                         },
@@ -822,8 +889,11 @@ private fun PlayTopHeader(
     gold: Int,
     dayCount: Int,
     season: Season,
+    difficulty: DifficultyMode,
     clock: String,
     weatherLabel: String,
+    weatherHint: String,
+    zoneDisplayName: String,
     muted: Boolean,
     musicEnabled: Boolean,
     dockCollapsed: Boolean,
@@ -841,6 +911,7 @@ private fun PlayTopHeader(
     modifier: Modifier = Modifier,
 ) {
     val t = LocalUiTokens.current
+    val inspector = LocalInspectorController.current
     var hudMenuOpen by remember { mutableStateOf(false) }
     var gameMenuOpen by remember { mutableStateOf(false) }
 
@@ -873,7 +944,65 @@ private fun PlayTopHeader(
                         text = season.label,
                         color = parseComposeColor(season.accentHex, t.accentText),
                         fontSize = 9.5.sp,
-                        modifier = Modifier.testTag("hud_season_badge"),
+                        modifier = Modifier
+                            .testTag("hud_season_badge")
+                            .clickable {
+                                inspector.show(
+                                    buildGenericInfoDetail(
+                                        title = "${season.label} Season",
+                                        subtitle = "Day $dayCount · Seasonal Realm Shift",
+                                        accentHex = season.accentHex,
+                                        monogram = season.label.take(2).uppercase(),
+                                        paragraphs = listOf(
+                                            season.summary,
+                                            "Seasons rotate every 10 days across Valenford, shaping realm atmosphere, rare seasonal herb blooms, and seasonal fish species.",
+                                        ),
+                                        sections = listOf(
+                                            DetailSection(
+                                                heading = "Active Realm Weather",
+                                                rows = listOf(
+                                                    DetailRow("Current Weather", weatherLabel, DetailTone.ACCENT),
+                                                    DetailRow("Weather Effect", weatherHint, DetailTone.POSITIVE),
+                                                ),
+                                            ),
+                                        ),
+                                    ),
+                                )
+                            },
+                    )
+                    RpgChipBadge(
+                        text = difficulty.label,
+                        color = parseComposeColor(difficulty.accentHex, t.accentText),
+                        fontSize = 9.5.sp,
+                        modifier = Modifier
+                            .testTag("hud_difficulty_badge")
+                            .clickable {
+                                inspector.show(
+                                    buildGenericInfoDetail(
+                                        title = "${difficulty.label} Mode",
+                                        subtitle = "Active Chronicle Difficulty Rules",
+                                        accentHex = difficulty.accentHex,
+                                        monogram = difficulty.label.take(1).uppercase(),
+                                        paragraphs = listOf(difficulty.summary),
+                                        sections = listOf(
+                                            DetailSection(
+                                                heading = "Campaign Modifiers",
+                                                rows = listOf(
+                                                    DetailRow("Enemy Damage Taken", "${difficulty.damageTakenMult}x", DetailTone.WARNING),
+                                                    DetailRow("Climate Exposure Rate", "${difficulty.exposureRateMult}x", DetailTone.ACCENT),
+                                                    DetailRow("Skill XP Gain", "${difficulty.xpMult}x", DetailTone.POSITIVE),
+                                                    DetailRow("Gold Multiplier", "${difficulty.goldBonusMult}x", DetailTone.GOLD),
+                                                    DetailRow(
+                                                        "Death Rule",
+                                                        if (difficulty.keepInventoryOnDeath) "Keep all gear and inventory on death" else "Corpse-run satchel recovery on death",
+                                                        DetailTone.NEUTRAL,
+                                                    ),
+                                                ),
+                                            ),
+                                        ),
+                                    ),
+                                )
+                            },
                     )
                     Text(
                         text = "Day $dayCount · $clock · $weatherLabel",
@@ -882,6 +1011,20 @@ private fun PlayTopHeader(
                         fontSize = 11.5.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.clickable {
+                            inspector.show(
+                                buildGenericInfoDetail(
+                                    title = "$weatherLabel · $zoneDisplayName",
+                                    subtitle = "Day $dayCount · $clock · ${season.label}",
+                                    accentHex = season.accentHex,
+                                    monogram = "☀",
+                                    paragraphs = listOf(
+                                        weatherHint,
+                                        "${season.label}: ${season.summary}.",
+                                    ),
+                                ),
+                            )
+                        },
                     )
                 }
             }
@@ -1409,6 +1552,7 @@ private fun BossHealthPhaseBanner(
     boss: ActiveBossHudInfo,
 ) {
     val t = LocalUiTokens.current
+    val inspector = LocalInspectorController.current
     val hpFrac = (boss.hp / boss.maxHp.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f)
     val phaseBorder = when {
         boss.bossPhase >= 3 -> RpgColors.HpBright
@@ -1429,7 +1573,37 @@ private fun BossHealthPhaseBanner(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("boss_health_banner"),
+            .testTag("boss_health_banner")
+            .clickable {
+                inspector.show(
+                    buildGenericInfoDetail(
+                        title = boss.name,
+                        subtitle = boss.title ?: "Realm Boss Encounter",
+                        accentHex = if (boss.bossPhase >= 3) "#EF4444" else if (boss.bossPhase == 2) "#F97316" else "#E5B94C",
+                        monogram = "⚔",
+                        badges = buildList {
+                            add(DetailBadge(phaseRoman, "#E5B94C"))
+                            if (boss.shieldGuardActive) add(DetailBadge("GUARD ACTIVE", "#22D3EE"))
+                        },
+                        paragraphs = listOf(
+                            "Bosses shift combat stances and telegraph stronger abilities at 62% HP (Phase II) and 30% HP (Phase III).",
+                            "Watch ground telegraphs closely to Dodge or Parry into a high-damage Riposte, or shatter Guard with Fury / Sunder techniques.",
+                        ),
+                        sections = listOf(
+                            DetailSection(
+                                heading = "Encounter Telemetry",
+                                rows = buildList {
+                                    add(DetailRow("Vitality", "${boss.hp.roundToInt()} / ${boss.maxHp.roundToInt()} HP", DetailTone.DANGER))
+                                    add(DetailRow("Current Phase", phaseRoman, DetailTone.GOLD))
+                                    if (boss.statuses.isNotEmpty()) {
+                                        add(DetailRow("Active Afflictions", boss.statuses.joinToString(", ") { it.label }, DetailTone.POSITIVE))
+                                    }
+                                },
+                            ),
+                        ),
+                    ),
+                )
+            },
         shape = RoundedCornerShape(t.radiusMd),
         color = t.bgHud.copy(alpha = 0.94f),
         border = BorderStroke(1.5.dp, phaseBorder.copy(alpha = 0.85f)),
@@ -1549,6 +1723,7 @@ private fun PlayerCombatStatusStrip(
     wardTimer: Double = 0.0,
     constructTimer: Double = 0.0,
 ) {
+    val inspector = LocalInspectorController.current
     Row(
         modifier = Modifier
             .horizontalScroll(rememberScrollState())
@@ -1558,16 +1733,43 @@ private fun PlayerCombatStatusStrip(
     ) {
         if (wardTimer > 0.0 && wardShield > 0.0) {
             RpgChipBadge(
-                text = "Ward ${wardShield.roundToInt()}/${wardMax.roundToInt()} · ${kotlin.math.ceil(wardTimer).toInt()}s",
+                text = "Ward ${wardShield.roundToInt()}/${wardMax.roundToInt()} · ${ceil(wardTimer).toInt()}s",
                 color = RpgColors.Cyan,
                 fontSize = 10.5.sp,
+                modifier = Modifier.clickable {
+                    inspector.show(
+                        buildGenericInfoDetail(
+                            title = "Aether Ward Shield",
+                            subtitle = "${wardShield.roundToInt()} / ${wardMax.roundToInt()} Barrier Remaining (${ceil(wardTimer).toInt()}s)",
+                            accentHex = "#22D3EE",
+                            monogram = "🛡",
+                            paragraphs = listOf(
+                                "Your Artifice Aether Ward absorbs incoming combat damage before your Health is reduced.",
+                                "Deploy another Aether Ward Capacitor from your Pack or upgrade Artifice mastery in the Forge to boost barrier capacity.",
+                            ),
+                        ),
+                    )
+                },
             )
         }
         if (constructTimer > 0.0) {
             RpgChipBadge(
-                text = "Sentinel ${kotlin.math.ceil(constructTimer).toInt()}s",
+                text = "Sentinel ${ceil(constructTimer).toInt()}s",
                 color = RpgColors.Gold,
                 fontSize = 10.5.sp,
+                modifier = Modifier.clickable {
+                    inspector.show(
+                        buildGenericInfoDetail(
+                            title = "Clockwork Sentinel",
+                            subtitle = "${ceil(constructTimer).toInt()}s Active Duration Remaining",
+                            accentHex = "#E5B94C",
+                            monogram = "⚙",
+                            paragraphs = listOf(
+                                "An autonomous Artifice drone orbits you in combat, firing precision arcane bolts at hostile enemies.",
+                            ),
+                        ),
+                    )
+                },
             )
         }
         if (riposteReadySec > 0.0) {
@@ -1575,6 +1777,19 @@ private fun PlayerCombatStatusStrip(
                 text = "★ RIPOSTE READY (${String.format("%.1fs", riposteReadySec)})",
                 color = RpgColors.Gold,
                 fontSize = 10.5.sp,
+                modifier = Modifier.clickable {
+                    inspector.show(
+                        buildGenericInfoDetail(
+                            title = "Riposte Counter Ready",
+                            subtitle = "${String.format("%.1f", riposteReadySec)}s Window Remaining",
+                            accentHex = "#E5B94C",
+                            monogram = "★",
+                            paragraphs = listOf(
+                                "Your timed Parry deflected an incoming strike! Press Strike immediately to unleash a guaranteed critical counterattack.",
+                            ),
+                        ),
+                    )
+                },
             )
         }
         statuses.distinctBy { it.kind }.take(4).forEach { st ->
@@ -1582,6 +1797,24 @@ private fun PlayerCombatStatusStrip(
                 text = "${st.kind.shortTag} ${st.remainingSec.roundToInt()}s",
                 color = parseComposeColor(st.kind.colorHex, RpgColors.HpBright),
                 fontSize = 10.5.sp,
+                modifier = Modifier.clickable {
+                    val effectDesc = when (st.kind) {
+                        CombatStatusKind.BLEED -> "Inflicts continuous blood loss damage over time. Bandages or healing potions stem the bleed."
+                        CombatStatusKind.BURN -> "Scorches your vitality each second. Quench with hydration or wait out the flame."
+                        CombatStatusKind.SUNDER -> "Reduces effective armor defense until the fracture fades."
+                        CombatStatusKind.STAGGER -> "Disrupts balance and slows combat readiness briefly."
+                        CombatStatusKind.POISON -> "Venom saps health steadily. Antidotes or cleansing herbs purge poison."
+                    }
+                    inspector.show(
+                        buildGenericInfoDetail(
+                            title = "${st.kind.label} (${st.kind.shortTag})",
+                            subtitle = "${st.remainingSec.roundToInt()}s remaining",
+                            accentHex = st.kind.colorHex,
+                            monogram = st.kind.shortTag,
+                            paragraphs = listOf(effectDesc),
+                        ),
+                    )
+                },
             )
         }
     }
@@ -1596,6 +1829,7 @@ private fun SurvivalExposureAndStreakStrip(
     streakTimer: Double,
 ) {
     val t = LocalUiTokens.current
+    val inspector = LocalInspectorController.current
     Row(
         modifier = Modifier
             .horizontalScroll(rememberScrollState())
@@ -1609,6 +1843,20 @@ private fun SurvivalExposureAndStreakStrip(
                 label = "Soaked ${wet.roundToInt()}%",
                 color = Color(0xFF38BDF8),
                 bg = t.bgHud.copy(alpha = 0.90f),
+                onClick = {
+                    inspector.show(
+                        buildGenericInfoDetail(
+                            title = "Soaked (${wet.roundToInt()}%)",
+                            subtitle = "Climate Exposure Status",
+                            accentHex = "#38BDF8",
+                            monogram = "💧",
+                            paragraphs = listOf(
+                                "Rain and storms drench unshielded armor, accelerating chill buildup and slowing stamina recovery.",
+                                "Wear water-resistant cloaks or tailored linings, or dry off under shelter and campfires.",
+                            ),
+                        ),
+                    )
+                },
             )
         }
         if (cold >= 35.0) {
@@ -1617,6 +1865,20 @@ private fun SurvivalExposureAndStreakStrip(
                 label = "Chilled ${cold.roundToInt()}%",
                 color = Color(0xFF93C5FD),
                 bg = t.bgHud.copy(alpha = 0.90f),
+                onClick = {
+                    inspector.show(
+                        buildGenericInfoDetail(
+                            title = "Chilled (${cold.roundToInt()}%)",
+                            subtitle = "Hypothermia Exposure Status",
+                            accentHex = "#93C5FD",
+                            monogram = "❄",
+                            paragraphs = listOf(
+                                "Biting winds and freezing nights tax stamina and drain warmth.",
+                                "Wear fur-lined armor, cloak layers, or drink Frost-Skin / warming tonics, or stand near a campfire.",
+                            ),
+                        ),
+                    )
+                },
             )
         }
         if (heat >= 35.0) {
@@ -1625,6 +1887,20 @@ private fun SurvivalExposureAndStreakStrip(
                 label = "Overheated ${heat.roundToInt()}%",
                 color = Color(0xFFFB923C),
                 bg = t.bgHud.copy(alpha = 0.90f),
+                onClick = {
+                    inspector.show(
+                        buildGenericInfoDetail(
+                            title = "Overheated (${heat.roundToInt()}%)",
+                            subtitle = "Heat Exposure Status",
+                            accentHex = "#FB923C",
+                            monogram = "🔥",
+                            paragraphs = listOf(
+                                "Volcanic and summer heatwaves rapidly drain hydration and stamina.",
+                                "Drink clean water frequently, equip Breathable Linings, or quaff Fire-Ward Draughts.",
+                            ),
+                        ),
+                    )
+                },
             )
         }
         if (streak >= 2 && streakTimer > 0.0) {
@@ -1634,6 +1910,20 @@ private fun SurvivalExposureAndStreakStrip(
                 label = "Gather x$streak · ${streakTimer.roundToInt()}s",
                 color = streakColor,
                 bg = t.bgHud.copy(alpha = 0.92f),
+                onClick = {
+                    inspector.show(
+                        buildGenericInfoDetail(
+                            title = "Gathering Streak x$streak",
+                            subtitle = "${streakTimer.roundToInt()}s combo timer remaining",
+                            accentHex = if (streak >= 4) "#FDE047" else "#34D399",
+                            monogram = "x$streak",
+                            paragraphs = listOf(
+                                "Harvesting consecutive ore veins, timber trees, and herb nodes without pausing builds a Gathering Streak.",
+                                "Higher streaks boost rare drop odds and bonus resource yields until the timer expires.",
+                            ),
+                        ),
+                    )
+                },
             )
         }
     }
@@ -1645,8 +1935,10 @@ private fun HudStatusChip(
     label: String,
     color: Color,
     bg: Color,
+    onClick: (() -> Unit)? = null,
 ) {
     Surface(
+        modifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
         shape = RoundedCornerShape(10.dp),
         color = bg,
         border = BorderStroke(1.dp, color.copy(alpha = 0.65f)),
@@ -1677,8 +1969,59 @@ private fun HudStatusChip(
 @Composable
 private fun DungeonDelveStrip(delve: DungeonDelveHudInfo) {
     val t = LocalUiTokens.current
+    val inspector = LocalInspectorController.current
     Surface(
-        modifier = Modifier.testTag("dungeon_delve_strip"),
+        modifier = Modifier
+            .testTag("dungeon_delve_strip")
+            .clickable {
+                inspector.show(
+                    buildGenericInfoDetail(
+                        title = delve.dungeonName,
+                        subtitle = "Active Dungeon Delve",
+                        accentHex = "#E5B94C",
+                        monogram = "🗝",
+                        paragraphs = listOf(
+                            "Explore every chamber, activate ancient Seal pedestals, and search cracked walls for hidden Secret vaults.",
+                        ),
+                        sections = listOf(
+                            DetailSection(
+                                heading = "Delve Objectives",
+                                rows = buildList {
+                                    if (delve.sealsTotal > 0) {
+                                        add(
+                                            DetailRow(
+                                                "Runic Seals",
+                                                "${delve.sealsActivated} / ${delve.sealsTotal} activated",
+                                                if (delve.sealsActivated >= delve.sealsTotal) DetailTone.POSITIVE else DetailTone.ACCENT,
+                                            ),
+                                        )
+                                    }
+                                    if (delve.secretsTotal > 0) {
+                                        add(
+                                            DetailRow(
+                                                "Hidden Secrets",
+                                                "${delve.secretsFound} / ${delve.secretsTotal} discovered",
+                                                if (delve.secretsFound >= delve.secretsTotal) DetailTone.POSITIVE else DetailTone.NEUTRAL,
+                                            ),
+                                        )
+                                    }
+                                    add(
+                                        DetailRow(
+                                            "Sanctum / Boss Vault",
+                                            when {
+                                                delve.sanctumOpen -> "Sanctum Open"
+                                                delve.bossVaultOpen -> "Boss Vault Unsealed"
+                                                else -> "Sealed — Trigger all runic seals to unlock"
+                                            },
+                                            if (delve.bossVaultOpen || delve.sanctumOpen) DetailTone.GOLD else DetailTone.WARNING,
+                                        ),
+                                    )
+                                },
+                            ),
+                        ),
+                    ),
+                )
+            },
         shape = RoundedCornerShape(10.dp),
         color = t.bgHud.copy(alpha = 0.90f),
         border = BorderStroke(1.dp, RpgColors.Gold.copy(alpha = 0.55f)),

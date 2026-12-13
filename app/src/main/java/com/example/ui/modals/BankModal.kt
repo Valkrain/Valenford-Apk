@@ -2,6 +2,7 @@ package com.example.ui.modals
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -20,6 +21,7 @@ import androidx.compose.ui.unit.sp
 import com.example.game.GameUiSnapshot
 import com.example.game.GameViewModel
 import com.example.ui.canvas.ItemSpriteCanvas
+import com.example.ui.inspector.*
 import com.example.ui.theme.*
 import kotlin.math.roundToInt
 
@@ -30,6 +32,7 @@ fun BankModal(
     onClose: () -> Unit,
 ) {
     val t = LocalUiTokens.current
+    val inspector = LocalInspectorController.current
     val player = viewModel.session.player
     var activeTab by remember { mutableStateOf("pack") }
     val packItems = remember(uiState.revision) { player.inventory.toList() }
@@ -98,7 +101,21 @@ fun BankModal(
                             item { Text("Your pack is empty.", color = t.textMuted, fontSize = 12.sp) }
                         } else {
                             items(packItems, key = { "bp_${it.id}" }) { item ->
-                                RpgPanelCard {
+                                RpgPanelCard(
+                                    modifier = Modifier.clickable {
+                                        inspector.show(
+                                            buildItemDetail(
+                                                item = item,
+                                                player = player,
+                                                subtitleOverride = "Pack Item · Ready to Store",
+                                                actions = listOf(
+                                                    DetailAction(if (item.locked) "Unlock" else "Lock") { viewModel.toggleLockItem(item) },
+                                                    DetailAction("Store in Vault", isPrimary = true, enabled = !item.locked) { viewModel.depositBank(item) },
+                                                ),
+                                            ),
+                                        )
+                                    },
+                                ) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         ItemSpriteCanvas(item.visuals, Modifier.size(32.dp))
                                         Column(modifier = Modifier.weight(1f)) {
@@ -131,7 +148,20 @@ fun BankModal(
                             item { Text("Your Guild Vault is empty. Materials stored here are automatically usable at Valenford's Forge.", color = t.textMuted, fontSize = 12.sp) }
                         } else {
                             items(bankItems, key = { "bv_${it.id}" }) { item ->
-                                RpgPanelCard {
+                                RpgPanelCard(
+                                    modifier = Modifier.clickable {
+                                        inspector.show(
+                                            buildItemDetail(
+                                                item = item,
+                                                player = player,
+                                                subtitleOverride = "Guild Vault Storage",
+                                                actions = listOf(
+                                                    DetailAction("Withdraw to Pack", isPrimary = true) { viewModel.withdrawBank(item) },
+                                                ),
+                                            ),
+                                        )
+                                    },
+                                ) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         ItemSpriteCanvas(item.visuals, Modifier.size(32.dp))
                                         Column(modifier = Modifier.weight(1f)) {

@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -44,6 +45,7 @@ import com.example.game.model.NodeKind
 import com.example.game.world.BIOME_META
 import com.example.game.world.BIOME_ORDER
 import com.example.game.world.MAP_SIZE
+import com.example.ui.inspector.*
 import com.example.ui.theme.*
 import kotlin.math.roundToInt
 
@@ -54,6 +56,7 @@ fun WorldMapModal(
     onClose: () -> Unit,
 ) {
     val t = LocalUiTokens.current
+    val inspector = LocalInspectorController.current
     val session = viewModel.session
     session.ensureWorldLoaded()
     val player = session.player
@@ -236,7 +239,33 @@ fun WorldMapModal(
 
                                 // Compact Realm Progress + Climate strip
                                 RpgPanelCard(
-                                    modifier = Modifier.fillMaxWidth().testTag("world_atlas_climate_card"),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("world_atlas_climate_card")
+                                        .clickable {
+                                            inspector.show(
+                                                buildGenericInfoDetail(
+                                                    title = "${zoneMeta?.name ?: selectedZone.wire} · Climate & Survey",
+                                                    subtitle = "${climate.climateLabel} · ${selectedSummary?.completionPct ?: 0}% Charted",
+                                                    accentHex = zoneMeta?.colorHex ?: selectedSummary?.accentHex,
+                                                    monogram = "🗺",
+                                                    paragraphs = listOfNotNull(
+                                                        climate.climateSummary,
+                                                        zoneMeta?.let { "Realm Danger Tier: ${it.danger}." },
+                                                        "Current Season: ${uiState.season.label} (${uiState.season.summary}).",
+                                                    ),
+                                                    sections = listOf(
+                                                        DetailSection(
+                                                            heading = "Regional Weather Odds",
+                                                            rows = weatherBreakdown.map { (wKind, pct) ->
+                                                                val wMeta = getBiomeWeatherMeta(selectedZone, wKind)
+                                                                DetailRow("${wMeta.label} ($pct%)", wMeta.hint, DetailTone.ACCENT)
+                                                            },
+                                                        ),
+                                                    ),
+                                                ),
+                                            )
+                                        },
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                                 ) {
                                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -485,7 +514,32 @@ fun WorldMapModal(
                             items(allWaystones, key = { it.id }) { ws ->
                                 val attuned = ws.id in player.attunedWaystones
                                 val canLeap = attuned && chargeQty > 0
-                                RpgPanelCard {
+                                RpgPanelCard(
+                                    modifier = Modifier.clickable {
+                                        val bName = BIOME_META[ws.biome]?.name ?: ws.biome.wire
+                                        inspector.show(
+                                            buildGenericInfoDetail(
+                                                title = ws.name,
+                                                subtitle = "Arcane Waystone · $bName",
+                                                accentHex = if (attuned) "#38BDF8" else "#94A3B8",
+                                                monogram = "◇",
+                                                badges = listOf(
+                                                    DetailBadge(if (attuned) "Attuned" else "Unattuned", if (attuned) "#34D399" else "#94A3B8"),
+                                                    DetailBadge("Coords (${ws.x.roundToInt()}, ${ws.y.roundToInt()})", "#E5B94C"),
+                                                ),
+                                                paragraphs = listOf(
+                                                    if (attuned) "You have attuned this Waystone and may leap directly to it from anywhere in the world by spending 1 Waystone Charge."
+                                                    else "Approach and attune this Waystone in person to unlock instant travel across realms.",
+                                                ),
+                                                actions = listOf(
+                                                    DetailAction("Leap Here (1 Charge)", isPrimary = true, enabled = canLeap) {
+                                                        viewModel.waystoneTravel(ws)
+                                                    },
+                                                ),
+                                            ),
+                                        )
+                                    },
+                                ) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(ws.name, color = if (attuned) RpgColors.MpBright else t.textMuted, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -526,7 +580,34 @@ fun WorldMapModal(
                                 items(knownBuildings, key = { "bldg_${it.id}" }) { b ->
                                     val isDisc = b.discovered || b.id in player.discoveredStructures
                                     val isRumorLead = b.isMinorSite && !isDisc
-                                    RpgPanelCard {
+                                    RpgPanelCard(
+                                        modifier = Modifier.clickable {
+                                            inspector.show(
+                                                buildGenericInfoDetail(
+                                                    title = b.name,
+                                                    subtitle = "${zoneMeta?.name ?: selectedZone.wire} · (${b.doorX}, ${b.doorY})",
+                                                    accentHex = when {
+                                                        b.isDungeon -> "#C084FC"
+                                                        isRumorLead -> "#FB923C"
+                                                        b.isMinorSite -> "#67E8F9"
+                                                        else -> "#E5B94C"
+                                                    },
+                                                    monogram = if (b.isDungeon) "☠" else "🏛",
+                                                    paragraphs = listOf(
+                                                        b.subtitle?.takeIf { it.isNotBlank() }
+                                                            ?: if (b.isDungeon) "Hazardous dungeon interior holding rare chests, traps, and guardians."
+                                                            else if (b.isMinorSite) "Outpost or forgotten ruin on the frontier."
+                                                            else "Settlement building or guildhall.",
+                                                    ),
+                                                    actions = listOf(
+                                                        DetailAction("Pin on Atlas", isPrimary = true) {
+                                                            viewModel.setCustomWaypoint(selectedZone, b.doorX.toDouble(), b.doorY.toDouble(), b.name)
+                                                        },
+                                                    ),
+                                                ),
+                                            )
+                                        },
+                                    ) {
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -565,7 +646,29 @@ fun WorldMapModal(
                             }
                             item { Text("Discovered Landmarks (${zoneData.landmarks.count { it.discovered }}/${zoneData.landmarks.size})", color = t.accentText, fontFamily = CinzelFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
                             items(zoneData.landmarks, key = { it.id }) { lm ->
-                                RpgPanelCard {
+                                RpgPanelCard(
+                                    modifier = Modifier.clickable {
+                                        inspector.show(
+                                            buildGenericInfoDetail(
+                                                title = if (lm.discovered) lm.name else "Uncharted Site",
+                                                subtitle = zoneMeta?.name ?: selectedZone.wire,
+                                                accentHex = if (lm.discovered) "#E5B94C" else "#94A3B8",
+                                                monogram = if (lm.discovered) "✦" else "?",
+                                                paragraphs = listOf(
+                                                    if (lm.discovered) "Charted at (${lm.x}, ${lm.y}) · ${if (lm.isSecret) "Hidden Secret" else "Major Landmark"}."
+                                                    else "Explore ${zoneMeta?.name ?: selectedZone.wire} or sweep your Survey Spyglass to reveal this landmark.",
+                                                ),
+                                                actions = if (lm.discovered) {
+                                                    listOf(
+                                                        DetailAction("Pin on Atlas", isPrimary = true) {
+                                                            viewModel.setCustomWaypoint(selectedZone, lm.x.toDouble(), lm.y.toDouble(), lm.name)
+                                                        },
+                                                    )
+                                                } else emptyList(),
+                                            ),
+                                        )
+                                    },
+                                ) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(if (lm.discovered) lm.name else "Uncharted Site", color = if (lm.discovered) RpgColors.Gold else t.textDim, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)

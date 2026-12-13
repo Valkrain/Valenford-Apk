@@ -2,6 +2,7 @@ package com.example.ui.modals
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -41,6 +42,7 @@ import com.example.ui.canvas.MagicItemSpriteCanvas
 import com.example.ui.canvas.PaperdollCanvas
 import com.example.ui.canvas.hasCustomFishingSprite
 import com.example.ui.canvas.hasCustomMagicSprite
+import com.example.ui.inspector.*
 import com.example.ui.theme.*
 import kotlin.math.roundToInt
 
@@ -50,6 +52,7 @@ fun GearPaperdollTab(
     uiState: GameUiSnapshot,
 ) {
     val t = LocalUiTokens.current
+    val inspector = LocalInspectorController.current
     val player = viewModel.session.player
     val slots = EquipSlot.entries
 
@@ -85,16 +88,50 @@ fun GearPaperdollTab(
                     Text(
                         "Alt Weapon: ${player.altWeapon?.name ?: "None"}",
                         style = MaterialTheme.typography.bodySmall,
-                        color = t.textSecondary,
+                        color = if (player.altWeapon != null) t.accentText else t.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = if (player.altWeapon != null) {
+                            Modifier.clickable {
+                                player.altWeapon?.let { alt ->
+                                    inspector.show(
+                                        buildItemDetail(
+                                            item = alt,
+                                            player = player,
+                                            subtitleOverride = "Secondary Loadout · Mainhand",
+                                            actions = listOf(
+                                                DetailAction("Swap to Active", isPrimary = true) { viewModel.swapLoadout() },
+                                                DetailAction("Remove Alt") { viewModel.unequipSlot(EquipSlot.WEAPON, fromSecondary = true) },
+                                            ),
+                                        ),
+                                    )
+                                }
+                            }
+                        } else Modifier,
                     )
                     Text(
                         "Alt Offhand: ${player.altOffhand?.name ?: "None"}",
                         style = MaterialTheme.typography.bodySmall,
-                        color = t.textSecondary,
+                        color = if (player.altOffhand != null) t.accentText else t.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = if (player.altOffhand != null) {
+                            Modifier.clickable {
+                                player.altOffhand?.let { alt ->
+                                    inspector.show(
+                                        buildItemDetail(
+                                            item = alt,
+                                            player = player,
+                                            subtitleOverride = "Secondary Loadout · Offhand",
+                                            actions = listOf(
+                                                DetailAction("Swap to Active", isPrimary = true) { viewModel.swapLoadout() },
+                                                DetailAction("Remove Alt") { viewModel.unequipSlot(EquipSlot.OFFHAND, fromSecondary = true) },
+                                            ),
+                                        ),
+                                    )
+                                }
+                            }
+                        } else Modifier,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         RpgPrimaryButton(
@@ -121,7 +158,39 @@ fun GearPaperdollTab(
         RpgPanelCard(
             modifier = Modifier
                 .fillMaxWidth()
-                .testTag("gear_climate_insulation_card"),
+                .testTag("gear_climate_insulation_card")
+                .clickable {
+                    inspector.show(
+                        buildGenericInfoDetail(
+                            title = "Climate Insulation & Expedition Kit",
+                            subtitle = "Environmental Survival Protection",
+                            accentHex = "#38BDF8",
+                            monogram = "❄",
+                            badges = listOf(
+                                DetailBadge("Cold ${ins.coldPct}%", "#93C5FD"),
+                                DetailBadge("Heat ${ins.heatPct}%", "#FB923C"),
+                                DetailBadge("Rain ${ins.rainPct}%", "#38BDF8"),
+                            ),
+                            paragraphs = listOf(
+                                "Woven cloaks, linings, and climate-rated armor mitigate Chill, Heatstroke, and Soaked penalties across harsh realms.",
+                            ),
+                            sections = listOf(
+                                DetailSection(
+                                    heading = "Insulation & Exposure",
+                                    rows = listOf(
+                                        DetailRow("Cold Resistance", "${ins.coldPct}% (Current Chill: ${uiState.exposureCold.roundToInt()}%)", DetailTone.ACCENT),
+                                        DetailRow("Heat Resistance", "${ins.heatPct}% (Current Heat: ${uiState.exposureHeat.roundToInt()}%)", DetailTone.WARNING),
+                                        DetailRow("Rain Proofing", "${ins.rainPct}% (Current Wet: ${uiState.exposureWet.roundToInt()}%)", DetailTone.ACCENT),
+                                        DetailRow("Wool Bedroll", if (ins.hasBedroll) "Packed — Improves camp rest recovery" else "Not owned (Field Craft)", if (ins.hasBedroll) DetailTone.POSITIVE else DetailTone.NEUTRAL),
+                                        DetailRow("Canvas Tent", if (ins.hasTent) "Packed — Shields camp from rain & snow" else "Not owned (Field Craft)", if (ins.hasTent) DetailTone.POSITIVE else DetailTone.NEUTRAL),
+                                        DetailRow("Brazier Kit", if (ins.hasBrazierKit) "Packed — Portable warmth against blizzards" else "Not owned (Field Craft)", if (ins.hasBrazierKit) DetailTone.POSITIVE else DetailTone.NEUTRAL),
+                                    ),
+                                ),
+                            ),
+                            tipOrLore = "Tailor leather linings at the Masterwork Forge to boost Cold, Heat, and Rain insulation on chest, cloak, and boot slots.",
+                        ),
+                    )
+                },
             contentPadding = PaddingValues(12.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -217,6 +286,7 @@ fun GearPaperdollTab(
                     }
                     uiState.activeSetBonuses.forEach { bonus ->
                         val setCol = parseComposeColor(bonus.accentHex, RpgColors.Gold)
+                        val matchedSet = BOSS_LEGENDARY_SETS.find { it.name == bonus.setName }
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -227,6 +297,41 @@ fun GearPaperdollTab(
                                     color = if (bonus.twoPieceActive) setCol.copy(alpha = 0.65f) else t.borderSubtle,
                                     shape = RoundedCornerShape(t.radiusSm),
                                 )
+                                .clickable {
+                                    inspector.show(
+                                        buildGenericInfoDetail(
+                                            title = bonus.setName,
+                                            subtitle = "Legendary Boss Set · ${bonus.realmLabel}",
+                                            accentHex = bonus.accentHex,
+                                            monogram = "★",
+                                            badges = listOf(
+                                                DetailBadge("${bonus.equippedCount}/${bonus.totalPieces} Equipped", bonus.accentHex),
+                                            ),
+                                            paragraphs = listOfNotNull(
+                                                matchedSet?.trophySource?.let { "Trophy Source: $it" },
+                                                "Equip 2 pieces for the Lesser Set Resonance and all 4 pieces to awaken the full Legendary Set Bonus.",
+                                            ),
+                                            sections = listOfNotNull(
+                                                DetailSection(
+                                                    heading = "Set Bonus Thresholds",
+                                                    rows = listOf(
+                                                        DetailRow("2-Piece Bonus", bonus.twoPieceSummary, if (bonus.twoPieceActive) DetailTone.POSITIVE else DetailTone.NEUTRAL),
+                                                        DetailRow("4-Piece Bonus", bonus.fourPieceSummary, if (bonus.fourPieceActive) DetailTone.GOLD else DetailTone.NEUTRAL),
+                                                    ),
+                                                ),
+                                                matchedSet?.let { sDef ->
+                                                    DetailSection(
+                                                        heading = "Set Pieces",
+                                                        rows = sDef.pieces.map { p ->
+                                                            val eq = player.equipment[p.slot]?.setId == sDef.setId && player.equipment[p.slot]?.name == p.name
+                                                            DetailRow(p.slot.wire.uppercase(), "${p.name}${if (eq) " (Equipped)" else ""}", if (eq) DetailTone.POSITIVE else DetailTone.NEUTRAL)
+                                                        },
+                                                    )
+                                                },
+                                            ),
+                                        ),
+                                    )
+                                }
                                 .padding(8.dp),
                             verticalArrangement = Arrangement.spacedBy(3.dp),
                         ) {
@@ -269,7 +374,39 @@ fun GearPaperdollTab(
             val item = player.equipment[slot]
             val worn = isItemWorn(item)
             RpgPanelCard(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        if (item != null) {
+                            inspector.show(
+                                buildItemDetail(
+                                    item = item,
+                                    player = player,
+                                    subtitleOverride = "Equipped · ${slot.wire.uppercase()}",
+                                    actions = buildList {
+                                        if (item.maxDurability != null && (item.durability ?: item.maxDurability!!) < item.maxDurability!!) {
+                                            add(DetailAction("Repair", isPrimary = true) { viewModel.repairItem(item) })
+                                        }
+                                        add(
+                                            DetailAction("Remove to Pack", accentColorHex = "#FB923C") {
+                                                viewModel.unequipSlot(slot, fromSecondary = false)
+                                            },
+                                        )
+                                    },
+                                ),
+                            )
+                        } else {
+                            inspector.show(
+                                buildGenericInfoDetail(
+                                    title = "${slot.wire.replaceFirstChar { it.uppercase() }} Slot",
+                                    subtitle = "Empty Equipment Slot",
+                                    accentHex = "#94A3B8",
+                                    monogram = slot.wire.take(2).uppercase(),
+                                    paragraphs = listOf("No gear is currently worn in this slot. Forge new equipment or equip an item from your Pack."),
+                                ),
+                            )
+                        }
+                    },
                 accentBorder = worn,
                 contentPadding = PaddingValues(10.dp),
             ) {
@@ -371,6 +508,7 @@ fun InventoryPackTab(
     uiState: GameUiSnapshot,
 ) {
     val t = LocalUiTokens.current
+    val inspector = LocalInspectorController.current
     val player = viewModel.session.player
     var filter by remember { mutableStateOf("all") }
 
@@ -444,7 +582,62 @@ fun InventoryPackTab(
                     val totalWeight = ((unitWeight * item.quantity) * 10.0).roundToInt() / 10.0
 
                     RpgPanelCard(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                inspector.show(
+                                    buildItemDetail(
+                                        item = item,
+                                        player = player,
+                                        actions = buildList {
+                                            when {
+                                                item.isUnidentified -> add(
+                                                    DetailAction("Identify Relic", isPrimary = true, accentColorHex = "#A855F7") {
+                                                        viewModel.identifyRelic(item)
+                                                    },
+                                                )
+                                                item.category == ItemCategory.EQUIPMENT -> {
+                                                    add(
+                                                        DetailAction("Equip", isPrimary = true) {
+                                                            viewModel.equipItem(item, asSecondary = false)
+                                                        },
+                                                    )
+                                                    if (item.slot == EquipSlot.WEAPON || item.slot == EquipSlot.OFFHAND) {
+                                                        add(
+                                                            DetailAction("Equip Alt") {
+                                                                viewModel.equipItem(item, asSecondary = true)
+                                                            },
+                                                        )
+                                                    }
+                                                }
+                                                item.category == ItemCategory.CONSUMABLE -> {
+                                                    val isScroll = isSpellScrollTemplate(item.templateId)
+                                                    add(
+                                                        DetailAction(
+                                                            label = if (isScroll) "Read Scroll" else "Use Item",
+                                                            isPrimary = true,
+                                                            accentColorHex = if (isScroll) "#A855F7" else "#10B981",
+                                                        ) { viewModel.usePackItem(item) },
+                                                    )
+                                                }
+                                            }
+                                            add(
+                                                DetailAction(
+                                                    label = if (item.locked) "Unlock" else "Lock",
+                                                    accentColorHex = "#E5B94C",
+                                                ) { viewModel.toggleLockItem(item) },
+                                            )
+                                            if (!item.locked && item.category != ItemCategory.QUEST) {
+                                                add(
+                                                    DetailAction("Drop", accentColorHex = "#EF4444") {
+                                                        viewModel.dropItem(item)
+                                                    },
+                                                )
+                                            }
+                                        },
+                                    ),
+                                )
+                            },
                         accentBorder = item.isUnidentified || item.locked,
                         contentPadding = PaddingValues(10.dp),
                     ) {

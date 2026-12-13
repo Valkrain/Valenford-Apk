@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -38,6 +39,7 @@ import com.example.game.engine.setStatus
 import com.example.game.model.*
 import com.example.game.world.BIOME_META
 import com.example.ui.canvas.MagicItemSpriteCanvas
+import com.example.ui.inspector.*
 import com.example.ui.theme.*
 import kotlin.math.roundToInt
 
@@ -218,6 +220,7 @@ fun TreasureHuntsTabPanel(
     modifier: Modifier = Modifier,
 ) {
     val t = LocalUiTokens.current
+    val inspector = LocalInspectorController.current
     val player = viewModel.session.player
     val cartoLv = player.skills[SkillId.CARTOGRAPHY] ?: 0.0
     val gear = remember(uiState.revision) { getCartographyGearBonuses(player, uiState.currentZone) }
@@ -225,7 +228,34 @@ fun TreasureHuntsTabPanel(
 
     LazyColumn(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
-            RpgPanelCard(contentPadding = PaddingValues(10.dp)) {
+            RpgPanelCard(
+                modifier = Modifier.clickable {
+                    inspector.show(
+                        buildGenericInfoDetail(
+                            title = "Cartography & Survey Telemetry",
+                            subtitle = "Cartography Lv.${cartoLv.toInt()} · Hunts Done: ${uiState.treasureHuntsCompleted}",
+                            accentHex = "#E5B94C",
+                            monogram = "🧭",
+                            paragraphs = listOf(
+                                "Cartography skill and specialized survey gear expand fog-of-war sight radius, spyglass reach, treasure gold yield, and secret detection.",
+                            ),
+                            sections = listOf(
+                                DetailSection(
+                                    heading = "Active Survey Modifiers",
+                                    rows = listOf(
+                                        DetailRow("Fog Sight Bonus", "+${gear.revealRadiusBonus} tiles", DetailTone.ACCENT),
+                                        DetailRow("Spyglass Sweep Bonus", "+${gear.spyglassRadiusBonus} tiles", DetailTone.ACCENT),
+                                        DetailRow("Treasure Coin Multiplier", "+${((gear.treasureGoldMult - 1.0) * 100).roundToInt()}%", DetailTone.GOLD),
+                                        DetailRow("Bonus Gem Chance", "+${(gear.treasureGemBonusChance * 100).roundToInt()}%", DetailTone.MAGIC),
+                                        DetailRow("Auto-Secret Sense", if (gear.autoSecretSense) "Active" else "Not active", if (gear.autoSecretSense) DetailTone.POSITIVE else DetailTone.NEUTRAL),
+                                    ),
+                                ),
+                            ),
+                        ),
+                    )
+                },
+                contentPadding = PaddingValues(10.dp),
+            ) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -277,7 +307,24 @@ fun TreasureHuntsTabPanel(
                     TreasureClueKind.CHAIN -> "Chain ${clue.chainStep}/${clue.chainTotal}"
                     TreasureClueKind.DUNGEON -> "Dungeon Vault · T${clue.tier}"
                 }
-                RpgPanelCard(modifier = Modifier.testTag("treasure_clue_card_${clue.id}")) {
+                RpgPanelCard(
+                    modifier = Modifier
+                        .testTag("treasure_clue_card_${clue.id}")
+                        .clickable {
+                            inspector.show(
+                                buildTreasureClueDetail(
+                                    clue = clue,
+                                    zoneName = biomeName(clue.zoneId),
+                                    actions = listOf(
+                                        DetailAction(
+                                            label = if (clue.coordsRevealed) "Pin X on Atlas" else "Pin Region on Atlas",
+                                            isPrimary = true,
+                                        ) { viewModel.pinTreasureClueWaypoint(clue) },
+                                    ),
+                                ),
+                            )
+                        },
+                ) {
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(clue.title, color = t.textPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f))
@@ -330,13 +377,37 @@ fun RealmMilestonesTabPanel(
     modifier: Modifier = Modifier,
 ) {
     val t = LocalUiTokens.current
+    val inspector = LocalInspectorController.current
     val summary = uiState.realmSummaries.firstOrNull { it.zoneId == selectedZone }
     val zoneName = BIOME_META[selectedZone]?.name ?: selectedZone.wire
 
     LazyColumn(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (summary != null) {
             item {
-                RpgPanelCard(contentPadding = PaddingValues(10.dp)) {
+                RpgPanelCard(
+                    modifier = Modifier.clickable {
+                        inspector.show(
+                            buildGenericInfoDetail(
+                                title = "$zoneName Survey Breakdown",
+                                subtitle = "${summary.completionPct}% Charted",
+                                accentHex = summary.accentHex,
+                                monogram = "🗺",
+                                sections = listOf(
+                                    DetailSection(
+                                        heading = "Realm Completion Metrics",
+                                        rows = listOf(
+                                            DetailRow("Overworld Tiles Explored", "${summary.tilePct}%", DetailTone.ACCENT),
+                                            DetailRow("Landmarks Discovered", "${summary.landmarksDiscovered} / ${summary.landmarksTotal}", DetailTone.GOLD),
+                                            DetailRow("Outposts & Minor Sites", "${summary.structuresDiscovered} / ${summary.structuresTotal}", DetailTone.POSITIVE),
+                                            DetailRow("Waystones Attuned", "${summary.waystonesAttuned} / ${summary.waystonesTotal}", DetailTone.MAGIC),
+                                        ),
+                                    ),
+                                ),
+                            ),
+                        )
+                    },
+                    contentPadding = PaddingValues(10.dp),
+                ) {
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text("$zoneName Survey Progress", color = t.accentText, fontFamily = CinzelFamily, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
@@ -361,7 +432,27 @@ fun RealmMilestonesTabPanel(
             val previewTpl = def.itemRewards.firstOrNull()?.first
             val previewItem = remember(previewTpl) { previewTpl?.let { createItemFromTemplate(it, 1) } }
 
-            RpgPanelCard(modifier = Modifier.testTag("milestone_card_${selectedZone.wire}_$tierPct")) {
+            RpgPanelCard(
+                modifier = Modifier
+                    .testTag("milestone_card_${selectedZone.wire}_$tierPct")
+                    .clickable {
+                        inspector.show(
+                            buildRealmMilestoneDetail(
+                                zoneName = zoneName,
+                                def = def,
+                                currentPct = summary?.completionPct ?: 0,
+                                claimed = claimed,
+                                actions = if (unlocked && !claimed) {
+                                    listOf(
+                                        DetailAction("Claim Milestone Reward", isPrimary = true) {
+                                            viewModel.claimRealmMilestoneReward(selectedZone, tierPct)
+                                        },
+                                    )
+                                } else emptyList(),
+                            ),
+                        )
+                    },
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (previewItem != null) {
                         Box(
