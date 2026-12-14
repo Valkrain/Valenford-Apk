@@ -1,4 +1,12 @@
 <resources>
     <string name="app_name">Valenford</string>
     <string name="app_subtitle">Chronicles of the Anvil</string>
+    <string name="app_update_title">Update Available</string>
+    <string name="app_update_icon_cd">App update available</string>
+    <string name="app_update_close_cd">Dismiss update prompt</string>
+    <string name="app_update_published_badge">Built %1$s</string>
+    <string name="app_update_description">A newer build of Valenford is ready on GitHub Releases.</string>
+    <string name="app_update_browser_note">Tapping Update Now downloads and installs the update directly inside Valenford.</string>
+    <string name="app_update_now_button">Update Now</string>
+    <string name="app_update_later_button">Later</string>
 </resources>

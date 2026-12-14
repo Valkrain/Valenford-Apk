@@ -9,9 +9,15 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -21,6 +27,8 @@ import com.example.game.ActiveModal
 import com.example.game.CharacterTab
 import com.example.game.GameViewModel
 import com.example.game.ScreenMode
+import com.example.game.update.AppUpdateChecker
+import com.example.game.update.AvailableAppUpdate
 import com.example.ui.inspector.InspectorController
 import com.example.ui.inspector.InspectorPopoutOverlay
 import com.example.ui.inspector.LocalInspectorController
@@ -29,8 +37,6 @@ import com.example.ui.screens.GameHudScreen
 import com.example.ui.screens.OpeningCutscene
 import com.example.ui.screens.TitleScreen
 import com.example.ui.theme.ValenfordTheme
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,7 +57,13 @@ private fun ValenfordAppRoot(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val themeTokens by viewModel.themeTokens.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
+    val context = LocalContext.current
     val inspectorController = remember { InspectorController() }
+    var availableUpdate by remember { mutableStateOf<AvailableAppUpdate?>(null) }
+
+    LaunchedEffect(Unit) {
+        availableUpdate = AppUpdateChecker.checkForAppUpdate(context.applicationContext)
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -192,6 +204,14 @@ private fun ValenfordAppRoot(
 
                 // Global Popout Inspector Layer (above all screens & modals)
                 InspectorPopoutOverlay(controller = inspectorController)
+
+                // Startup GitHub Release Update Prompt (direct in-app APK download & installation)
+                availableUpdate?.let { updateInfo ->
+                    AppUpdateDialog(
+                        update = updateInfo,
+                        onDismiss = { availableUpdate = null },
+                    )
+                }
             }
         }
     }
