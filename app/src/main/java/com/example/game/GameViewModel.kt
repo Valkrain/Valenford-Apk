@@ -658,7 +658,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     renderTick.longValue += 1L
 
                     val nowMs = System.currentTimeMillis()
-                    if (nowMs - lastUiEmitMs >= 16L) {
+                    if (nowMs - lastUiEmitMs >= 33L) {
                         lastUiEmitMs = nowMs
                         _uiState.value = buildSnapshot()
                     }
