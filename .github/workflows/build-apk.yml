@@ -50,6 +50,10 @@ jobs:
             fi
           fi
 
+      - name: Lock Package Name
+        run: |
+          find . -type f \( -name "*.gradle*" -o -name "AndroidManifest.xml" \) -exec sed -i -E "s/com\.aistudio\.valenford\.[a-zA-Z0-9_]+/com.aistudio.valenford.krvxqm/g" {} +
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
 
