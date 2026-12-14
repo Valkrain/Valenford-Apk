@@ -685,7 +685,7 @@ fun WorldSceneCanvas(
                         pth.reset()
                         for (s in 0..steps) {
                             val ang = (s.toDouble() / steps) * (PI * 2.0)
-                            val (vx, vy) = entityIsoF(tg.x + cos(ang) * tg.radius, tg.y + sin(ang) * tg.radius)
+                            val (vx, vy) = entityIsoF(tg.targetX + cos(ang) * tg.radius, tg.targetY + sin(ang) * tg.radius)
                             if (s == 0) pth.moveTo(vx, vy + 2f) else pth.lineTo(vx, vy + 2f)
                         }
                         pth.close()
@@ -700,7 +700,7 @@ fun WorldSceneCanvas(
                         pth.reset()
                         for (s in 0..steps) {
                             val ang = (s.toDouble() / steps) * (PI * 2.0)
-                            val (vx, vy) = entityIsoF(tg.x + cos(ang) * innerR, tg.y + sin(ang) * innerR)
+                            val (vx, vy) = entityIsoF(tg.targetX + cos(ang) * innerR, tg.targetY + sin(ang) * innerR)
                             if (s == 0) pth.moveTo(vx, vy + 2f) else pth.lineTo(vx, vy + 2f)
                         }
                         pth.close()

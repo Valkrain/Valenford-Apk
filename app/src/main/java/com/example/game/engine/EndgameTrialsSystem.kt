@@ -38,6 +38,10 @@ fun startRiftTrial(
     }
 
     val preset = RIFT_BOSS_PRESETS.firstOrNull { it.bossId == bossId } ?: return false
+    if (!isRiftBossUnlocked(p, session.quests, preset.bossId)) {
+        setStatus(session, "Echo sealed: ${getRiftBossUnlockHint(preset.bossId)} to unlock this Rift Trial.")
+        return false
+    }
     val scalars = getRiftTierScalars(mythicTier)
     val ironcladMult = if (RiftAffix.IRONCLAD in affixes) 1.35 else 1.0
     val frenziedMult = if (RiftAffix.FRENZIED in affixes) 1.22 else 1.0
@@ -91,6 +95,7 @@ fun startRiftTrial(
         zoneId = targetZoneId,
         interiorId = targetInteriorId,
         aiState = AiState.CHASE,
+        specialCooldown = 2.0,
         mythicTier = mythicTier.coerceIn(1, 3),
         riftAffixes = affixes,
     )
@@ -106,7 +111,7 @@ fun startRiftTrial(
     p.facing = Direction.N
     p.targetX = null
     p.targetY = null
-    p.invulnTimer = 1.6
+    p.invulnTimer = 0.8
     session.projectiles.clear()
     session.groundTelegraphs.clear()
     session.lockedEnemyId = riftEnemyId
@@ -155,6 +160,7 @@ fun evacuateOrLeaveRiftTrial(session: GameWorldSession, defeated: Boolean) {
     p.targetY = null
     p.blocking = false
     p.actionKind = null
+    p.statusEffects.clear()
 
     if (defeated) {
         p.isDead = false
@@ -205,6 +211,11 @@ fun onRiftBossDefeated(
     if (Random.nextDouble() < 0.65) {
         tryUnlockRareBlueprint(session, trial.bossName)
     }
+
+    // Clear any lingering boss or affix hazards so they cannot strike or trigger evacuation after victory
+    session.groundTelegraphs.clear()
+    session.projectiles.clear()
+    p.statusEffects.clear()
 
     trial.bossDefeated = true
     sfx.skillUp()
@@ -454,6 +465,7 @@ fun evacuateOrForfeitArena(session: GameWorldSession, defeated: Boolean) {
     p.targetY = null
     p.blocking = false
     p.actionKind = null
+    p.statusEffects.clear()
 
     if (defeated) {
         p.isDead = false

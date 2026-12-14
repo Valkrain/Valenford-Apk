@@ -357,6 +357,7 @@ data class PlayerState(
     val pinnedSpells: MutableList<SpellId> = mutableListOf(),
     var customWaypoint: CustomWaypoint? = null,
     val defeatedElites: MutableList<String> = mutableListOf(),
+    val defeatedBosses: MutableList<String> = mutableListOf(),
     val readLoreBooks: MutableList<String> = mutableListOf(),
     val unlockedMechanisms: MutableList<String> = mutableListOf(),
     val claimedRelicChests: MutableList<String> = mutableListOf(),

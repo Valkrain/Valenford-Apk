@@ -615,6 +615,18 @@ fun handleEnemyDeath(
         interiorId = en.interiorId,
     )
     onDungeonBossDefeated(session, en)
+    if (en.isBoss && en.mythicTier == 0) {
+        val canonicalBossId = when {
+            en.id in RIFT_BOSS_PRESET_IDS -> en.id
+            en.kind == EnemyKind.LICH_LORD && en.interiorId == null -> "boss_malakor"
+            else -> null
+        }
+        if (canonicalBossId != null && canonicalBossId !in p.defeatedBosses) {
+            p.defeatedBosses += canonicalBossId
+            spawnFloatingText(session, en.x, en.y - 1.85, "Astral Rift Echo Unlocked!", "#c084fc", 2.1)
+            setStatus(session, "${en.name} vanquished! Its Mythic Echo is now unlocked at Valenford's Astral Rift Obelisk.")
+        }
+    }
     onTreasureGuardianSlain(session, en, callbacks)
     handleRoadsideEnemyDefeated(session, en.id, callbacks)
     onRiftBossDefeated(session, en, callbacks)
@@ -1556,11 +1568,16 @@ fun damageEnemy(
     if (en.aiState == AiState.IDLE) en.aiState = AiState.CHASE
     if (applySlowSec > 0.0) en.slowTimer = max(en.slowTimer, applySlowSec)
     if (knockback) {
+        val kbMult = when {
+            en.mythicTier > 0 -> 0.25
+            en.isBoss -> 0.45
+            else -> 1.0
+        }
         val dx = en.x - p.x
         val dy = en.y - p.y
         val len = max(0.1, hypot(dx, dy))
-        en.knockbackVx = (dx / len) * 6.5
-        en.knockbackVy = (dy / len) * 6.5
+        en.knockbackVx = (dx / len) * 6.5 * kbMult
+        en.knockbackVy = (dy / len) * 6.5 * kbMult
     }
     sfx.hit(isCrit || knockback, calcAudioPan(en.x, p.x))
     spawnFloatingText(

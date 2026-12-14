@@ -744,7 +744,10 @@ fun stepSimulation(
     var bestAmbSound: CachedAmbientSound? = null
     var anyHostileEngaged = false
     var highestBossPhase = 0
-    for (en in allActiveEnemies) {
+    val enemyLoopZone = session.currentZone
+    val enemyLoopInterior = session.currentInterior
+    for (en in allActiveEnemies.toList()) {
+        if (session.currentZone != enemyLoopZone || session.currentInterior != enemyLoopInterior) break
         if (en.dead) {
             en.respawnTimer -= dt
             if (en.respawnTimer <= 0.0) {
@@ -826,7 +829,8 @@ fun stepSimulation(
                         2 -> 0.88
                         else -> 1.0
                     }
-                    en.attackCooldown = (1.25 * phaseCdMult) / slowMult
+                    val mythicCdMult = if (en.mythicTier > 0) (1.0 - en.mythicTier * 0.08).coerceAtLeast(0.72) else 1.0
+                    en.attackCooldown = (1.25 * phaseCdMult * mythicCdMult) / slowMult
                     val isRanged = en.attackRange > 2.2
                     if (isRanged) {
                         val dx = (p.x - en.x) / max(0.1, dist)
@@ -846,6 +850,7 @@ fun stepSimulation(
                     } else {
                         val isElem = en.kind in setOf(EnemyKind.EMBER_SALAMANDER, EnemyKind.ASH_WYVERN, EnemyKind.LICH_LORD, EnemyKind.TIDE_DRAKE)
                         applyDamageToPlayer(session, en.damage, en.name, isElem, buffs, callbacks, attackerEnemy = en)
+                        if (session.currentZone != enemyLoopZone || session.currentInterior != enemyLoopInterior) break
                     }
                 }
             } else {
@@ -910,28 +915,33 @@ fun stepSimulation(
         sfx.creatureSound(bestAmbSound.kind, CreatureAudioEvent.AMBIENT, calcAudioPan(bestAmbSound.x, p.x))
     }
 
-    // 13. Projectiles
+    // 13. Projectiles (snapshot iteration prevents ConcurrentModificationException on Rift/Arena evacuation or boss defeat cleanup)
     if (session.projectiles.isNotEmpty()) {
-        val pIter = session.projectiles.iterator()
-        while (pIter.hasNext()) {
-            val pr = pIter.next()
+        val projStartZone = session.currentZone
+        val projStartInterior = session.currentInterior
+        val projSnapshot = session.projectiles.toList()
+        val removedProjIds = HashSet<String>()
+        for (pr in projSnapshot) {
+            if (session.projectiles.isEmpty() || session.currentZone != projStartZone || session.currentInterior != projStartInterior) {
+                break
+            }
             pr.ttl -= dt
             pr.x += pr.vx * dt
             pr.y += pr.vy * dt
             if (pr.ttl <= 0.0) {
-                pIter.remove()
+                removedProjIds += pr.id
                 continue
             }
             val tile = currentMap.tiles.getOrNull(pr.y.roundToInt())?.getOrNull(pr.x.roundToInt())
             if (tile == null || tile == TileType.WALL) {
-                pIter.remove()
+                removedProjIds += pr.id
                 continue
             }
 
             if (pr.fromPlayer) {
                 if (tryDamageCrackedWallAtPoint(session, pr.x, pr.y, pr.damage)) {
                     if (!pr.piercing) {
-                        pIter.remove()
+                        removedProjIds += pr.id
                         continue
                     }
                 }
@@ -975,7 +985,7 @@ fun stepSimulation(
 
                     if (pr.aoeRadius != null) {
                         var totalAoeDmg = 0.0
-                        for (other in session.getActiveEnemies()) {
+                        for (other in session.getActiveEnemies().toList()) {
                             if (!other.dead && other.disposition != CreatureDisposition.FRIENDLY && hypot(other.x - pr.x, other.y - pr.y) <= pr.aoeRadius) {
                                 val effD = computeProjDmgFor(other)
                                 damageEnemy(session, other, effD, pr.isCrit, pr.knockback > 0.0, pr.slowDuration ?: 0.0, callbacks)
@@ -999,9 +1009,14 @@ fun stepSimulation(
                         triggerOnHitRuneAndSetProcs(session, hitEn, effD, pr.isCrit, isSpell = pr.spellId != null, callbacks = callbacks)
                         applyProjStatusTo(hitEn)
                         if (pr.knockback > 0.0 && !hitEn.dead) {
+                            val kbMult = when {
+                                hitEn.mythicTier > 0 -> 0.25
+                                hitEn.isBoss -> 0.45
+                                else -> 1.0
+                            }
                             val len = max(0.1, hypot(pr.vx, pr.vy))
-                            hitEn.knockbackVx = (pr.vx / len) * pr.knockback
-                            hitEn.knockbackVy = (pr.vy / len) * pr.knockback
+                            hitEn.knockbackVx = (pr.vx / len) * pr.knockback * kbMult
+                            hitEn.knockbackVy = (pr.vy / len) * pr.knockback * kbMult
                         }
                         if (pr.lifeStealRatio != null && pr.lifeStealRatio > 0.0) {
                             val leech = (effD * pr.lifeStealRatio).roundToInt().coerceAtLeast(1)
@@ -1011,7 +1026,7 @@ fun stepSimulation(
                         if (pr.chainTargets != null && pr.chainTargets > 0) {
                             val chainRange = 4.5 * (getArcaneFocusPerk(p)?.aoeRadiusMult ?: 1.0)
                             var chained = 0
-                            for (other in session.getActiveEnemies()) {
+                            for (other in session.getActiveEnemies().toList()) {
                                 if (chained >= pr.chainTargets) break
                                 if (!other.dead && other.id != hitEn.id && other.disposition != CreatureDisposition.FRIENDLY && hypot(other.x - hitEn.x, other.y - hitEn.y) <= chainRange) {
                                     damageEnemy(session, other, effD * 0.72, false, false, 0.0, callbacks)
@@ -1025,15 +1040,18 @@ fun stepSimulation(
                         gainSkill(session, SkillId.ARCHERY, 0.22, null, callbacks)
                     }
                     if (!pr.piercing) {
-                        pIter.remove()
+                        removedProjIds += pr.id
                     }
                 }
             } else {
                 if (!p.isDead && hypot(p.x - pr.x, p.y - pr.y) <= pr.radius + 0.5) {
                     applyDamageToPlayer(session, pr.damage, "Ranged Strike", true, buffs, callbacks)
-                    pIter.remove()
+                    removedProjIds += pr.id
                 }
             }
+        }
+        if (removedProjIds.isNotEmpty() && session.projectiles.isNotEmpty()) {
+            session.projectiles.removeAll { it.id in removedProjIds }
         }
     }
 

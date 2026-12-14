@@ -407,6 +407,7 @@ fun createFreshPlayer(
         attunedWaystones = mutableListOf("waystone_valenford_west"),
         customWaypoint = null,
         defeatedElites = mutableListOf(),
+        defeatedBosses = mutableListOf(),
     )
     normalizePlayerEquipment(player)
     return player

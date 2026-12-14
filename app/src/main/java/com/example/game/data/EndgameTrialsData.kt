@@ -11,10 +11,10 @@ val RIFT_BOSS_PRESETS: List<RiftBossPreset> = listOf(
         kind = EnemyKind.WOLF,
         realmLabel = "Whispering Woods",
         originZone = BiomeId.WOODS,
-        baseHp = 165.0,
-        baseDamage = 14.0,
-        speed = 2.9,
-        attackRange = 1.6,
+        baseHp = 340.0,
+        baseDamage = 24.0,
+        speed = 3.25,
+        attackRange = 1.75,
         accentHex = "#4ade80",
         loreNote = "An astral projection of the ancient timberland pack-lord, faster and hungrier inside the Rift.",
     ),
@@ -25,10 +25,10 @@ val RIFT_BOSS_PRESETS: List<RiftBossPreset> = listOf(
         kind = EnemyKind.TIDE_DRAKE,
         realmLabel = "Sunlit Coast",
         originZone = BiomeId.COAST,
-        baseHp = 185.0,
-        baseDamage = 16.5,
-        speed = 2.6,
-        attackRange = 5.4,
+        baseHp = 410.0,
+        baseDamage = 27.0,
+        speed = 2.9,
+        attackRange = 5.6,
         accentHex = "#38bdf8",
         loreNote = "Calls crushing brine bolts and storm surges from the drowned sea-grotto.",
     ),
@@ -39,10 +39,10 @@ val RIFT_BOSS_PRESETS: List<RiftBossPreset> = listOf(
         kind = EnemyKind.GOLEM,
         realmLabel = "Ironcrag Mountains",
         originZone = BiomeId.IRONCRAG,
-        baseHp = 230.0,
-        baseDamage = 22.0,
-        speed = 1.75,
-        attackRange = 1.85,
+        baseHp = 520.0,
+        baseDamage = 32.0,
+        speed = 2.15,
+        attackRange = 2.0,
         accentHex = "#94a3b8",
         loreNote = "A runed dwarven titan brimming with unstable mithril shockwaves.",
     ),
@@ -53,10 +53,10 @@ val RIFT_BOSS_PRESETS: List<RiftBossPreset> = listOf(
         kind = EnemyKind.ASH_WYVERN,
         realmLabel = "Caldera Wastes",
         originZone = BiomeId.CALDERA,
-        baseHp = 265.0,
-        baseDamage = 24.5,
-        speed = 2.6,
-        attackRange = 5.8,
+        baseHp = 590.0,
+        baseDamage = 36.0,
+        speed = 2.95,
+        attackRange = 6.0,
         accentHex = "#f97316",
         loreNote = "Incandescent wyvern matriarch raining volcanic ember-volleys.",
     ),
@@ -67,10 +67,10 @@ val RIFT_BOSS_PRESETS: List<RiftBossPreset> = listOf(
         kind = EnemyKind.LICH_LORD,
         realmLabel = "Haunted Ruins",
         originZone = BiomeId.RUINS,
-        baseHp = 290.0,
-        baseDamage = 26.0,
-        speed = 2.0,
-        attackRange = 6.2,
+        baseHp = 650.0,
+        baseDamage = 39.0,
+        speed = 2.35,
+        attackRange = 6.4,
         accentHex = "#c084fc",
         loreNote = "Bound sentinel of the sunken catacombs wielding frost-shadow sorcery.",
     ),
@@ -81,14 +81,65 @@ val RIFT_BOSS_PRESETS: List<RiftBossPreset> = listOf(
         kind = EnemyKind.LICH_LORD,
         realmLabel = "Haunted Ruins Citadel",
         originZone = BiomeId.RUINS,
-        baseHp = 335.0,
-        baseDamage = 29.0,
-        speed = 2.1,
-        attackRange = 6.8,
+        baseHp = 760.0,
+        baseDamage = 44.0,
+        speed = 2.45,
+        attackRange = 7.0,
         accentHex = "#e879f9",
         loreNote = "An astral echo of Malakor at full mythic fury — the ultimate crucible of Valenford.",
     ),
 )
+
+val RIFT_BOSS_PRESET_IDS: Set<String> = RIFT_BOSS_PRESETS.map { it.bossId }.toSet()
+
+fun getRiftBossUnlockHint(bossId: String): String = when (bossId) {
+    "boss_woods_warren" -> "Defeat Elderroot Alpha in Hollowroot Warren (Whispering Woods)"
+    "boss_coast_cavern" -> "Defeat Abyssal Tide-Drake in Drowned Sea-Grotto (Sunlit Coast)"
+    "boss_ironcrag_mine" -> "Defeat Mithril Core Colossus in Deep Vein Foundry (Ironcrag Mountains)"
+    "boss_caldera_sanctum" -> "Defeat Scorchwing Matriarch in Cinder Sanctum (Caldera Wastes)"
+    "boss_ruins_catacombs" -> "Defeat Pale Crown Warden in Sunken Catacombs (Haunted Ruins)"
+    "boss_malakor" -> "Defeat Malakor the Lich Lord at the Haunted Ruins Citadel"
+    else -> "Defeat this realm guardian in the world first"
+}
+
+fun isRiftBossUnlocked(
+    player: PlayerState,
+    quests: List<QuestProgress>,
+    bossId: String,
+): Boolean {
+    if (bossId in player.defeatedBosses) return true
+    // Backward-compatible unlock checks for saves that defeated bosses prior to defeatedBosses tracking
+    return when (bossId) {
+        "boss_woods_warren" ->
+            "gate_sanctum_interior_woods_warren" in player.unlockedMechanisms ||
+                "relic_elderroot_spear" in player.claimedRelicChests
+        "boss_coast_cavern" ->
+            "gate_sanctum_interior_coast_cavern" in player.unlockedMechanisms ||
+                "relic_tidecaller_crossbow" in player.claimedRelicChests
+        "boss_ironcrag_mine" ->
+            "gate_sanctum_interior_ironcrag_mine" in player.unlockedMechanisms ||
+                "relic_ironcrag_warhammer" in player.claimedRelicChests
+        "boss_caldera_sanctum" ->
+            "gate_sanctum_interior_caldera_sanctum" in player.unlockedMechanisms ||
+                "relic_cinderheart_greatsword" in player.claimedRelicChests
+        "boss_ruins_catacombs" ->
+            "gate_sanctum_interior_ruins_catacombs" in player.unlockedMechanisms ||
+                "relic_palecrown_signet" in player.claimedRelicChests
+        "boss_malakor" ->
+            (quests.firstOrNull { it.id == "main_accord_saga" }?.stage ?: 0) >= 9 ||
+                player.inventory.any { it.templateId == "shattered_pale_crown" } ||
+                player.bankItems.any { it.templateId == "shattered_pale_crown" }
+        else -> false
+    }
+}
+
+fun getUnlockedRiftBossIds(
+    player: PlayerState,
+    quests: List<QuestProgress>,
+): Set<String> = RIFT_BOSS_PRESETS
+    .filter { isRiftBossUnlocked(player, quests, it.bossId) }
+    .map { it.bossId }
+    .toSet()
 
 data class RiftTierScalars(
     val tier: Int,
@@ -103,9 +154,9 @@ data class RiftTierScalars(
 )
 
 fun getRiftTierScalars(tier: Int): RiftTierScalars = when (tier.coerceIn(1, 3)) {
-    1 -> RiftTierScalars(1, "Mythic I", 1.35, 1.20, 1.04, 2, 110, 45, "#38bdf8")
-    2 -> RiftTierScalars(2, "Mythic II", 1.85, 1.48, 1.12, 4, 210, 90, "#c084fc")
-    else -> RiftTierScalars(3, "Mythic III", 2.50, 1.82, 1.20, 7, 360, 165, "#f43f5e")
+    1 -> RiftTierScalars(1, "Mythic I", 1.50, 1.30, 1.06, 2, 140, 55, "#38bdf8")
+    2 -> RiftTierScalars(2, "Mythic II", 2.15, 1.62, 1.14, 4, 260, 110, "#c084fc")
+    else -> RiftTierScalars(3, "Mythic III", 3.00, 2.05, 1.22, 8, 450, 200, "#f43f5e")
 }
 
 data class ArenaWaveEnemySpec(

@@ -688,7 +688,7 @@ internal fun generateRuinsZone(rng: SeededRng): ZoneData {
         z.spawnEnemy(EnemyKind.SKELETON, "Risen Knight", (ax + 4).toDouble(), (ay + 2).toDouble(), 100.0, 17.0, 2.2, listOf("steel_ingot", "healing_potion", "obsidian_shard"), 24 to 46)
     }
 
-    z.spawnEnemy(EnemyKind.LICH_LORD, "Malakor the Lich Lord", 190.0, 190.0, 320.0, 28.0, 1.85, listOf("mithril_ingot", "obsidian_shard", "tax_ledger", "mana_potion"), 130 to 210, isBoss = true)
+    z.spawnEnemy(EnemyKind.LICH_LORD, "Malakor the Lich Lord", 190.0, 190.0, 320.0, 28.0, 1.85, listOf("mithril_ingot", "obsidian_shard", "tax_ledger", "mana_potion"), 130 to 210, isBoss = true, customId = "boss_malakor")
 
     listOf(
         152 to 168, 228 to 164, 146 to 224, 234 to 228,

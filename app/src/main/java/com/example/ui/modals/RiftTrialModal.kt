@@ -11,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -24,6 +25,7 @@ import androidx.compose.ui.unit.sp
 import com.example.game.GameUiSnapshot
 import com.example.game.GameViewModel
 import com.example.game.data.RIFT_BOSS_PRESETS
+import com.example.game.data.getRiftBossUnlockHint
 import com.example.game.data.getRiftTierScalars
 import com.example.game.model.RiftAffix
 import com.example.ui.inspector.*
@@ -41,15 +43,21 @@ fun RiftTrialModal(
 
     val t = LocalUiTokens.current
     val inspector = LocalInspectorController.current
-    val player = viewModel.session.player
+    val unlockedBossIds = uiState.unlockedRiftBossIds
 
-    var selectedBossId by remember { mutableStateOf(RIFT_BOSS_PRESETS.first().bossId) }
+    var selectedBossId by remember {
+        mutableStateOf(
+            RIFT_BOSS_PRESETS.firstOrNull { it.bossId in unlockedBossIds }?.bossId
+                ?: RIFT_BOSS_PRESETS.first().bossId,
+        )
+    }
     var selectedTier by remember { mutableIntStateOf(1) }
     var selectedAffixes by remember { mutableStateOf(setOf(RiftAffix.EMBER_WREATHED)) }
 
     val selectedBoss = remember(selectedBossId) {
         RIFT_BOSS_PRESETS.firstOrNull { it.bossId == selectedBossId } ?: RIFT_BOSS_PRESETS.first()
     }
+    val selectedBossUnlocked = selectedBoss.bossId in unlockedBossIds
     val tierScalars = remember(selectedTier) { getRiftTierScalars(selectedTier) }
     val tierColor = parseComposeColor(tierScalars.colorHex, RpgColors.Violet)
     val extraAffixBonus = max(0, selectedAffixes.size - 1)
@@ -123,13 +131,15 @@ fun RiftTrialModal(
                                         DetailBadge("Zero Item Loss", "#34D399"),
                                     ),
                                     paragraphs = listOf(
-                                        "Channel the Valenford Obelisk to manifest mythic echoes of all six realm guardians inside the Astral Sanctum.",
+                                        "Channel the Valenford Obelisk to manifest mythic echoes of defeated realm guardians inside the Astral Sanctum.",
+                                        "Each guardian must first be vanquished in its native dungeon or citadel before its Mythic Echo can be attuned here.",
                                         "Defeat inside an Astral Rift safely teleports you back to Valenford Square with partial vitals restored and zero lost gear.",
                                     ),
                                     sections = listOf(
                                         DetailSection(
                                             heading = "Affix & Tier Rewards",
                                             rows = listOf(
+                                                DetailRow("Echo Attunement", "Defeat each realm boss in the world once to unlock its Mythic Rift rematch", DetailTone.POSITIVE),
                                                 DetailRow("Mythic Scaling", "Higher tiers sharply raise boss HP, damage, speed, and base rewards", DetailTone.WARNING),
                                                 DetailRow("Stacked Affixes", "Each affix beyond the first grants +1 Mythic Sigil, +35g, and +15 Fame", DetailTone.GOLD),
                                                 DetailRow("Boss Echoes", "Mythic clears advance your Astral Rift Conqueror Heroic Deed", DetailTone.POSITIVE),
@@ -158,9 +168,43 @@ fun RiftTrialModal(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    RpgChipBadge("Mythic Sigils: ${uiState.mythicSigils}", RpgColors.Violet)
-                    RpgChipBadge("Rift Clears: ${uiState.mythicRiftClears}", RpgColors.Cyan)
-                    RpgChipBadge("Purse: ${uiState.gold}g", RpgColors.Gold)
+                    RpgChipBadge("Echoes: ${unlockedBossIds.size}/${RIFT_BOSS_PRESETS.size}", RpgColors.Gold)
+                    RpgChipBadge("Sigils: ${uiState.mythicSigils}", RpgColors.Violet)
+                    RpgChipBadge("Clears: ${uiState.mythicRiftClears}", RpgColors.Cyan)
+                }
+
+                if (unlockedBossIds.isEmpty()) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(t.radiusMd),
+                        color = RpgColors.Gold.copy(alpha = 0.10f),
+                        border = BorderStroke(1.dp, RpgColors.Gold.copy(alpha = 0.55f)),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Lock,
+                                contentDescription = "Astral Rift Echoes Sealed",
+                                tint = RpgColors.Gold,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = "Obelisk Unattuned — Defeat a Realm Boss First",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = RpgColors.Gold,
+                                )
+                                Text(
+                                    text = "Venture into regional dungeons (starting with Hollowroot Warren in the Whispering Woods) and slay a Realm Guardian to attune its Mythic Echo.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = t.textSecondary,
+                                )
+                            }
+                        }
+                    }
                 }
 
                 // Active Rift Trial Banner
@@ -334,13 +378,14 @@ fun RiftTrialModal(
 
                 // 3. Select Realm Guardian Echo
                 Text(
-                    text = t.formatTitle("3. Choose Guardian Echo"),
+                    text = t.formatTitle("3. Choose Guardian Echo (${unlockedBossIds.size}/${RIFT_BOSS_PRESETS.size} Unlocked)"),
                     style = MaterialTheme.typography.titleSmall,
                     color = t.textTitle,
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     RIFT_BOSS_PRESETS.forEach { preset ->
                         val isSel = preset.bossId == selectedBoss.bossId
+                        val isUnlocked = preset.bossId in unlockedBossIds
                         val bossCol = parseComposeColor(preset.accentHex, RpgColors.Violet)
                         val previewHp = (preset.baseHp * tierScalars.hpMult * if (RiftAffix.IRONCLAD in selectedAffixes) 1.35 else 1.0).roundToInt()
                         val previewDmg = (preset.baseDamage * tierScalars.dmgMult).roundToInt()
@@ -350,8 +395,20 @@ fun RiftTrialModal(
                                 .testTag("rift_boss_${preset.bossId}")
                                 .clickable { selectedBossId = preset.bossId },
                             shape = RoundedCornerShape(t.radiusMd),
-                            color = if (isSel) bossCol.copy(alpha = 0.16f) else t.bgSurface,
-                            border = BorderStroke(if (isSel) 1.6.dp else 1.dp, if (isSel) bossCol else t.borderSubtle),
+                            color = when {
+                                isSel && isUnlocked -> bossCol.copy(alpha = 0.16f)
+                                isSel -> t.bgElevated
+                                !isUnlocked -> t.bgSurface.copy(alpha = 0.65f)
+                                else -> t.bgSurface
+                            },
+                            border = BorderStroke(
+                                if (isSel) 1.6.dp else 1.dp,
+                                when {
+                                    isSel && isUnlocked -> bossCol
+                                    isSel -> RpgColors.Gold.copy(alpha = 0.7f)
+                                    else -> t.borderSubtle
+                                },
+                            ),
                         ) {
                             Column(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
@@ -362,27 +419,57 @@ fun RiftTrialModal(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = preset.name,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = if (isSel) bossCol else t.textPrimary,
-                                        )
-                                        Text(
-                                            text = "${preset.title} · ${preset.realmLabel}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = t.textMuted,
-                                        )
+                                    Row(
+                                        modifier = Modifier.weight(1f),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        if (!isUnlocked) {
+                                            Icon(
+                                                imageVector = Icons.Default.Lock,
+                                                contentDescription = "Locked Guardian Echo",
+                                                tint = t.textMuted,
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                        }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = preset.name,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                color = when {
+                                                    !isUnlocked -> t.textMuted
+                                                    isSel -> bossCol
+                                                    else -> t.textPrimary
+                                                },
+                                            )
+                                            Text(
+                                                text = "${preset.title} · ${preset.realmLabel}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = t.textMuted,
+                                            )
+                                        }
                                     }
                                     Column(horizontalAlignment = Alignment.End) {
-                                        RpgChipBadge("HP $previewHp · DMG $previewDmg", bossCol)
+                                        if (isUnlocked) {
+                                            RpgChipBadge("HP $previewHp · DMG $previewDmg", bossCol)
+                                        } else {
+                                            RpgChipBadge("SEALED", t.textMuted)
+                                        }
                                     }
                                 }
-                                Text(
-                                    text = preset.loreNote,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = t.textSecondary,
-                                )
+                                if (isUnlocked) {
+                                    Text(
+                                        text = preset.loreNote,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = t.textSecondary,
+                                    )
+                                } else {
+                                    Text(
+                                        text = "Unlock: ${getRiftBossUnlockHint(preset.bossId)}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = RpgColors.Gold,
+                                    )
+                                }
                             }
                         }
                     }
@@ -392,7 +479,7 @@ fun RiftTrialModal(
                 RpgPanelCard(
                     modifier = Modifier.fillMaxWidth(),
                     elevated = true,
-                    accentBorder = true,
+                    accentBorder = selectedBossUnlocked,
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -403,7 +490,7 @@ fun RiftTrialModal(
                             Text(
                                 text = "${tierScalars.label} · ${selectedBoss.name}",
                                 style = MaterialTheme.typography.titleSmall,
-                                color = tierColor,
+                                color = if (selectedBossUnlocked) tierColor else t.textMuted,
                             )
                             Text(
                                 text = "Est. Boss: $scaledHp HP · $scaledDmg DMG · ${selectedAffixes.size} Affix(es)",
@@ -411,11 +498,19 @@ fun RiftTrialModal(
                                 fontSize = 11.sp,
                                 color = t.textSecondary,
                             )
-                            Text(
-                                text = "Victory Rewards: +$rewardSigils Mythic Sigils · +${rewardGold}g · +$rewardFame Fame",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = RpgColors.Gold,
-                            )
+                            if (selectedBossUnlocked) {
+                                Text(
+                                    text = "Victory Rewards: +$rewardSigils Mythic Sigils · +${rewardGold}g · +$rewardFame Fame",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = RpgColors.Gold,
+                                )
+                            } else {
+                                Text(
+                                    text = "Locked: ${getRiftBossUnlockHint(selectedBoss.bossId)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = RpgColors.Orange,
+                                )
+                            }
                         }
                     }
                     Spacer(Modifier.height(10.dp))
@@ -424,9 +519,9 @@ fun RiftTrialModal(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         RpgPrimaryButton(
-                            text = "Enter ${tierScalars.label} Rift",
-                            enabled = uiState.activeRiftTrial == null && uiState.activeArenaSession == null && !uiState.isDead,
-                            accentColor = tierColor,
+                            text = if (selectedBossUnlocked) "Enter ${tierScalars.label} Rift" else "Defeat Boss to Unlock",
+                            enabled = selectedBossUnlocked && uiState.activeRiftTrial == null && uiState.activeArenaSession == null && !uiState.isDead,
+                            accentColor = if (selectedBossUnlocked) tierColor else t.textMuted,
                             onClick = {
                                 viewModel.startRiftTrialAction(
                                     bossId = selectedBoss.bossId,

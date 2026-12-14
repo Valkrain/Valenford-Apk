@@ -1016,11 +1016,15 @@ fun tickMartialCombatTimersAndStatuses(
         }
     }
 
-    // Tick player status effects
+    // Tick player status effects (snapshot to avoid ConcurrentModificationException on evacuation/clear)
     if (p.statusEffects.isNotEmpty() && !p.isDead) {
-        val iter = p.statusEffects.iterator()
-        while (iter.hasNext()) {
-            val st = iter.next()
+        val startZone = session.currentZone
+        val startInterior = session.currentInterior
+        val expiredPlayerStatuses = mutableListOf<CombatStatusEffect>()
+        for (st in p.statusEffects.toList()) {
+            if (p.isDead || p.statusEffects.isEmpty() || session.currentZone != startZone || session.currentInterior != startInterior) {
+                break
+            }
             st.remainingSec -= dt
             if (st.dps > 0.0) {
                 st.tickAccumulator += dt
@@ -1035,14 +1039,20 @@ fun tickMartialCombatTimersAndStatuses(
                     }
                 }
             }
-            if (st.remainingSec <= 0.0) iter.remove()
+            if (st.remainingSec <= 0.0) expiredPlayerStatuses += st
+        }
+        if (expiredPlayerStatuses.isNotEmpty() && p.statusEffects.isNotEmpty()) {
+            p.statusEffects.removeAll(expiredPlayerStatuses)
         }
     } else if (p.isDead) {
         p.statusEffects.clear()
     }
 
-    // Tick enemy status effects
-    for (en in session.getActiveEnemies()) {
+    // Tick enemy status effects (snapshot to stay safe if boss death/evacuation mutates lists)
+    val statusStartZone = session.currentZone
+    val statusStartInterior = session.currentInterior
+    for (en in session.getActiveEnemies().toList()) {
+        if (session.currentZone != statusStartZone || session.currentInterior != statusStartInterior) break
         if (en.dead) {
             if (en.statusEffects.isNotEmpty()) en.statusEffects.clear()
             continue
@@ -1050,9 +1060,9 @@ fun tickMartialCombatTimersAndStatuses(
         if (en.shieldGuardCooldown > 0.0) en.shieldGuardCooldown = max(0.0, en.shieldGuardCooldown - dt)
         if (en.specialCooldown > 0.0) en.specialCooldown = max(0.0, en.specialCooldown - dt)
         if (en.statusEffects.isNotEmpty()) {
-            val iter = en.statusEffects.iterator()
-            while (iter.hasNext()) {
-                val st = iter.next()
+            val expiredEnemyStatuses = mutableListOf<CombatStatusEffect>()
+            for (st in en.statusEffects.toList()) {
+                if (en.dead || en.statusEffects.isEmpty()) break
                 st.remainingSec -= dt
                 if (st.dps > 0.0) {
                     st.tickAccumulator += dt
@@ -1068,7 +1078,10 @@ fun tickMartialCombatTimersAndStatuses(
                         }
                     }
                 }
-                if (st.remainingSec <= 0.0) iter.remove()
+                if (st.remainingSec <= 0.0) expiredEnemyStatuses += st
+            }
+            if (expiredEnemyStatuses.isNotEmpty() && en.statusEffects.isNotEmpty()) {
+                en.statusEffects.removeAll(expiredEnemyStatuses)
             }
         }
     }
@@ -1082,16 +1095,23 @@ fun tickGroundTelegraphs(
 ) {
     if (session.groundTelegraphs.isEmpty()) return
     val p = session.player
-    val iter = session.groundTelegraphs.iterator()
-    while (iter.hasNext()) {
-        val tg = iter.next()
-        if (tg.zoneId != session.currentZone || tg.interiorId != session.currentInterior) {
-            iter.remove()
+    val startZone = session.currentZone
+    val startInterior = session.currentInterior
+    val snapshot = session.groundTelegraphs.toList()
+    val toRemoveIds = HashSet<String>()
+
+    for (tg in snapshot) {
+        if (session.groundTelegraphs.isEmpty() || session.currentZone != startZone || session.currentInterior != startInterior) {
+            break
+        }
+        if (tg.resolved || tg.zoneId != session.currentZone || tg.interiorId != session.currentInterior) {
+            toRemoveIds += tg.id
             continue
         }
         tg.elapsed += dt
         if (tg.elapsed >= tg.duration) {
             tg.resolved = true
+            toRemoveIds += tg.id
             // Resolve impact visuals
             spawnParticles(session, tg.targetX, tg.targetY, tg.colorHex, 16, 3.2)
             sfx.hit(true, calcAudioPan(tg.targetX, p.x))
@@ -1103,9 +1123,10 @@ fun tickGroundTelegraphs(
                     triggerPerfectParry(session, sourceEn, tg.sourceName, callbacks)
                 } else if (p.invulnTimer <= 0.0 && p.dodgeTimer <= 0.0) {
                     applyDamageToPlayer(session, tg.damage, tg.sourceName, tg.isElemental, buffs, callbacks, attackerEnemy = sourceEn)
-                    if (tg.statusKind != null && tg.statusDuration > 0.0 && !p.isDead) {
+                    val stillInSameArena = session.currentZone == startZone && session.currentInterior == startInterior
+                    if (stillInSameArena && tg.statusKind != null && tg.statusDuration > 0.0 && !p.isDead) {
                         val dot = when (tg.statusKind) {
-                            CombatStatusKind.BLEED, CombatStatusKind.POISON -> max(2.5, tg.damage * 0.14)
+                            CombatStatusKind.BLEED, CombatStatusKind.POISON, CombatStatusKind.BURN -> max(2.5, tg.damage * 0.14)
                             else -> 0.0
                         }
                         applyCombatStatusToPlayer(session, tg.statusKind, tg.statusDuration, dot, tg.sourceName)
@@ -1114,8 +1135,10 @@ fun tickGroundTelegraphs(
                     spawnFloatingText(session, p.x, p.y - 1.25, "EVADED!", "#bae6fd", 0.9)
                 }
             }
-            iter.remove()
         }
+    }
+    if (toRemoveIds.isNotEmpty() && session.groundTelegraphs.isNotEmpty()) {
+        session.groundTelegraphs.removeAll { it.id in toRemoveIds }
     }
 }
 
@@ -1200,13 +1223,14 @@ fun stepEnemyArchetypeAndBossAi(
 
         // Boss telegraphed heavy specials
         if (en.specialCooldown <= 0.0 && dist <= 7.8) {
-            val cadence = when (en.bossPhase) {
+            val baseCadence = when (en.bossPhase) {
                 3 -> 3.6
                 2 -> 4.6
                 else -> 5.8
             }
-            en.specialCooldown = cadence
-            en.attackCooldown = max(en.attackCooldown, 1.1)
+            val mythicCadenceMult = if (en.mythicTier > 0) (1.0 - en.mythicTier * 0.09).coerceAtLeast(0.70) else 1.0
+            en.specialCooldown = baseCadence * mythicCadenceMult
+            en.attackCooldown = max(en.attackCooldown, if (en.mythicTier > 0) 0.95 else 1.1)
             val ang = atan2(p.y - en.y, p.x - en.x)
             val roll = Random.nextInt(3)
             when (roll) {

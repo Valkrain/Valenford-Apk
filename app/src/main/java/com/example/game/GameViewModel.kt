@@ -218,6 +218,7 @@ data class GameUiSnapshot(
     val claimableDeedsCount: Int = 0,
     val activeArenaSession: ArenaSessionState? = null,
     val activeRiftTrial: RiftTrialSessionState? = null,
+    val unlockedRiftBossIds: Set<String> = emptySet(),
     val activeRoadsideEvent: RoadsideEventState? = null,
 )
 
@@ -2040,6 +2041,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 waveEnemyIds = session.activeArenaSession?.waveEnemyIds?.toMutableList() ?: mutableListOf(),
             ),
             activeRiftTrial = session.activeRiftTrial?.copy(),
+            unlockedRiftBossIds = getUnlockedRiftBossIds(p, session.quests),
             activeRoadsideEvent = session.activeRoadsideEvent?.copy(
                 raiderIds = session.activeRoadsideEvent?.raiderIds?.toMutableList() ?: mutableListOf(),
             ),

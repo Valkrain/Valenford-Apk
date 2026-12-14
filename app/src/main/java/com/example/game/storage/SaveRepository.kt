@@ -597,6 +597,7 @@ object SaveRepository {
             }
         } ?: JSONObject.NULL)
         put("defeatedElites", JSONArray().apply { p.defeatedElites.forEach { put(it) } })
+        put("defeatedBosses", JSONArray().apply { p.defeatedBosses.forEach { put(it) } })
         put("treasureClues", JSONArray().apply {
             p.treasureClues.forEach { tc ->
                 put(JSONObject().apply {
@@ -959,6 +960,13 @@ object SaveRepository {
                 if (id.isNotEmpty() && id !in defeatedElites) defeatedElites += id
             }
         }
+        val defeatedBosses = mutableListOf<String>()
+        o.optJSONArray("defeatedBosses")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val id = arr.optString(i)
+                if (id.isNotEmpty() && id !in defeatedBosses) defeatedBosses += id
+            }
+        }
 
         val treasureClues = mutableListOf<TreasureMapClue>()
         o.optJSONArray("treasureClues")?.let { arr ->
@@ -1136,6 +1144,7 @@ object SaveRepository {
             hintedSpells = hintedSpells,
             customWaypoint = customWp,
             defeatedElites = defeatedElites,
+            defeatedBosses = defeatedBosses,
             readLoreBooks = readLoreBooks,
             unlockedMechanisms = unlockedMechanisms,
             claimedRelicChests = claimedRelicChests,
