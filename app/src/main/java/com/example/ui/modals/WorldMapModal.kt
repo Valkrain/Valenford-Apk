@@ -400,9 +400,16 @@ fun WorldMapModal(
                                         }
 
                                         if (MapPinFilter.NPCS in enabledPins) {
-                                            zoneData.npcs.filter { it.interiorId == null }.forEach { npc ->
+                                            zoneData.npcs.filter { it.interiorId == null && !it.dead }.forEach { npc ->
                                                 val c = toPt(npc.x, npc.y)
                                                 drawCircle(RpgColors.EmeraldLight, radius = 3.5f, center = c)
+                                            }
+                                            zoneData.buildings.filter(isVisibleBuilding).forEach { b ->
+                                                val hasInside = zoneData.npcs.any { it.interiorId == b.interiorId && !it.dead }
+                                                if (hasInside) {
+                                                    val c = toPt(b.overworldX.toDouble(), b.overworldY.toDouble())
+                                                    drawCircle(RpgColors.EmeraldLight, radius = 3.0f, center = Offset(c.x + 4.5f, c.y - 4.5f))
+                                                }
                                             }
                                             zoneData.nodes.filter { it.interiorId == null && it.kind == NodeKind.SHRINE }.forEach { sh ->
                                                 val c = toPt(sh.x, sh.y)
@@ -580,6 +587,7 @@ fun WorldMapModal(
                                 items(knownBuildings, key = { "bldg_${it.id}" }) { b ->
                                     val isDisc = b.discovered || b.id in player.discoveredStructures
                                     val isRumorLead = b.isMinorSite && !isDisc
+                                    val insideNpcs = zoneData.npcs.filter { it.interiorId == b.interiorId && !it.dead }
                                     RpgPanelCard(
                                         modifier = Modifier.clickable {
                                             inspector.show(
@@ -599,6 +607,18 @@ fun WorldMapModal(
                                                             else if (b.isMinorSite) "Outpost or forgotten ruin on the frontier."
                                                             else "Settlement building or guildhall.",
                                                     ),
+                                                    sections = if (insideNpcs.isNotEmpty()) {
+                                                        listOf(
+                                                            DetailSection(
+                                                                heading = "Residents & Guests Inside",
+                                                                rows = insideNpcs.map { n ->
+                                                                    DetailRow(n.name, n.title?.takeIf { it.isNotBlank() } ?: n.role.wire, DetailTone.POSITIVE)
+                                                                },
+                                                            ),
+                                                        )
+                                                    } else {
+                                                        emptyList()
+                                                    },
                                                     actions = listOf(
                                                         DetailAction("Pin on Atlas", isPrimary = true) {
                                                             viewModel.setCustomWaypoint(selectedZone, b.doorX.toDouble(), b.doorY.toDouble(), b.name)
@@ -626,6 +646,9 @@ fun WorldMapModal(
                                                         RpgChipBadge("Rumor Lead", color = RpgColors.Orange)
                                                     } else if (b.isMinorSite) {
                                                         RpgChipBadge("Minor Site", color = RpgColors.Cyan)
+                                                    }
+                                                    if (insideNpcs.isNotEmpty()) {
+                                                        RpgChipBadge("${insideNpcs.size} Inside", color = RpgColors.EmeraldLight)
                                                     }
                                                 }
                                                 Text(

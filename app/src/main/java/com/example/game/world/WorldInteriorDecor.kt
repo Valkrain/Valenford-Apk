@@ -203,7 +203,6 @@ internal fun ZoneBuilder.populateValenfordInteriors() {
         paintTileRect(b, 4, 5, 8, 10, TileType.CARPET)
         addEntrySconces(b)
         placeInteriorProp(b, "table_sw", NodeKind.DECOR_TABLE, "Ale & Roast Feast Table", 4.0, 9.6)
-        placeInteriorProp(b, "table_se", NodeKind.DECOR_TABLE, "Ale & Tankard Table", 8.2, 9.6)
         placeInteriorProp(b, "crates_w", NodeKind.DECOR_CRATES, "Cider & Ale Casks", 1.8, 5.4)
         placeInteriorProp(b, "crates_sw", NodeKind.DECOR_CRATES, "Pantry Grain Sacks", 1.8, 10.4)
         placeInteriorProp(b, "pillar_nw", NodeKind.DECOR_PILLAR, "Oak Timber Post", 1.8, 2.0)

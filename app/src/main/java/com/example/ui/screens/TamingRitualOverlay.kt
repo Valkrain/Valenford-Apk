@@ -27,11 +27,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.game.data.getCreatureTamingSpec
+import com.example.game.data.getItemDisplayName
+import com.example.game.data.getSkillDisplayName
 import com.example.game.data.pickBestBaitForSpec
 import com.example.game.model.ActiveTamingSession
 import com.example.game.model.CreatureRarity
 import com.example.game.model.PlayerState
 import com.example.ui.canvas.BestiaryPixelIllustrationCanvas
+import com.example.ui.inspector.*
 import com.example.ui.theme.*
 import kotlin.math.roundToInt
 
@@ -50,6 +53,7 @@ fun TamingRitualOverlay(
     modifier: Modifier = Modifier,
 ) {
     val t = LocalUiTokens.current
+    val inspector = LocalInspectorController.current
     val spec = getCreatureTamingSpec(taming.targetKind)
     val bestBait = pickBestBaitForSpec(player, spec)
     val calmPct = taming.calmProgress.roundToInt().coerceIn(0, 100)
@@ -61,6 +65,78 @@ fun TamingRitualOverlay(
         CreatureRarity.RARE -> RpgColors.Cyan
         CreatureRarity.MYTHIC -> RpgColors.Violet
         CreatureRarity.APEX -> RpgColors.Gold
+    }
+    val tierHex = when (taming.rarityLabel) {
+        CreatureRarity.COMMON -> "#94A3B8"
+        CreatureRarity.WILD -> "#34D399"
+        CreatureRarity.RARE -> "#67E8F9"
+        CreatureRarity.MYTHIC -> "#C084FC"
+        CreatureRarity.APEX -> "#E5B94C"
+    }
+
+    fun openTamingDossier() {
+        val baitName = spec.favoredBaitId?.let(::getItemDisplayName) ?: "Standard Taming Treats"
+        val reqItemName = spec.requiredItem?.let { "${it.quantity}x ${getItemDisplayName(it.templateId)}" }
+        val supSkills = spec.supplementalSkills.joinToString(", ") { "${getSkillDisplayName(it.skill)} ${it.min.roundToInt()}" }
+        inspector.show(
+            InspectableDetail(
+                title = taming.targetName,
+                subtitle = "${taming.rarityLabel.label} ${spec.companionRole.label} · Taming Ritual",
+                accentHex = if (readyToBind) "#E5B94C" else tierHex,
+                visual = InspectVisual.CreatureArt(
+                    kind = taming.targetKind,
+                    rarity = taming.rarityLabel,
+                    habitats = spec.habitats,
+                ),
+                badges = buildList {
+                    add(DetailBadge(taming.rarityLabel.label, tierHex))
+                    add(DetailBadge("Calm $calmPct%", if (readyToBind) "#E5B94C" else "#34D399"))
+                    add(DetailBadge("Patience ${taming.patience}/${taming.maxPatience}", if (taming.patience <= 1) "#EF4444" else "#67E8F9"))
+                    if (taming.favoredBaitUsed) add(DetailBadge("Favored Bait Synergy", "#E5B94C"))
+                },
+                paragraphs = listOf(taming.lastFeedback),
+                sections = listOf(
+                    DetailSection(
+                        heading = "Bonding Telemetry & Requirements",
+                        rows = buildList {
+                            add(DetailRow("Calming Progress", "$calmPct% (Bind Ready at 80%+)", if (readyToBind) DetailTone.GOLD else DetailTone.POSITIVE))
+                            add(DetailRow("Remaining Patience", "${taming.patience} / ${taming.maxPatience}", if (taming.patience <= 1) DetailTone.DANGER else DetailTone.NEUTRAL))
+                            add(DetailRow("Taming Requirement", "Lv.${spec.minTaming.roundToInt()}", DetailTone.ACCENT))
+                            if (supSkills.isNotBlank()) {
+                                add(DetailRow("Supplemental Skills", supSkills, DetailTone.ACCENT))
+                            }
+                            add(DetailRow("Favored Bait", baitName, if (taming.favoredBaitUsed) DetailTone.GOLD else DetailTone.POSITIVE))
+                            if (reqItemName != null) {
+                                add(DetailRow("Required Lure", reqItemName, DetailTone.WARNING))
+                            }
+                            if (spec.weakenBelowRatio != null) {
+                                add(DetailRow("Weaken Threshold", "Below ${(spec.weakenBelowRatio * 100).roundToInt()}% HP", DetailTone.WARNING))
+                            }
+                            spec.signature?.let { sig ->
+                                add(DetailRow("Bond Signature", "${sig.name} — ${sig.description}", DetailTone.MAGIC))
+                            }
+                        },
+                    ),
+                ),
+                tipOrLore = spec.loreHint,
+                actions = listOfNotNull(
+                    DetailAction("Soothe", testTag = "taming_inspector_soothe") { onSoothe() },
+                    if (bestBait != null) {
+                        DetailAction(
+                            label = if (bestBait.second) "★ Offer ${bestBait.first.label}" else "Offer ${bestBait.first.label}",
+                            accentColorHex = if (bestBait.second) "#E5B94C" else "#34D399",
+                            testTag = "taming_inspector_bait",
+                        ) { onOfferBait() }
+                    } else null,
+                    DetailAction(
+                        label = if (readyToBind) "Bind Bond" else "Need 80% Calm",
+                        isPrimary = true,
+                        enabled = readyToBind,
+                        testTag = "taming_inspector_bind",
+                    ) { onBind() },
+                ),
+            ),
+        )
     }
 
     Surface(
@@ -142,17 +218,24 @@ fun TamingRitualOverlay(
                     }
                 }
 
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(t.radiusSm))
-                        .background(t.bgElevated)
-                        .border(1.dp, t.borderSubtle, RoundedCornerShape(t.radiusSm))
-                        .testTag("taming_cancel_button")
-                        .clickable(onClick = onCancel),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Default.Close, contentDescription = "Cancel Taming", tint = t.textSecondary, modifier = Modifier.size(18.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    InspectInfoButton(
+                        onClick = ::openTamingDossier,
+                        contentDescription = "Inspect Taming Ritual",
+                        modifier = Modifier.testTag("taming_info_button"),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(t.radiusSm))
+                            .background(t.bgElevated)
+                            .border(1.dp, t.borderSubtle, RoundedCornerShape(t.radiusSm))
+                            .testTag("taming_cancel_button")
+                            .clickable(onClick = onCancel),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Default.Close, contentDescription = "Cancel Taming", tint = t.textSecondary, modifier = Modifier.size(18.dp))
+                    }
                 }
             }
 
@@ -181,7 +264,7 @@ fun TamingRitualOverlay(
                 )
             }
 
-            // Concise Ritual Feedback
+            // Concise Ritual Feedback (tap to read full dossier)
             Text(
                 text = taming.lastFeedback,
                 color = t.textPrimary,
@@ -190,6 +273,9 @@ fun TamingRitualOverlay(
                 lineHeight = 15.sp,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { openTamingDossier() },
             )
 
             // 3 Tactile Ritual Buttons

@@ -805,6 +805,12 @@ fun getEffectiveBuffModifiers(buffs: List<TimedBuff>?, isDarkHours: Boolean = fa
                 maxHpBonus += 20
                 treasureLuckBonus += 0.12
             }
+            BuffKind.HEARTH_BALLAD -> {
+                speedMult += 0.12
+                stamRegenMult += 0.20
+                mpRegenMult += 0.20
+                xpBonusMult += 0.08
+            }
             BuffKind.MEAL_SAVORY -> {
                 maxHpBonus += 18
                 dmgMult += 0.12
@@ -881,6 +887,35 @@ fun getEffectiveBuffModifiers(buffs: List<TimedBuff>?, isDarkHours: Boolean = fa
                 critBonus += 0.08
                 elementalResist += 0.15
             }
+            BuffKind.FESTIVAL_BLOOM -> {
+                gatherLuckBonus += 0.22
+                treasureLuckBonus += 0.12
+                stamRegenMult += 0.15
+            }
+            BuffKind.FESTIVAL_SUNFIRE -> {
+                dmgMult += 0.12
+                spellMult += 0.12
+                critBonus += 0.08
+                fireImmune = true
+            }
+            BuffKind.FESTIVAL_HARVEST -> {
+                xpBonusMult += 0.18
+                treasureLuckBonus += 0.18
+                carryWeightBonus += 18
+            }
+            BuffKind.FESTIVAL_FROSTHEARTH -> {
+                maxHpBonus += 25
+                armorBonus += 10
+                mpRegenMult += 0.25
+                frostImmune = true
+            }
+            BuffKind.HOMESTEAD_COMFORT -> {
+                xpBonusMult += 0.16
+                stamRegenMult += 0.22
+                mpRegenMult += 0.22
+                maxHpBonus += 18
+                treasureLuckBonus += 0.10
+            }
         }
     }
     return EffectiveBuffModifiers(
@@ -931,8 +966,11 @@ fun attemptLockpick(lockTier: Int, tinkeringSkill: Double): LockpickAttemptResul
 
 fun createInitialQuests(): MutableList<QuestProgress> = buildExpandedInitialQuests()
 
-fun rollBountyContracts(existingIds: List<String> = emptyList()): MutableList<GuildContract> =
-    rollExpandedBountyContracts(existingIds)
+fun rollBountyContracts(
+    existingIds: List<String> = emptyList(),
+    defeatedElites: List<String> = emptyList(),
+): MutableList<GuildContract> =
+    rollExpandedBountyContracts(existingIds, defeatedElites)
 
 data class EliteQuarrySpec(
     val id: String,

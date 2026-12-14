@@ -41,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.game.model.LockpickSessionState
+import com.example.ui.inspector.*
 import com.example.ui.theme.*
 import kotlin.math.PI
 import kotlin.math.atan2
@@ -62,6 +63,7 @@ fun LockpickModal(
     BackHandler { onClose() }
 
     val t = LocalUiTokens.current
+    val inspector = LocalInspectorController.current
     if (state == null) {
         onClose()
         return
@@ -137,6 +139,41 @@ fun LockpickModal(
                             fontSize = 11.5.sp,
                         )
                     }
+                    InspectInfoButton(
+                        onClick = {
+                            inspector.show(
+                                buildGenericInfoDetail(
+                                    title = "${state.chestName} · Lock Guide",
+                                    subtitle = tierRoman,
+                                    accentHex = "#E5B94C",
+                                    monogram = "⚷",
+                                    badges = listOf(
+                                        DetailBadge("${state.chambersTotal} Tumbler Pins", "#34D399"),
+                                        DetailBadge("Tinkering ${state.tinkeringLevel}", "#7DD3FC"),
+                                    ),
+                                    paragraphs = listOf(
+                                        "Drag along the semicircular brass dial (or tap the left/right nudge arrows) to probe each tumbler pin, then tap Turn Cylinder.",
+                                        "When you hit the hidden sweet-spot, the pin clicks into place. Missing builds tension stress—if Pick Stress reaches 100%, a lockpick snaps.",
+                                    ),
+                                    sections = listOf(
+                                        DetailSection(
+                                            heading = "Current Lock Telemetry",
+                                            rows = listOf(
+                                                DetailRow("Pins Unlocked", "${state.chambersUnlocked} / ${state.chambersTotal}", DetailTone.POSITIVE),
+                                                DetailRow("Force Pry Odds", "${state.forcePryOddsPct}% (Costs 18 Stamina)", DetailTone.WARNING),
+                                                DetailRow("Lockpicks Owned", "${state.lockpicksOwned}", if (state.lockpicksOwned > 0) DetailTone.GOLD else DetailTone.DANGER),
+                                                if (state.isTownOwned) DetailRow("Civic Ownership", "Town-owned coffer (-6 Reputation on break-in)", DetailTone.DANGER)
+                                                else DetailRow("Ownership", "Wild / Dungeon Chest (No reputation penalty)", DetailTone.POSITIVE),
+                                            ),
+                                        ),
+                                    ),
+                                    tipOrLore = "Higher Tinkering widens every sweet-spot and reduces pick stress buildup. Crafting Iron Lockpicks on your Field Bench keeps you ready!",
+                                ),
+                            )
+                        },
+                        contentDescription = "Lockpicking mechanics and odds",
+                        modifier = Modifier.testTag("lockpick_info_button"),
+                    )
                     IconButton(
                         onClick = onClose,
                         modifier = Modifier

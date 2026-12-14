@@ -1,6 +1,7 @@
 package com.example.game.engine
 
 import com.example.game.audio.CreatureAudioEvent
+import com.example.game.audio.MusicContext
 import com.example.game.audio.VoiceEmotion
 import com.example.game.audio.sfx
 import com.example.game.data.*
@@ -34,8 +35,13 @@ data class ProximitySnapshot(
     val nearWaterBasin: WorldNode? = null,
     val nearLoreBook: WorldNode? = null,
     val nearSupplyChest: WorldNode? = null,
+    val nearDiceTable: WorldNode? = null,
     val nearDungeonMechanism: WorldNode? = null,
     val nearRestBed: WorldNode? = null,
+    val nearRiftObelisk: WorldNode? = null,
+    val nearArenaTotem: WorldNode? = null,
+    val nearFestivalShrine: WorldNode? = null,
+    val nearHomesteadSign: WorldNode? = null,
     val nearBuildingDoor: BuildingPortal? = null,
     val atExitDoor: Boolean = false,
     val nearPortal: ZonePortal? = null,
@@ -137,6 +143,8 @@ fun stepSimulation(
     tickArtificerConstructAndWard(session, dt, callbacks)
     tickGroundTelegraphs(session, dt, buffs, callbacks)
     tickDungeonMechanismsAndTraps(session, dt, buffs, callbacks)
+    tickRiftTrialAffixes(session, dt, buffs, callbacks)
+    tickArenaSession(session, dt)
 
     // Fishing wait / bite loop
     if (session.fishingPhase == "waiting") {
@@ -382,18 +390,19 @@ fun stepSimulation(
         val activeCompBonus = getCombinedCompanionPlayerBonuses(getActiveCompanions(p))
         val compRegen = activeCompBonus.hpRegenBonus
         val gearMagicTotal = p.equipment.values.sumOf { it.magicBonus ?: 0 } + augTotals.magicBonus
-        val targetMaxHp = 100.0 + buffs.maxHpBonus + setBonuses.maxHpBonus + augTotals.maxHpBonus
+        val deedMastery = computeHeroicDeedMasteryBonuses(p)
+        val targetMaxHp = 100.0 + buffs.maxHpBonus + setBonuses.maxHpBonus + augTotals.maxHpBonus + deedMastery.bonusMaxHp
         if (targetMaxHp > p.maxHp) {
             p.hp = min(targetMaxHp, p.hp + (targetMaxHp - p.maxHp))
         }
         p.maxHp = max(100.0, targetMaxHp)
         if (p.hp > p.maxHp) p.hp = p.maxHp
 
-        val targetMaxMp = 50.0 + floor((p.skills[SkillId.MAGERY] ?: 0.0) * 0.6) + getFocusBonusMaxMana(p) + gearMagicTotal * 0.45 + setBonuses.maxMpBonus + augTotals.maxMpBonus
+        val targetMaxMp = 50.0 + floor((p.skills[SkillId.MAGERY] ?: 0.0) * 0.6) + getFocusBonusMaxMana(p) + gearMagicTotal * 0.45 + setBonuses.maxMpBonus + augTotals.maxMpBonus + deedMastery.bonusMaxMp
         p.maxMp = max(50.0, targetMaxMp)
         if (p.mp > p.maxMp) p.mp = p.maxMp
 
-        val targetMaxStam = 100.0 + ((p.skills[SkillId.TACTICS] ?: 0.0) * 0.6).toInt() + augTotals.maxStamBonus
+        val targetMaxStam = 100.0 + ((p.skills[SkillId.TACTICS] ?: 0.0) * 0.6).toInt() + augTotals.maxStamBonus + deedMastery.bonusMaxStamina
         if (targetMaxStam > p.maxStamina) {
             p.stamina = min(targetMaxStam, p.stamina + (targetMaxStam - p.maxStamina))
         }
@@ -422,7 +431,8 @@ fun stepSimulation(
         resurrectPlayer(session, "Valenford Square Sanctuary")
     }
 
-    // 8. NPC Update (Patrol, Ambient Barks, Provoked Combat, Respawn)
+    // 8. NPC Update (Schedules, Patrol, Ambient Barks, Provoked Combat, Respawn)
+    updateNpcSchedules(session, zone, dayInfo.phase, dt)
     var nearestNpcDist = 999.0
     for (npc in session.getActiveNpcs()) {
         if (npc.dead) {
@@ -438,9 +448,29 @@ fun stepSimulation(
         }
         if (npc.hitFlash > 0.0) npc.hitFlash = max(0.0, npc.hitFlash - dt)
         if ((npc.attackCooldown ?: 0.0) > 0.0) npc.attackCooldown = max(0.0, (npc.attackCooldown ?: 0.0) - dt)
+        if (npc.warningCooldownSec > 0.0) npc.warningCooldownSec = max(0.0, npc.warningCooldownSec - dt)
 
         val distToP = hypot(npc.x - p.x, npc.y - p.y)
         if (distToP < nearestNpcDist) nearestNpcDist = distToP
+
+        if ((npc.role == NpcRole.GUARD || npc.role == NpcRole.RANGER) &&
+            !npc.provoked &&
+            !p.isDead &&
+            p.reputation <= -10 &&
+            distToP <= 5.5 &&
+            npc.warningCooldownSec <= 0.0
+        ) {
+            npc.warningCooldownSec = 24.0
+            npc.facing = computeFacingToward(npc.x, npc.y, p.x, p.y)
+            val fine = computeCivicRestitutionFine(p.reputation)
+            val name = p.appearance.name.ifBlank { "wanderer" }
+            spawnFloatingText(session, npc.x, npc.y - 1.45, "Watch Warning (${p.reputation} Rep · ${fine}g Fine)", "#fca5a5", 2.8)
+            setStatus(session, "${npc.name}: \"Steady there, $name—your Valenford standing is ${p.reputation}. Pay ${fine}g civic restitution to clear your record.\"")
+            sfx.humanVoice(sfx.getNpcVoiceProfile(npc.role.wire), VoiceEmotion.WARN, sfx.getNpcPitchBias(npc.id), calcAudioPan(npc.x, p.x))
+        }
+
+        val hasNightPatrol = npc.nightPatrolWaypoints.isNotEmpty() &&
+            (dayInfo.phase == DayPhase.DUSK || dayInfo.phase == DayPhase.NIGHT)
 
         if (npc.provoked && !p.isDead) {
             ensureNpcCombatStats(npc)
@@ -466,13 +496,47 @@ fun stepSimulation(
             } else {
                 npc.provoked = false
             }
-        } else if ((npc.patrolRadius ?: 0.0) > 0.1 && npc.homeX != null && npc.homeY != null) {
+        } else if (hasNightPatrol && npc.scheduleState != NpcScheduleState.COMMUTING_IN && npc.scheduleState != NpcScheduleState.COMMUTING_OUT) {
             if (npc.pauseTimer > 0.0) {
                 npc.pauseTimer -= dt
             } else {
+                val wpIdx = npc.patrolWpIdx.mod(npc.nightPatrolWaypoints.size)
+                val (targetX, targetY) = npc.nightPatrolWaypoints[wpIdx]
+                val dx = targetX - npc.x
+                val dy = targetY - npc.y
+                val d = hypot(dx, dy)
+                if (d <= 0.45) {
+                    npc.patrolWpIdx = (wpIdx + 1) % npc.nightPatrolWaypoints.size
+                    npc.pauseTimer = 1.6 + Random.nextDouble() * 1.4
+                } else {
+                    val spd = 1.45
+                    val nx = npc.x + (dx / d) * spd * dt
+                    val ny = npc.y + (dy / d) * spd * dt
+                    if (isWalkableForEnemy(session, currentMap, nx, ny, zone, session.currentInterior)) {
+                        npc.x = nx; npc.y = ny
+                        npc.facing = computeFacingToward(npc.x, npc.y, targetX, targetY)
+                        npc.walkCycle += dt * 2.9
+                    } else {
+                        npc.patrolWpIdx = (wpIdx + 1) % npc.nightPatrolWaypoints.size
+                        npc.pauseTimer = 1.0
+                    }
+                }
+            }
+        } else if (
+            (npc.patrolRadius ?: 0.0) > 0.1 &&
+            npc.homeX != null &&
+            npc.homeY != null &&
+            npc.scheduleState != NpcScheduleState.COMMUTING_IN &&
+            npc.scheduleState != NpcScheduleState.COMMUTING_OUT
+        ) {
+            if (npc.pauseTimer > 0.0) {
+                npc.pauseTimer -= dt
+            } else {
+                val hx = npc.homeX ?: npc.x
+                val hy = npc.homeY ?: npc.y
                 npc.patrolProgress += dt * 0.45
-                val targetX = npc.homeX + cos(npc.patrolProgress) * (npc.patrolRadius ?: 1.0)
-                val targetY = npc.homeY + sin(npc.patrolProgress * 0.8) * (npc.patrolRadius ?: 1.0)
+                val targetX = hx + cos(npc.patrolProgress) * (npc.patrolRadius ?: 1.0)
+                val targetY = hy + sin(npc.patrolProgress * 0.8) * (npc.patrolRadius ?: 1.0)
                 val dx = targetX - npc.x
                 val dy = targetY - npc.y
                 val d = hypot(dx, dy)
@@ -678,6 +742,8 @@ fun stepSimulation(
 
     // 12. Enemies AI, Knockback & Ambient Sound Selection
     var bestAmbSound: CachedAmbientSound? = null
+    var anyHostileEngaged = false
+    var highestBossPhase = 0
     for (en in allActiveEnemies) {
         if (en.dead) {
             en.respawnTimer -= dt
@@ -729,6 +795,10 @@ fun stepSimulation(
         val effSpeed = en.speed * slowMult * (if (en.bossPhase >= 3) 1.18 else if (en.bossPhase == 2) 1.08 else 1.0)
 
         if (aggressive && dist <= en.aggroRange + (if (en.provoked) 4.0 else 0.0)) {
+            anyHostileEngaged = true
+            if (en.isBoss || en.isElite) {
+                highestBossPhase = max(highestBossPhase, en.bossPhase.coerceIn(1, 3))
+            }
             if (en.aiState != AiState.CHASE && dist <= en.aggroRange) {
                 en.aiState = AiState.CHASE
                 sfx.creatureSound(en.kind, CreatureAudioEvent.AGGRO, calcAudioPan(en.x, p.x))
@@ -817,6 +887,21 @@ fun stepSimulation(
                     }
                 }
             }
+        }
+    }
+    if (anyHostileEngaged) {
+        session.combatMusicTimer = max(session.combatMusicTimer, 5.5)
+    } else {
+        session.combatMusicTimer = max(0.0, session.combatMusicTimer - dt)
+    }
+    if (highestBossPhase > 0) {
+        session.activeBossPhase = highestBossPhase
+    } else {
+        val livingBossStillEngaged = allActiveEnemies.any {
+            !it.dead && (it.isBoss || it.isElite) && (it.provoked || it.aiState != AiState.IDLE) && hypot(it.x - p.x, it.y - p.y) <= it.aggroRange + 8.0
+        }
+        if (!livingBossStillEngaged || session.combatMusicTimer <= 0.0) {
+            session.activeBossPhase = 0
         }
     }
     session.closestAmbientEnemy = bestAmbSound
@@ -1061,6 +1146,9 @@ fun stepSimulation(
         }
     }
 
+    // 16b. Seasonal Festival Announcements & Frontier Roadside Events
+    tickSeasonalFestivalAndRoadside(session, dt, callbacks)
+
     // 17. Off-zone node/enemy respawn catch-up every 2 seconds
     session.offzoneRespawnTick += dt
     if (session.offzoneRespawnTick >= 2.0) {
@@ -1098,7 +1186,7 @@ fun stepSimulation(
         }
     }
 
-    // 18. Ambience Audio Sync
+    // 18. Ambience & Reactive Music Audio Sync
     sfx.updateAmbience(
         timeOfDay = session.timeOfDay,
         biome = session.currentZone,
@@ -1107,12 +1195,25 @@ fun stepSimulation(
         paused = false,
         weather = session.weather,
     )
+    sfx.updateMusicContext(
+        MusicContext(
+            biome = session.currentZone,
+            isIndoors = session.currentInterior != null,
+            isDungeon = currentBuilding?.isDungeon == true || currentBuilding?.isSecret == true,
+            isDead = p.isDead,
+            inCombat = session.combatMusicTimer > 0.0 || zone.npcs.any { !it.dead && it.provoked },
+            isBossFight = session.activeBossPhase > 0,
+            bossPhase = session.activeBossPhase.coerceIn(1, 3),
+            dayPhase = dayInfo.phase,
+        ),
+    )
 
     // 19. Compute Proximity Snapshot for Context HUD
     val nearNpc = findClosestNpcInRange(session, 2.8)
     val nearAnvilOrCamp = findClosestNodeInRange(session, 3.0) { it.kind == NodeKind.ANVIL_FORGE || it.kind == NodeKind.CAMPFIRE }
     val nearBankChest = findClosestNodeInRange(session, 2.8) { it.kind == NodeKind.BANK_CHEST }
     val nearBountyBoard = findClosestNodeInRange(session, 2.8) { it.kind == NodeKind.BOUNTY_BOARD }
+    val nearDiceTable = findClosestNodeInRange(session, 2.6) { it.kind == NodeKind.DICE_TABLE }
     val nearChest = findClosestNodeInRange(session, 2.5) { it.kind == NodeKind.TREASURE_CHEST }
     val nearSupplyChest = findClosestNodeInRange(session, 2.5) { it.kind == NodeKind.SUPPLY_CHEST }
     val nearStation = findClosestNodeInRange(session, 2.7) {
@@ -1126,6 +1227,11 @@ fun stepSimulation(
             (it.kind == NodeKind.DUNGEON_GATE && !it.unlocked)
     }
     val nearRestBed = findClosestNodeInRange(session, 2.5) { it.kind == NodeKind.REST_BED }
+    val nearRiftObelisk = findClosestNodeInRange(session, 2.8) { it.kind == NodeKind.RIFT_OBELISK }
+    val nearArenaTotem = findClosestNodeInRange(session, 2.8) { it.kind == NodeKind.ARENA_TOTEM }
+    val nearFestivalShrine = findClosestNodeInRange(session, 2.8) { it.kind == NodeKind.FESTIVAL_SHRINE }
+    val nearHomesteadSign = findClosestNodeInRange(session, 2.8) { it.kind == NodeKind.HOMESTEAD_DEED_SIGN || it.kind == NodeKind.HOMESTEAD_TROPHY_RACK }
+    val nearCaravanWagon = findClosestNodeInRange(session, 2.8) { it.kind == NodeKind.CARAVAN_WAGON }
     val nearShrine = findClosestNodeInRange(session, 2.6) { it.kind == NodeKind.SHRINE }
     val nearWaystone = findClosestNodeInRange(session, 2.7) { it.kind == NodeKind.WAYSTONE }
     val nearBrazier = findClosestNodeInRange(session, 2.5) { it.kind == NodeKind.LANTERN }
@@ -1148,10 +1254,19 @@ fun stepSimulation(
     val primaryLabel = when {
         nearClue != null && !p.isDead -> "Dig Treasure"
         nearCorpse != null && !p.isDead -> "Loot Corpse"
-        atExit -> "Exit Building"
-        nearBldg != null -> "Enter ${nearBldg.name}"
+        atExit -> if (session.activeRiftTrial != null) "Exit Rift Trial" else "Exit Building"
+        nearBldg != null -> if (nearBldg.id == "bldg_homestead" && p.homesteadTier < 2) {
+            if (p.homesteadTier == 0) "Claim Camp Plot" else "Manage Wayfarer Camp"
+        } else {
+            "Enter ${nearBldg.name}"
+        }
         nearPortal != null -> "Travel -> ${biomeName(nearPortal.toZone)}"
         nearNpc != null -> "Talk: ${nearNpc.name}"
+        nearRiftObelisk != null -> "Open Astral Rift"
+        nearArenaTotem != null -> "Proving Grounds"
+        nearFestivalShrine != null -> "Festival Shrine"
+        nearHomesteadSign != null -> if (p.homesteadTier == 0) "Claim Camp Plot" else "Camp & Homestead"
+        nearCaravanWagon != null -> "Inspect Caravan"
         nearDungeonMech != null -> when (nearDungeonMech.kind) {
             NodeKind.DUNGEON_LEVER -> "Pull ${nearDungeonMech.name}"
             NodeKind.CRACKED_WALL -> "Break ${nearDungeonMech.name}"
@@ -1159,6 +1274,7 @@ fun stepSimulation(
         }
         nearBankChest != null -> "Open Bank Vault"
         nearBountyBoard != null -> "Guild Bounties"
+        nearDiceTable != null -> "Play Crown & Bones"
         nearWaystone != null -> if (p.isDead) "Resurrect at Waystone" else "Attune Waystone"
         nearShrine != null -> "Examine Shrine"
         nearLoreBook != null -> "Read: ${nearLoreBook.name}"
@@ -1191,8 +1307,13 @@ fun stepSimulation(
         nearWaterBasin = nearWaterBasin,
         nearLoreBook = nearLoreBook,
         nearSupplyChest = nearSupplyChest,
+        nearDiceTable = nearDiceTable,
         nearDungeonMechanism = nearDungeonMech,
         nearRestBed = nearRestBed,
+        nearRiftObelisk = nearRiftObelisk,
+        nearArenaTotem = nearArenaTotem,
+        nearFestivalShrine = nearFestivalShrine,
+        nearHomesteadSign = nearHomesteadSign,
         nearBuildingDoor = nearBldg,
         atExitDoor = atExit,
         nearPortal = nearPortal,
@@ -1218,6 +1339,7 @@ fun applyDamageToPlayer(
 ) {
     val p = session.player
     if (p.isDead) return
+    session.combatMusicTimer = max(session.combatMusicTimer, 7.5)
 
     // Perfect Parry check takes priority over regular damage when timing window is active!
     if (p.parryWindowSec > 0.0) {
@@ -1233,7 +1355,8 @@ fun applyDamageToPlayer(
         augTotals.armorBonus +
         buffs.armorBonus +
         setBonuses.armorBonus +
-        getCombinedCompanionPlayerBonuses(getActiveCompanions(p)).armorBonus
+        getCombinedCompanionPlayerBonuses(getActiveCompanions(p)).armorBonus +
+        computeHeroicDeedMasteryBonuses(p).bonusArmor.roundToInt()
     val totalArmor = if (hasCombatStatus(p.statusEffects, CombatStatusKind.SUNDER)) (baseArmor * 0.65) else baseArmor.toDouble()
     val scaledRawDmg = rawDmg * p.difficulty.damageTakenMult
     var dmg = scaledRawDmg * (100.0 / (100.0 + max(0.0, totalArmor) * 2.2))

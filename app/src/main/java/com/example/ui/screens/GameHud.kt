@@ -103,6 +103,7 @@ fun GameHudScreen(
                 gold = uiState.gold,
                 dayCount = uiState.dayCount,
                 season = uiState.season,
+                festivalRibbons = uiState.festivalRibbons,
                 difficulty = uiState.difficulty,
                 clock = dayInfo.clock,
                 weatherLabel = weatherMeta.label,
@@ -514,15 +515,41 @@ fun GameHudScreen(
                     uiState.exposureHeat >= 35.0 ||
                     (uiState.gatherStreak >= 2 && uiState.gatherStreakTimer > 0.0)
                 val hasArtificeActive = uiState.activeAetherWardTimer > 0.0 || uiState.activeConstructTimer > 0.0
-                if (uiState.dungeonDelve != null || uiState.activeBoss != null || uiState.playerStatuses.isNotEmpty() || uiState.riposteReadySec > 0.0 || hasArtificeActive || showExposureOrStreak) {
+                val hasEndgameOrRoadside = uiState.activeArenaSession != null ||
+                    uiState.activeRiftTrial != null ||
+                    uiState.activeRoadsideEvent != null
+                if (uiState.dungeonDelve != null || uiState.activeBoss != null || hasEndgameOrRoadside || uiState.playerStatuses.isNotEmpty() || uiState.riposteReadySec > 0.0 || hasArtificeActive || showExposureOrStreak) {
                     Column(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
-                            .widthIn(max = 360.dp)
+                            .widthIn(max = 380.dp)
                             .padding(top = 2.dp, start = 8.dp, end = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
+                        uiState.activeArenaSession?.let { arena ->
+                            val aliveCount = viewModel.session.world[BiomeId.VALENFORD]?.enemies
+                                ?.count { it.id in arena.waveEnemyIds && it.hp > 0.0 } ?: 0
+                            ArenaTrialHudStrip(
+                                arena = arena,
+                                aliveFoes = aliveCount,
+                                onLeave = { viewModel.forfeitArenaAction() },
+                            )
+                        }
+                        uiState.activeRiftTrial?.let { rift ->
+                            RiftTrialHudStrip(
+                                rift = rift,
+                                onEvacuate = { viewModel.evacuateRiftTrialAction() },
+                            )
+                        }
+                        uiState.activeRoadsideEvent?.let { ev ->
+                            val remainingRaiders = viewModel.session.world[ev.zoneId]?.enemies
+                                ?.count { it.id in ev.raiderIds && it.hp > 0.0 } ?: 0
+                            RoadsideEventHudStrip(
+                                event = ev,
+                                remainingRaiders = remainingRaiders,
+                            )
+                        }
                         uiState.dungeonDelve?.let { delve ->
                             DungeonDelveStrip(delve = delve)
                         }
@@ -889,6 +916,7 @@ private fun PlayTopHeader(
     gold: Int,
     dayCount: Int,
     season: Season,
+    festivalRibbons: Int,
     difficulty: DifficultyMode,
     clock: String,
     weatherLabel: String,
@@ -947,20 +975,30 @@ private fun PlayTopHeader(
                         modifier = Modifier
                             .testTag("hud_season_badge")
                             .clickable {
+                                val fest = SEASONAL_FESTIVALS.getValue(season)
+                                val seasonDay = getDayWithinSeason(dayCount)
                                 inspector.show(
                                     buildGenericInfoDetail(
-                                        title = "${season.label} Season",
-                                        subtitle = "Day $dayCount · Seasonal Realm Shift",
-                                        accentHex = season.accentHex,
+                                        title = "${season.label} · ${fest.title}",
+                                        subtitle = "Day $dayCount · Season Day $seasonDay / $DAYS_PER_SEASON",
+                                        accentHex = fest.accentHex,
                                         monogram = season.label.take(2).uppercase(),
+                                        badges = listOf(
+                                            DetailBadge(fest.title, fest.accentHex),
+                                            DetailBadge("$festivalRibbons Ribbons", "#FDE047"),
+                                        ),
                                         paragraphs = listOf(
+                                            fest.subtitle,
                                             season.summary,
-                                            "Seasons rotate every 10 days across Valenford, shaping realm atmosphere, rare seasonal herb blooms, and seasonal fish species.",
+                                            "Seasons rotate every $DAYS_PER_SEASON in-game days. Visit the Festival Pavilion in Valenford Square or Steward Aurelia to claim the seasonal blessing and browse festival treats & keepsakes.",
                                         ),
                                         sections = listOf(
                                             DetailSection(
-                                                heading = "Active Realm Weather",
+                                                heading = "Active Festival & Weather",
                                                 rows = listOf(
+                                                    DetailRow("Season Calendar", "Day $seasonDay of $DAYS_PER_SEASON (${DAYS_PER_SEASON - seasonDay} day(s) until next season)", DetailTone.ACCENT),
+                                                    DetailRow("Festival Blessing", "${fest.buffLabel} (${fest.buffSummary})", DetailTone.GOLD),
+                                                    DetailRow("Festival Ribbons", "$festivalRibbons collected", DetailTone.POSITIVE),
                                                     DetailRow("Current Weather", weatherLabel, DetailTone.ACCENT),
                                                     DetailRow("Weather Effect", weatherHint, DetailTone.POSITIVE),
                                                 ),
@@ -2072,3 +2110,154 @@ private fun DungeonDelveStrip(delve: DungeonDelveHudInfo) {
         }
     }
 }
+
+@Composable
+private fun ArenaTrialHudStrip(
+    arena: ArenaSessionState,
+    aliveFoes: Int,
+    onLeave: () -> Unit,
+) {
+    val t = LocalUiTokens.current
+    val tierCol = parseComposeColor(arena.tier.colorHex, RpgColors.Gold)
+    Surface(
+        modifier = Modifier.testTag("hud_arena_strip"),
+        shape = RoundedCornerShape(10.dp),
+        color = t.bgHud.copy(alpha = 0.92f),
+        border = BorderStroke(1.2.dp, tierCol.copy(alpha = 0.72f)),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f, fill = false)) {
+                Text(
+                    text = "${arena.tier.label} · Wave ${arena.currentWave}/${arena.totalWaves}",
+                    color = tierCol,
+                    fontFamily = CinzelFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                )
+                Text(
+                    text = if (arena.intermissionSec > 0.0) {
+                        "Next wave in ${ceil(arena.intermissionSec).toInt()}s..."
+                    } else {
+                        "$aliveFoes challenger(s) remaining in the ring"
+                    },
+                    color = t.textSecondary,
+                    fontFamily = JetBrainsMonoFamily,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                )
+            }
+            RpgOutlineButton(
+                text = "Leave",
+                compact = true,
+                onClick = onLeave,
+                modifier = Modifier.testTag("hud_arena_leave_button"),
+            )
+        }
+    }
+}
+
+@Composable
+private fun RiftTrialHudStrip(
+    rift: RiftTrialSessionState,
+    onEvacuate: () -> Unit,
+) {
+    val t = LocalUiTokens.current
+    val sc = getRiftTierScalars(rift.mythicTier)
+    val tierCol = if (rift.bossDefeated) RpgColors.EmeraldLight else parseComposeColor(sc.colorHex, RpgColors.Violet)
+    Surface(
+        modifier = Modifier.testTag("hud_rift_strip"),
+        shape = RoundedCornerShape(10.dp),
+        color = t.bgHud.copy(alpha = 0.92f),
+        border = BorderStroke(1.2.dp, tierCol.copy(alpha = 0.78f)),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f, fill = false)) {
+                Text(
+                    text = if (rift.bossDefeated) "${sc.label} Rift Cleared!" else "${sc.label} Rift · ${rift.bossName}",
+                    color = tierCol,
+                    fontFamily = CinzelFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = when {
+                        rift.bossDefeated -> "Collect drops & tap Return to Valenford"
+                        rift.affixes.isEmpty() -> "Standard Mythic Echo"
+                        else -> rift.affixes.joinToString(" · ") { it.label }
+                    },
+                    color = t.textSecondary,
+                    fontFamily = JetBrainsMonoFamily,
+                    fontSize = 9.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (rift.bossDefeated) {
+                RpgPrimaryButton(
+                    text = "Return",
+                    compact = true,
+                    accentColor = RpgColors.Emerald,
+                    onClick = onEvacuate,
+                    modifier = Modifier.testTag("hud_rift_evacuate_button"),
+                )
+            } else {
+                RpgOutlineButton(
+                    text = "Evacuate",
+                    compact = true,
+                    onClick = onEvacuate,
+                    modifier = Modifier.testTag("hud_rift_evacuate_button"),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoadsideEventHudStrip(
+    event: RoadsideEventState,
+    remainingRaiders: Int,
+) {
+    val t = LocalUiTokens.current
+    val accentCol = if (event.kind == RoadsideEventKind.CARAVAN_ESCORT) RpgColors.Gold else RpgColors.Orange
+    Surface(
+        modifier = Modifier.testTag("hud_roadside_strip"),
+        shape = RoundedCornerShape(10.dp),
+        color = t.bgHud.copy(alpha = 0.90f),
+        border = BorderStroke(1.dp, accentCol.copy(alpha = 0.65f)),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = event.title,
+                color = accentCol,
+                fontFamily = CinzelFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 10.5.sp,
+                maxLines = 1,
+            )
+            Text(
+                text = if (remainingRaiders > 0) "$remainingRaiders raiders · (${event.x.roundToInt()}, ${event.y.roundToInt()})"
+                else "Inspect wagon (${event.x.roundToInt()}, ${event.y.roundToInt()})",
+                color = t.textSecondary,
+                fontFamily = JetBrainsMonoFamily,
+                fontSize = 10.sp,
+                maxLines = 1,
+            )
+        }
+    }
+}
+

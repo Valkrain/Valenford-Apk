@@ -554,7 +554,10 @@ fun buildExpandedInitialQuests(): MutableList<QuestProgress> = mutableListOf(
     ),
 ).apply { addAll(MINOR_SITE_QUESTS) }
 
-fun rollExpandedBountyContracts(existingIds: List<String> = emptyList()): MutableList<GuildContract> {
+fun rollExpandedBountyContracts(
+    existingIds: List<String> = emptyList(),
+    defeatedElites: List<String> = emptyList(),
+): MutableList<GuildContract> {
     val pool = listOf(
         GuildContract("bounty_wolves", "Cull Timber Wolves", ContractKind.HUNT, "wolf", "Timber / Coastal Wolves", 0, 4, 65, 20, 6, SkillId.TACTICS, 1.5),
         GuildContract("bounty_bandits", "Break Highway Raiders", ContractKind.HUNT, "bandit", "Ironcrag Bandits / Smugglers", 0, 4, 95, 28, 10, SkillId.SWORDSMANSHIP, 1.8),
@@ -570,7 +573,11 @@ fun rollExpandedBountyContracts(existingIds: List<String> = emptyList()): Mutabl
         GuildContract("bounty_hearth_feast", "Hearthstone Kitchen Order", ContractKind.CRAFT, "consumable", "Hearth Meals & Potions", 0, 4, 100, 30, 9, SkillId.COOKING, 1.9),
         GuildContract("bounty_guild_tailor", "Scout Cloak & Tackle Stock", ContractKind.CRAFT, "consumable", "Crafted Gear, Lures or Kits", 0, 3, 90, 26, 8, SkillId.TAILORING, 1.8),
     )
-    return pool.sortedWith(
+    val awakenedPool = buildAwakenedEliteBountyContracts(defeatedElites, existingIds)
+    val awakenedPicked = awakenedPool.take(if (defeatedElites.size >= 3) 2 else 1)
+    val regularCount = (4 - awakenedPicked.size).coerceAtLeast(2)
+    val regularPicked = pool.sortedWith(
         compareBy<GuildContract> { if (it.id in existingIds) 1 else 0 }.thenBy { Random.nextDouble() }
-    ).take(4).map { it.copy(progress = 0, completed = false, claimed = false) }.toMutableList()
+    ).take(regularCount).map { it.copy(progress = 0, completed = false, claimed = false) }
+    return (awakenedPicked + regularPicked).toMutableList()
 }

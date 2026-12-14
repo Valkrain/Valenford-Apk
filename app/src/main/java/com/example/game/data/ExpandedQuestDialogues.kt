@@ -53,11 +53,14 @@ private fun buildNewValenfordNpcTree(
     val qMap = quests.associateBy { it.id }
     val saga = qMap["main_accord_saga"]
     val charName = ctx.appearance?.name?.ifBlank { "Traveler" } ?: "Traveler"
-    val atmos = valenfordAtmosphereLead(npcId, ctx, saga?.stage ?: 0, saga?.branch)
+    val perks = getCivicReputationPerks(ctx.reputation)
+    val civicLead = perks.civicTitle?.let { "Hail, $it! " } ?: ""
+    val atmos = valenfordAtmosphereLead(npcId, ctx, saga?.stage ?: 0, saga?.branch) + civicLead
 
     when (npcId) {
         "npc_bramwell" -> {
             val qHearth = qMap["hearth_and_grain"]
+            val roomFeeLabel = if (perks.freeInnStays) "Complimentary · ${perks.civicTitle ?: "Respected"}" else "15g"
             val choices = mutableListOf<DialogueChoice>()
             when (qHearth?.stage ?: 0) {
                 0 -> choices += DialogueChoice(
@@ -83,16 +86,36 @@ private fun buildNewValenfordNpcTree(
                     ),
                 )
             }
+            choices += DialogueChoice(
+                label = "Book a private featherbed room & hot supper ($roomFeeLabel)",
+                nextNodeId = "bramwell_lodging",
+                effect = DialogueEffect(bookTavernLodging = true),
+            )
+            choices += DialogueChoice(
+                label = "Play Crown & Bones at the tavern dice table",
+                nextNodeId = "__OPEN_DICE__",
+                effect = DialogueEffect(unlockRumorId = "tavern_crown_and_bones"),
+            )
             choices += DialogueChoice("Tell me about the stations inside the Hearthstone.", nextNodeId = "house_tour")
-            choices += DialogueChoice("Any road gossip from traveling caravans?", nextNodeId = "tavern_gossip", effect = DialogueEffect(unlockRumorId = "frontier_highways"))
+            choices += DialogueChoice("Any evening rumors from traveling caravans?", nextNodeId = "tavern_gossip", effect = DialogueEffect(unlockRumorId = "frontier_highways"))
             choices += DialogueChoice("I'll warm by the hearth awhile.")
 
             return mapOf(
                 "root" to DialogueNode(
                     id = "root",
                     speaker = "Innkeeper Bramwell",
-                    text = "${atmos}Welcome to The Hearthstone Tavern, $charName! Pull up a stool—my stew-pot's simmering, the cider cask is fresh, and travelers leave half the valley's rumors right on that almanac stand.",
+                    text = "${atmos}Welcome to The Hearthstone Tavern, $charName! Pull up a stool—my stew-pot's simmering, Minstrel Barden's tuning by the fire, and the Crown & Bones felt table is open till dawn.",
                     choices = choices,
+                ),
+                "bramwell_lodging" to DialogueNode(
+                    id = "bramwell_lodging",
+                    speaker = "Innkeeper Bramwell",
+                    text = if (perks.freeInnStays) {
+                        "Your upstairs room is kept spotless with fresh cider and hearth-pie, ${perks.civicTitle ?: "friend"}! Complimentary stay on the house—that Tavern-Rested vigor even earns you a lucky dice re-roll at Crown & Bones!"
+                    } else {
+                        "Right upstairs to our warmest featherbed! Fresh pie, spiced cider, dry clothes, and full Tavern-Rested vigor—that even grants you one lucky dice re-roll at the Crown & Bones table!"
+                    },
+                    choices = listOf(DialogueChoice("Back to other topics.", nextNodeId = "root"), DialogueChoice("Sleep easy tonight.")),
                 ),
                 "hearth_offer" to DialogueNode(
                     id = "hearth_offer",
@@ -132,14 +155,72 @@ private fun buildNewValenfordNpcTree(
                 "house_tour" to DialogueNode(
                     id = "house_tour",
                     speaker = "Innkeeper Bramwell",
-                    text = "Make yourself at home: the Cooking Fireplace grants +15% Cooking mastery when you brew meals, the Spring & Cider Cask refills hydration and waterskins free of charge, the Traveler's Almanac holds road notes, and there's spare kitchen supplies in my pantry trunk. Just stay out of my locked cellar strongbox—I keep my rainy-day coin in there!",
+                    text = "Make yourself at home: the Cooking Fireplace grants +15% Cooking mastery when you brew meals, the emerald-felt Crown & Bones table in the southeast corner hosts friendly 2d6 wagers, the Spring & Cider Cask refills hydration free, and the Traveler's Almanac holds road notes.",
                     choices = listOf(DialogueChoice("Ask something else.", nextNodeId = "root"), DialogueChoice("Good to know!")),
                 ),
                 "tavern_gossip" to DialogueNode(
                     id = "tavern_gossip",
                     speaker = "Innkeeper Bramwell",
-                    text = "Caravan drivers swear Chief Vane's boys are taxing Ironcrag East, sailors from Sunlit Coast whisper about false red lanterns near Smuggler's Cove, and Chronicler Orin over in Town Hall hasn't slept in three days digging up the First Accord charter.",
-                    choices = listOf(DialogueChoice("Ask something else.", nextNodeId = "root"), DialogueChoice("Thanks for the ear, Bramwell.")),
+                    text = "Caravan drivers swear Chief Vane's boys are taxing Ironcrag East, sailors from Sunlit Coast whisper about false red lanterns near Smuggler's Cove, and Minstrel Barden's been collecting verses about Valenford's Civic Charter honors!",
+                    choices = listOf(
+                        DialogueChoice("Ask about Valenford's Civic Charter ranks.", nextNodeId = "tavern_charter", effect = DialogueEffect(unlockRumorId = "valenford_civic_honors")),
+                        DialogueChoice("Ask something else.", nextNodeId = "root"),
+                        DialogueChoice("Thanks for the ear, Bramwell."),
+                    ),
+                ),
+                "tavern_charter" to DialogueNode(
+                    id = "tavern_charter",
+                    speaker = "Innkeeper Bramwell",
+                    text = "Earn +10 Reputation to become a Friend of the Watch (free inn beds & 5% market favor), +40 for Chartered Warden (free minstrel ballads & 12% favor), or +100 for Paragon of the Accord (20% market discount town-wide)!",
+                    choices = listOf(DialogueChoice("Ask something else.", nextNodeId = "root"), DialogueChoice("Worth striving for!")),
+                ),
+            )
+        }
+
+        "npc_barden_minstrel" -> {
+            val songFeeLabel = if (perks.freeMinstrelSongs) "Complimentary · ${perks.civicTitle ?: "Renowned"}" else "12g"
+            return mapOf(
+                "root" to DialogueNode(
+                    id = "root",
+                    speaker = "Minstrel Barden",
+                    text = "${atmos}Well met by hearthlight, $charName! Every weary ranger and bold adventurer deserves a chorus before dawn. Fancy a brisk ballad for the road or a hand at Crown & Bones?",
+                    choices = listOf(
+                        DialogueChoice(
+                            label = "Commission a Hearthside Ballad ($songFeeLabel — +12% Speed, +20% Regen, +8% Skill XP)",
+                            nextNodeId = "ballad_played",
+                            effect = DialogueEffect(commissionMinstrelBuff = true, unlockRumorId = "minstrel_hearth_ballads"),
+                        ),
+                        DialogueChoice(
+                            label = "Toss ivory dice at Crown & Bones",
+                            nextNodeId = "__OPEN_DICE__",
+                            effect = DialogueEffect(unlockRumorId = "tavern_crown_and_bones"),
+                        ),
+                        DialogueChoice(
+                            label = "What stories and songs are folk trading tonight?",
+                            nextNodeId = "minstrel_tales",
+                            effect = DialogueEffect(unlockRumorId = "valenford_civic_honors"),
+                        ),
+                        DialogueChoice("Just enjoying the lute music, Barden."),
+                    ),
+                ),
+                "ballad_played" to DialogueNode(
+                    id = "ballad_played",
+                    speaker = "Minstrel Barden",
+                    text = if (perks.freeMinstrelSongs) {
+                        "*Strums a golden silver-pegged chord* Not a copper from a ${perks.civicTitle ?: "friend of the realm"}! Carry that rhythm down the highway (+12% Speed, +20% Stamina/MP Regen, +8% Skill XP for 6 minutes)."
+                    } else {
+                        "*Strums a lively road cadence* May this chorus keep frost from your cloak and steel light in your hand (+12% Speed, +20% Stamina/MP Regen, +8% Skill XP for 6 minutes)!"
+                    },
+                    choices = listOf(DialogueChoice("Back to other requests.", nextNodeId = "root"), DialogueChoice("Fine playing, Barden!")),
+                ),
+                "minstrel_tales" to DialogueNode(
+                    id = "minstrel_tales",
+                    speaker = "Minstrel Barden",
+                    text = "Tonight's crowd sings of Watchman Merrick's lantern rounds past dusk, of Tavern-Rested gamblers rolling double-six Crown Rolls over at Bramwell's green table, and of how Valenford rewards heroes who earn the title of Friend, Warden, or Paragon!",
+                    choices = listOf(
+                        DialogueChoice("Play a round of Crown & Bones!", nextNodeId = "__OPEN_DICE__"),
+                        DialogueChoice("Back.", nextNodeId = "root"),
+                    ),
                 ),
             )
         }
@@ -389,17 +470,51 @@ private fun buildNewValenfordNpcTree(
         "npc_merrick" -> {
             val activeCount = quests.count { it.stage in 1..98 }
             val completedCount = quests.count { it.stage >= 99 }
+            val isNightShift = ctx.dayPhase == DayPhase.DUSK || ctx.dayPhase == DayPhase.NIGHT
+            val merrickChoices = mutableListOf<DialogueChoice>()
+            if (ctx.reputation < 0) {
+                val fine = computeCivicRestitutionFine(ctx.reputation)
+                merrickChoices += DialogueChoice(
+                    label = "[Restitution] Pay ${fine}g civic fine to clear my Valenford standing (${ctx.reputation} -> 0)",
+                    nextNodeId = "merrick_fine_paid",
+                    effect = DialogueEffect(clearWantedFine = true, unlockRumorId = "night_watch_restitution"),
+                )
+            }
+            merrickChoices += DialogueChoice("Where are Valenford's new workshops and tavern?", nextNodeId = "town_guide")
+            merrickChoices += DialogueChoice("How do the roads look across the six realms?", nextNodeId = "road_report", effect = DialogueEffect(unlockRumorId = "frontier_highways"))
+            merrickChoices += DialogueChoice("How do Watch standing and Civic Charter ranks work?", nextNodeId = "civic_standing", effect = DialogueEffect(unlockRumorId = "valenford_civic_honors"))
+            merrickChoices += DialogueChoice("Any tips on staying well-provisioned?", nextNodeId = "watch_tips", effect = DialogueEffect(unlockRumorId = "survival_brook_rest"))
+            merrickChoices += DialogueChoice("Stay sharp on watch, Merrick.")
+
+            val patrolLine = if (isNightShift) {
+                "My lantern stays lit all shift between the South Gate braziers and Hearthstone Terrace so night patrons walk safely. "
+            } else {
+                "I patrol the South Gate and Hearthstone Terrace so Bramwell's patrons and south-road caravans sleep easy. "
+            }
+            val repLine = when {
+                ctx.reputation <= -10 -> " Fair warning, $charName—your standing sits at ${ctx.reputation}. Square your civic fine before Watch nerves wear thin."
+                perks.civicTitle != null -> " Word of your standing as ${perks.civicTitle} precedes you—merchants and innkeepers alike speak fondly of you."
+                else -> " You've got $activeCount active leads and $completedCount settled deeds on your name."
+            }
+
             return mapOf(
                 "root" to DialogueNode(
                     id = "root",
                     speaker = "Watchman Merrick",
-                    text = "${atmos}Hail, $charName! I patrol the South Gate and Hearthstone Terrace so Bramwell's patrons and south-road caravans sleep easy. You've got $activeCount active leads and $completedCount settled deeds on your name.",
-                    choices = listOf(
-                        DialogueChoice("Where are Valenford's new workshops and tavern?", nextNodeId = "town_guide"),
-                        DialogueChoice("How do the roads look across the six realms?", nextNodeId = "road_report", effect = DialogueEffect(unlockRumorId = "frontier_highways")),
-                        DialogueChoice("Any tips on staying well-provisioned?", nextNodeId = "watch_tips", effect = DialogueEffect(unlockRumorId = "survival_brook_rest")),
-                        DialogueChoice("Stay sharp on watch, Merrick."),
-                    ),
+                    text = "${atmos}Hail, $charName! ${patrolLine}${repLine}",
+                    choices = merrickChoices,
+                ),
+                "merrick_fine_paid" to DialogueNode(
+                    id = "merrick_fine_paid",
+                    speaker = "Watchman Merrick",
+                    text = "If your purse holds the silver, I'll enter your restitution into the Watch ledger right now—clearing your name back to Neutral (0) so every Valenford door opens peacefully.",
+                    choices = listOf(DialogueChoice("Thank you, Watchman.", nextNodeId = "root"), DialogueChoice("Peace to the Watch.")),
+                ),
+                "civic_standing" to DialogueNode(
+                    id = "civic_standing",
+                    speaker = "Watchman Merrick",
+                    text = "Settle town quests, guild bounties, and honest contracts to raise your standing: +10 makes you a Friend of the Watch (free inn stays & 5% trade discount), +40 Chartered Warden (free minstrel ballads & 12% favor), and +100 Paragon of the Accord (20% market discount town-wide)!",
+                    choices = listOf(DialogueChoice("Ask something else.", nextNodeId = "root"), DialogueChoice("Good to know!")),
                 ),
                 "town_guide" to DialogueNode(
                     id = "town_guide",
@@ -418,6 +533,93 @@ private fun buildNewValenfordNpcTree(
                     speaker = "Watchman Merrick",
                     text = "Use the Bounty Board in the plaza whenever you want steady coin and skill XP, cook hot meals at Bramwell's Cooking Hearth for extra XP, and never pass up a freshwater basin indoors to top off your waterskins before heading out.",
                     choices = listOf(DialogueChoice("Ask something else.", nextNodeId = "root"), DialogueChoice("Will do, Watchman.")),
+                ),
+            )
+        }
+
+        "npc_aurelia_festival" -> {
+            val fest = SEASONAL_FESTIVALS.getValue(ctx.season)
+            val festChoices = listOf(
+                DialogueChoice(
+                    label = "[Blessing] Claim ${fest.title} Blessing (${fest.buffLabel})",
+                    nextNodeId = "fest_blessed",
+                    effect = DialogueEffect(
+                        grantFestivalBlessing = true,
+                        unlockRumorId = "valenford_seasonal_festivals",
+                    ),
+                ),
+                DialogueChoice("Explain this season's festival bonuses & Festival Ribbons.", nextNodeId = "fest_info"),
+                DialogueChoice("Tell me about the turning of the Four Seasons.", nextNodeId = "fest_calendar"),
+                DialogueChoice("Browse the Festival Stall or step back."),
+            )
+            return mapOf(
+                "root" to DialogueNode(
+                    id = "root",
+                    speaker = "Steward Aurelia",
+                    text = "${atmos}Welcome to the ${fest.title}, $charName! ${fest.subtitle}",
+                    choices = festChoices,
+                ),
+                "fest_blessed" to DialogueNode(
+                    id = "fest_blessed",
+                    speaker = "Steward Aurelia",
+                    text = "May ${fest.buffLabel} light every mile ahead! (${fest.buffSummary}). Check my stall beside the Pavilion to trade Festival Ribbons or Gold for seasonal keepsakes and treats!",
+                    choices = listOf(DialogueChoice("Blessings upon Valenford!", nextNodeId = "root"), DialogueChoice("Thank you, Steward!")),
+                ),
+                "fest_info" to DialogueNode(
+                    id = "fest_info",
+                    speaker = "Steward Aurelia",
+                    text = "Attending each season's Pavilion for the first time awards +2 Festival Ribbons, +12 Civic Reputation, +16 Fame, and a complimentary seasonal dish! My stall trades all four seasons' specialties as well as rare keepsakes.",
+                    choices = listOf(DialogueChoice("Ask something else.", nextNodeId = "root"), DialogueChoice("Happy festivities!")),
+                ),
+                "fest_calendar" to DialogueNode(
+                    id = "fest_calendar",
+                    speaker = "Steward Aurelia",
+                    text = "Each season turns every seven days across the valley: Spring Blossom Fair (gather & tame luck), Summer Sunfire Tourney (damage, crit & fire ward), Autumn Lantern Harvest (skill XP & loot fortune), and Winter Frosthearth Feast (vitality, armor & frost ward).",
+                    choices = listOf(DialogueChoice("Ask something else.", nextNodeId = "root"), DialogueChoice("May every season shine!")),
+                ),
+            )
+        }
+
+        "npc_gareth_arena" -> {
+            val rankTitle = getArenaRankTitle(ctx.arenaBestWaveTier)
+            val rankNote = if (rankTitle != null) "Proud to welcome our reigning $rankTitle back to the sand! " else ""
+            val arenaChoices = listOf(
+                DialogueChoice(
+                    label = "[Enter Ring] ${ArenaTier.INITIATE.label} (${ArenaTier.INITIATE.waves} Waves · ${ArenaTier.INITIATE.entryGold}g · +${ArenaTier.INITIATE.rewardTokens} Marks)",
+                    effect = DialogueEffect(
+                        startArenaTier = ArenaTier.INITIATE,
+                        unlockRumorId = "valenford_proving_grounds",
+                    ),
+                ),
+                DialogueChoice(
+                    label = "[Enter Ring] ${ArenaTier.GLADIATOR.label} (${ArenaTier.GLADIATOR.waves} Waves · ${ArenaTier.GLADIATOR.entryGold}g · +${ArenaTier.GLADIATOR.rewardTokens} Marks)",
+                    effect = DialogueEffect(
+                        startArenaTier = ArenaTier.GLADIATOR,
+                        unlockRumorId = "valenford_proving_grounds",
+                    ),
+                ),
+                DialogueChoice(
+                    label = "[Enter Ring] ${ArenaTier.CHAMPION.label} (${ArenaTier.CHAMPION.waves} Waves · ${ArenaTier.CHAMPION.entryGold}g · +${ArenaTier.CHAMPION.rewardTokens} Marks)",
+                    effect = DialogueEffect(
+                        startArenaTier = ArenaTier.CHAMPION,
+                        unlockRumorId = "valenford_proving_grounds",
+                    ),
+                ),
+                DialogueChoice("How do the Proving Grounds rules and safe evacuation work?", nextNodeId = "arena_rules"),
+                DialogueChoice("Not right now, Gareth."),
+            )
+            return mapOf(
+                "root" to DialogueNode(
+                    id = "root",
+                    speaker = "Arena Master Gareth",
+                    text = "${atmos}${rankNote}Step up to the East Gate sand, $charName! Three multi-wave brackets test grit and steel alike—pick your bracket when your blade is oiled.",
+                    choices = arenaChoices,
+                ),
+                "arena_rules" to DialogueNode(
+                    id = "arena_rules",
+                    speaker = "Arena Master Gareth",
+                    text = "Each wave spawns inside the sand ring with brief breathers between bouts. Our ringside Sanctuary Healers pull you out at 40% HP if a wave drops you—so you never drop items or coin on defeat! Winning awards Gold, Fame, Arena Marks, and rare Champion relics.",
+                    choices = listOf(DialogueChoice("Back to brackets.", nextNodeId = "root"), DialogueChoice("Fair steel, Gareth.")),
                 ),
             )
         }
@@ -452,6 +654,7 @@ fun resolveExpandedDialogueTree(
     val valenfordIds = setOf(
         "npc_torin", "npc_aldric", "npc_orin_archivist", "npc_mira",
         "npc_healer_town", "npc_lyra", "npc_crier",
+        "npc_aurelia_festival", "npc_gareth_arena",
     )
 
     // Helper for adding Main Saga & Side Quest nodes per NPC
@@ -1550,7 +1753,25 @@ fun resolveExpandedDialogueTree(
         }
     }
 
-    val atmospherePrefix = if (npcId in valenfordIds) valenfordAtmosphereLead(npcId, ctx, sagaStage, saga?.branch) else ""
+    if ((npcId == "npc_aldric" || npcId == "npc_lyra") && ctx.reputation < 0) {
+        val fine = computeCivicRestitutionFine(ctx.reputation)
+        extraChoices += DialogueChoice(
+            label = "[Restitution] Pay ${fine}g civic fine to clear my Valenford standing (${ctx.reputation} -> 0)",
+            nextNodeId = "civic_restitution_paid",
+            effect = DialogueEffect(clearWantedFine = true, unlockRumorId = "night_watch_restitution"),
+        )
+        extraNodes["civic_restitution_paid"] = DialogueNode(
+            id = "civic_restitution_paid",
+            speaker = root.speaker,
+            text = "If you brought the ${fine}g restitution, I will stamp your pardon into Valenford's civic ledger immediately—wiping your record clean back to Neutral (0).",
+            choices = listOf(DialogueChoice("Back.", nextNodeId = "root"), DialogueChoice("Appreciated.")),
+        )
+    }
+
+    val civicTitlePrefix = if (npcId in valenfordIds) {
+        getCivicReputationPerks(ctx.reputation).civicTitle?.let { "Hail, $it! " } ?: ""
+    } else ""
+    val atmospherePrefix = if (npcId in valenfordIds) valenfordAtmosphereLead(npcId, ctx, sagaStage, saga?.branch) + civicTitlePrefix else ""
     val mergedRoot = root.copy(
         text = "$atmospherePrefix${root.text}",
         choices = extraChoices + root.choices,

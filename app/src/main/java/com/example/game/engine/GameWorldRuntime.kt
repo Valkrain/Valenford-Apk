@@ -114,6 +114,13 @@ class GameWorldSession(
     var gatherStreak: Int = 0,
     var gatherStreakTimer: Double = 0.0,
     var activeLockpick: LockpickSessionState? = null,
+    var activeTavernDice: TavernDiceSessionState? = null,
+    // Pass 2 endgame trials & roadside event session state
+    var activeArenaSession: ArenaSessionState? = null,
+    var activeRiftTrial: RiftTrialSessionState? = null,
+    var activeRoadsideEvent: RoadsideEventState? = null,
+    var lastRoadsideEventDay: Int = 0,
+    var lastFestivalSeasonAnnounced: Season? = null,
     // Cartography active ambushes & Spyglass visual pulse rings
     val pendingTreasureAmbushes: MutableList<PendingTreasureAmbush> = mutableListOf(),
     val spyglassPulses: MutableList<SpyglassPulseEffect> = mutableListOf(),
@@ -127,6 +134,11 @@ class GameWorldSession(
     var activeAetherWardTimer: Double = 0.0,
     var lastTravelerRefreshDay: Int = -1,
     var lastTravelerRefreshBiome: BiomeId? = null,
+    // Dynamic soundtrack hysteresis & boss phase tracking
+    var combatMusicTimer: Double = 0.0,
+    var activeBossPhase: Int = 0,
+    // Day/night NPC schedule announcement tracker
+    var lastScheduleSheltered: Boolean? = null,
     // Cached partitions & collision grids per zone
     val partitions: MutableMap<BiomeId, ZoneScenePartition> = mutableMapOf(),
     val blockedOverworldGrids: MutableMap<BiomeId, ByteArray> = mutableMapOf(),
@@ -138,6 +150,7 @@ class GameWorldSession(
             world = generateWorld().toMutableMap()
             world.values.forEach { rollPristineNodesForZone(it) }
             ensureLoreShrinesInSession(this)
+            syncHomesteadPlotAndInterior(this)
             syncTravelingNpcsForActiveZone(this)
         }
     }
@@ -404,6 +417,7 @@ fun applyLoadedSaveToSession(session: GameWorldSession, bundle: LoadedSaveBundle
     session.gatherStreak = 0
     session.gatherStreakTimer = 0.0
     session.activeLockpick = null
+    session.activeTavernDice = null
     session.player = bundle.player
     session.currentZone = bundle.currentZone
     session.currentInterior = bundle.currentInterior
@@ -478,6 +492,11 @@ fun applyLoadedSaveToSession(session: GameWorldSession, bundle: LoadedSaveBundle
     session.lockedEnemyId = null
     session.fishingPhase = "idle"
     session.activeTaming = null
+    session.activeArenaSession = null
+    session.activeRiftTrial = null
+    session.activeRoadsideEvent = null
+    session.lastRoadsideEventDay = 0
+    session.lastFestivalSeasonAnnounced = null
     session.partitions.clear()
     session.blockedOverworldGrids.clear()
     session.blockedInteriorGrids.clear()
@@ -506,6 +525,7 @@ fun applyLoadedSaveToSession(session: GameWorldSession, bundle: LoadedSaveBundle
     }
     applyPersistedDungeonStates(session)
     ensureLoreShrinesInSession(session)
+    syncHomesteadPlotAndInterior(session)
     syncTravelingNpcsForActiveZone(session)
     session.rebuildPartition(session.currentZone)
 }

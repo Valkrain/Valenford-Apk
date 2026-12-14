@@ -102,6 +102,13 @@ internal fun generateValenfordZone(rng: SeededRng): ZoneData {
         interiorMap = createInteriorMap(13, 13, TileType.WOOD_FLOOR, null, BiomeId.VALENFORD),
         spawnX = 6.0, spawnY = 10.2, exitDoorX = 6.0, exitDoorY = 12.0, ambientRgb = Triple(144, 158, 166),
     ))
+    z.addBuilding(BuildingPortal(
+        id = "bldg_homestead", name = "Homestead Plot", subtitle = "Southeast Valenford Plot", kind = BuildingKind.COTTAGE,
+        interiorId = "interior_homestead", zoneId = BiomeId.VALENFORD, overworldX = 198, overworldY = 211, doorX = 198, doorY = 213,
+        interiorMap = createInteriorMap(13, 13, TileType.WOOD_FLOOR, TileType.CARPET, BiomeId.VALENFORD),
+        spawnX = 6.0, spawnY = 10.2, exitDoorX = 6.0, exitDoorY = 12.0, ambientRgb = Triple(168, 146, 120),
+        discovered = false,
+    ))
 
     z.addBuilding(BuildingPortal(
         id = "bldg_val_mill_ruin", name = "Silverwind Old Millhouse Ruins", subtitle = "Weathered Flour Mill",
@@ -128,8 +135,15 @@ internal fun generateValenfordZone(rng: SeededRng): ZoneData {
         isMinorSite = true, discoveryChronicleId = "chronicle_minor_val_leanto",
     ))
 
-    // Yards & path connections for Tavern, Tannery, Silverwind Brook Angler Shack, and Minor Sites
+    // Yards & path connections for Tavern, Homestead Plot, East Gate Proving Grounds, Tannery, Angler Shack & Minor Sites
     for (y in 209..216) for (x in 179..188) if (tiles[y][x] != TileType.WALL) tiles[y][x] = TileType.COBBLE
+    for (y in 208..216) for (x in 194..202) if (tiles[y][x] != TileType.WALL) tiles[y][x] = TileType.GRASS
+    for (y in 212..214) for (x in 192..198) if (tiles[y][x] != TileType.WALL) { tiles[y][x] = TileType.COBBLE; z.markRoadTile(x, y) }
+    for (y in 176..188) for (x in 222..236) {
+        val isRim = y == 176 || y == 188 || x == 222 || x == 236
+        tiles[y][x] = if (isRim) TileType.COBBLE else TileType.SAND
+        z.markOcc(x, y)
+    }
     for (y in 180..189) for (x in 163..172) if (tiles[y][x] != TileType.WALL) tiles[y][x] = TileType.COBBLE
     for (y in 255..264) for (x in 158..166) {
         if (tiles[y][x] != TileType.WATER) tiles[y][x] = TileType.DIRT
@@ -137,6 +151,7 @@ internal fun generateValenfordZone(rng: SeededRng): ZoneData {
     }
     carveWindingRoad(tiles, 189, 220, 162, 260, 1.7, roadMask = roadMask)
     for (y in 209..216) for (x in 178..187) z.markOcc(x, y)
+    for (y in 208..216) for (x in 194..202) z.markOcc(x, y)
     for (y in 180..188) for (x in 162..170) z.markOcc(x, y)
     for (y in 255..263) for (x in 158..166) z.markOcc(x, y)
     for ((mx, my) in listOf(116 to 246, 64 to 216, 284 to 274)) {
@@ -182,6 +197,7 @@ internal fun generateValenfordZone(rng: SeededRng): ZoneData {
         WorldNode("node_tavern_bookshelf", NodeKind.LORE_LECTERN, "Hearthstone Traveler's Almanac", 3.0, 7.5, 999.0, 999.0, 0.0, BiomeId.VALENFORD, true, interiorId = "interior_tavern", loreBookId = "book_tavern_almanac"),
         WorldNode("node_tavern_supply", NodeKind.SUPPLY_CHEST, "Bramwell's Kitchen Pantry", 9.5, 7.5, 1.0, 1.0, 0.0, BiomeId.VALENFORD, true, interiorId = "interior_tavern"),
         WorldNode("node_tavern_rest_bed", NodeKind.REST_BED, "Hearthstone Guest Featherbed", 6.2, 2.4, 999.0, 999.0, 0.0, BiomeId.VALENFORD, true, interiorId = "interior_tavern"),
+        WorldNode("node_tavern_dice_table", NodeKind.DICE_TABLE, "Crown & Bones Dice Table", 8.2, 9.6, 999.0, 999.0, 0.0, BiomeId.VALENFORD, true, interiorId = "interior_tavern"),
         WorldNode("chest_tavern_cellar", NodeKind.TREASURE_CHEST, "Tavern Cellar Strongbox", 10.0, 2.5, 1.0, 1.0, 0.0, BiomeId.VALENFORD, true, interiorId = "interior_tavern", lockDifficulty = 1, isTownOwned = true),
 
         // Fenna's Leather & Loom Cottage (interior_tannery)
@@ -218,11 +234,17 @@ internal fun generateValenfordZone(rng: SeededRng): ZoneData {
         WorldNode("book_minor_val_leanto", NodeKind.BOOKSHELF, "Mossbank Road-Warden's Roster", 3.0, 7.5, 999.0, 999.0, 0.0, BiomeId.VALENFORD, true, interiorId = "interior_val_watch_leanto", loreBookId = "book_minor_val_leanto"),
         WorldNode("supply_minor_val_leanto", NodeKind.SUPPLY_CHEST, "Spare Lantern Crate", 9.5, 7.5, 1.0, 1.0, 0.0, BiomeId.VALENFORD, true, interiorId = "interior_val_watch_leanto"),
 
-        // Overworld Valenford Plaza & Waystone
+        // Overworld Valenford Plaza, Festival Pavilion, Astral Rift Obelisk, Proving Grounds & Waystone
         WorldNode("node_bounty_board_val", NodeKind.BOUNTY_BOARD, "Valenford Bounty Board", 187.0, 189.0, 999.0, 999.0, 0.0, BiomeId.VALENFORD, true),
+        WorldNode("node_festival_shrine_val", NodeKind.FESTIVAL_SHRINE, "Seasonal Festival Pavilion", 190.0, 195.0, 999.0, 999.0, 0.0, BiomeId.VALENFORD, true),
+        WorldNode("node_rift_obelisk_val", NodeKind.RIFT_OBELISK, "Sanctuary Astral Rift Obelisk", 174.0, 203.0, 999.0, 999.0, 0.0, BiomeId.VALENFORD, true),
+        WorldNode("node_arena_totem_val", NodeKind.ARENA_TOTEM, "Proving Grounds Challenge Standard", 223.0, 188.0, 999.0, 999.0, 0.0, BiomeId.VALENFORD, true),
         WorldNode("waystone_valenford_west", NodeKind.WAYSTONE, "Westfield Crossroads Waystone", 52.0, 186.0, 999.0, 999.0, 0.0, BiomeId.VALENFORD, true),
     )
     z.markOcc(187, 189)
+    z.markOcc(190, 195)
+    z.markOcc(174, 203)
+    z.markOcc(223, 188)
 
     val braziers = listOf(
         Triple("lantern_sq_nw", 186, 187), Triple("lantern_sq_ne", 194, 187),
@@ -249,15 +271,20 @@ internal fun generateValenfordZone(rng: SeededRng): ZoneData {
         NPC("npc_bramwell", "Innkeeper Bramwell", role = NpcRole.INNKEEPER, x = 6.5, y = 4.5, homeX = 6.5, homeY = 4.5, patrolRadius = 1.3, facing = Direction.S, shirtColor = "#854d0e", hairColor = "#713f12", skinColor = "#dfb08c", questId = "hearth_and_grain", opensMarket = MarketKind.TAVERN_PROVISIONS, interiorId = "interior_tavern", zoneId = BiomeId.VALENFORD),
         NPC("npc_fenna", "Fenna the Tanner", role = NpcRole.ARTISAN, x = 6.5, y = 4.8, homeX = 6.5, homeY = 4.8, patrolRadius = 1.2, facing = Direction.S, shirtColor = "#7c2d12", hairColor = "#451a03", skinColor = "#d9a47e", questId = "tanners_craft", opensMarket = MarketKind.TANNERY_GOODS, interiorId = "interior_tannery", zoneId = BiomeId.VALENFORD),
         NPC("npc_barnaby", "Old Barnaby", role = NpcRole.ANGLER, x = 6.5, y = 4.8, homeX = 6.5, homeY = 4.8, patrolRadius = 1.2, facing = Direction.S, shirtColor = "#1e40af", hairColor = "#cbd5e1", skinColor = "#c98e68", questId = "bell_of_silverwind", opensMarket = MarketKind.ANGLER_TACKLE, interiorId = "interior_angler_shack", zoneId = BiomeId.VALENFORD),
-        NPC("npc_lyra", "Captain Lyra", role = NpcRole.RANGER, x = 189.0, y = 176.0, homeX = 189.0, homeY = 176.0, patrolRadius = 1.4, facing = Direction.N, shirtColor = "#2d5c3b", hairColor = "#b8823c", skinColor = "#c68c63", questId = "whispering_blight", zoneId = BiomeId.VALENFORD),
-        NPC("npc_merrick", "Watchman Merrick", role = NpcRole.GUARD, x = 191.0, y = 204.0, homeX = 191.0, homeY = 204.0, patrolRadius = 3.2, facing = Direction.S, shirtColor = "#334155", hairColor = "#3b2416", skinColor = "#dfb08c", zoneId = BiomeId.VALENFORD),
+        NPC("npc_barden_minstrel", "Minstrel Barden", role = NpcRole.MINSTREL, x = 4.2, y = 5.2, homeX = 4.2, homeY = 5.2, patrolRadius = 1.0, facing = Direction.SE, shirtColor = "#7c3aed", hairColor = "#6b4226", skinColor = "#f2cbb0", interiorId = "interior_tavern", zoneId = BiomeId.VALENFORD),
+        NPC("npc_lyra", "Captain Lyra", role = NpcRole.RANGER, x = 189.0, y = 176.0, homeX = 189.0, homeY = 176.0, patrolRadius = 1.4, facing = Direction.N, shirtColor = "#2d5c3b", hairColor = "#b8823c", skinColor = "#c68c63", questId = "whispering_blight", zoneId = BiomeId.VALENFORD, nightInteriorId = "interior_tavern", nightX = 4.6, nightY = 5.8),
+        NPC("npc_merrick", "Watchman Merrick", role = NpcRole.GUARD, x = 191.0, y = 204.0, homeX = 191.0, homeY = 204.0, patrolRadius = 3.2, facing = Direction.S, shirtColor = "#334155", hairColor = "#3b2416", skinColor = "#dfb08c", zoneId = BiomeId.VALENFORD, nightPatrolWaypoints = listOf(190.0 to 217.0, 185.0 to 216.0, 190.0 to 204.0, 190.0 to 195.0, 191.0 to 204.0)),
         NPC("npc_healer_val_field", "Wandering Healer Talia", role = NpcRole.HEALER, x = 102.0, y = 186.0, homeX = 102.0, homeY = 186.0, patrolRadius = 5.0, facing = Direction.E, shirtColor = "#cbd5e1", hairColor = "#6b4226", skinColor = "#dfb08c", zoneId = BiomeId.VALENFORD),
-        NPC("npc_crier", "Herald Rowan", role = NpcRole.HERALD, x = 192.0, y = 188.0, homeX = 192.0, homeY = 188.0, patrolRadius = 1.8, facing = Direction.SW, shirtColor = "#8f6b24", hairColor = "#4a3525", skinColor = "#f2cbb0", zoneId = BiomeId.VALENFORD),
+        NPC("npc_crier", "Herald Rowan", role = NpcRole.HERALD, x = 192.0, y = 188.0, homeX = 192.0, homeY = 188.0, patrolRadius = 1.8, facing = Direction.SW, shirtColor = "#8f6b24", hairColor = "#4a3525", skinColor = "#f2cbb0", zoneId = BiomeId.VALENFORD, nightInteriorId = "interior_tavern", nightX = 8.2, nightY = 5.8),
+        NPC("npc_aurelia_festival", "Steward Aurelia", role = NpcRole.FESTIVAL_STEWARD, x = 193.0, y = 194.0, homeX = 193.0, homeY = 194.0, patrolRadius = 1.1, facing = Direction.SW, shirtColor = "#be185d", hairColor = "#6b4226", skinColor = "#f2cbb0", opensMarket = MarketKind.FESTIVAL_STALL, zoneId = BiomeId.VALENFORD, nightInteriorId = "interior_tavern", nightX = 6.5, nightY = 8.0),
+        NPC("npc_gareth_arena", "Arena Master Gareth", role = NpcRole.ARENA_MASTER, x = 221.0, y = 189.0, homeX = 221.0, homeY = 189.0, patrolRadius = 1.0, facing = Direction.S, shirtColor = "#7f1d1d", hairColor = "#3b2416", skinColor = "#dfb08c", zoneId = BiomeId.VALENFORD),
         NPC("npc_tomas_shepherd", "Old Shepherd Tomas", role = NpcRole.HERMIT, x = 6.5, y = 4.5, homeX = 6.5, homeY = 4.5, patrolRadius = 1.1, facing = Direction.S, shirtColor = "#78716c", hairColor = "#cbd5e1", skinColor = "#dfb08c", questId = "westfield_wolf_scare", interiorId = "interior_val_shepherd_shack", zoneId = BiomeId.VALENFORD),
     )
     z.markOcc(189, 176)
     z.markOcc(192, 188)
+    z.markOcc(193, 194)
     z.markOcc(191, 204)
+    z.markOcc(221, 189)
     z.markOcc(PLAYER_SPAWN.first, PLAYER_SPAWN.second)
     z.markOcc(52, 186)
 
@@ -276,6 +303,7 @@ internal fun generateValenfordZone(rng: SeededRng): ZoneData {
         val x = floor(rng.next() * (MAP_SIZE - 10)).toInt() + 5
         val y = floor(rng.next() * (MAP_SIZE - 10)).toInt() + 5
         if (x in 157..210 && y in 170..223) continue
+        if (x in 218..240 && y in 173..193) continue
         if (x in 156..168 && y in 252..266) continue
         if (!z.isClear(x, y)) continue
         val r = rng.next()
@@ -290,7 +318,7 @@ internal fun generateValenfordZone(rng: SeededRng): ZoneData {
     data class FriendlySpawn(val kind: EnemyKind, val name: String, val x: Double, val y: Double, val spd: Double)
     val valFriendly = listOf(
         FriendlySpawn(EnemyKind.HARE, "Meadow Hare", 152.0, 184.0, 2.2),
-        FriendlySpawn(EnemyKind.HARE, "Meadow Hare", 228.0, 178.0, 2.2),
+        FriendlySpawn(EnemyKind.HARE, "Meadow Hare", 242.0, 166.0, 2.2),
         FriendlySpawn(EnemyKind.HARE, "Meadow Hare", 164.0, 224.0, 2.2),
         FriendlySpawn(EnemyKind.HARE, "Meadow Hare", 218.0, 232.0, 2.2),
         FriendlySpawn(EnemyKind.HARE, "Meadow Hare", 74.0, 176.0, 2.2),
@@ -512,7 +540,7 @@ internal fun generateWoodsZone(rng: SeededRng): ZoneData {
 
     z.npcs += listOf(
         NPC("npc_healer_wandering_1", "Wandering Healer Galen", role = NpcRole.HEALER, x = 180.0, y = 228.0, homeX = 180.0, homeY = 228.0, patrolRadius = 6.0, facing = Direction.S, shirtColor = "#cbd5e1", hairColor = "#c9cdd4", skinColor = "#dfb08c", zoneId = BiomeId.WOODS),
-        NPC("npc_yara_woods", "Trapper Yara", role = NpcRole.MERCHANT, x = 186.0, y = 174.0, homeX = 186.0, homeY = 174.0, patrolRadius = 1.4, facing = Direction.S, shirtColor = "#2d5c3b", hairColor = "#5c2c16", skinColor = "#d9a47e", opensMarket = MarketKind.ARMORY, zoneId = BiomeId.WOODS),
+        NPC("npc_yara_woods", "Trapper Yara", role = NpcRole.MERCHANT, x = 186.0, y = 174.0, homeX = 186.0, homeY = 174.0, patrolRadius = 1.4, facing = Direction.S, shirtColor = "#2d5c3b", hairColor = "#5c2c16", skinColor = "#d9a47e", opensMarket = MarketKind.ARMORY, zoneId = BiomeId.WOODS, nightInteriorId = "interior_woods_tower", nightX = 5.0, nightY = 9.0),
         NPC("npc_kaelen_woods", "Watch-Scout Kaelen", role = NpcRole.SCOUT, x = 6.5, y = 6.5, homeX = 6.5, homeY = 6.5, patrolRadius = 1.3, facing = Direction.S, shirtColor = "#2b4d34", hairColor = "#4a3222", skinColor = "#d69d76", interiorId = "interior_woods_tower", zoneId = BiomeId.WOODS),
         NPC("npc_rowan_timberwatch", "Fletcher Rowan", role = NpcRole.MERCHANT, x = 9.0, y = 7.5, homeX = 9.0, homeY = 7.5, patrolRadius = 1.2, facing = Direction.W, shirtColor = "#1f4f32", hairColor = "#7c4722", skinColor = "#dfb08c", opensMarket = MarketKind.ARMORY, interiorId = "interior_woods_tower", zoneId = BiomeId.WOODS),
         NPC("npc_garret_woodsman", "Old Woodsman Garret", role = NpcRole.HERMIT, x = 6.5, y = 4.5, homeX = 6.5, homeY = 4.5, patrolRadius = 1.1, facing = Direction.S, shirtColor = "#14532d", hairColor = "#9ca3af", skinColor = "#d9a47e", questId = "fernhollow_yew_wards", interiorId = "interior_woods_hermit_hut", zoneId = BiomeId.WOODS),
@@ -783,7 +811,7 @@ internal fun generateIroncragZone(rng: SeededRng): ZoneData {
     z.npcs += listOf(
         NPC("npc_vane", "Chief Vane", role = NpcRole.BANDIT_CHIEF, x = 285.0, y = 136.0, facing = Direction.W, shirtColor = "#692222", hairColor = "#2b1e16", skinColor = "#c68c63", questId = "fractured_anvil", zoneId = BiomeId.IRONCRAG),
         NPC("npc_healer_ironcrag", "Wandering Healer Dain", role = NpcRole.HEALER, x = 168.0, y = 214.0, homeX = 168.0, homeY = 214.0, patrolRadius = 6.0, facing = Direction.N, shirtColor = "#cbd5e1", hairColor = "#5c5552", skinColor = "#dfb08c", zoneId = BiomeId.IRONCRAG),
-        NPC("npc_durn_ironcrag", "Prospector Durn", role = NpcRole.MERCHANT, x = 194.0, y = 183.0, homeX = 194.0, homeY = 183.0, patrolRadius = 1.4, facing = Direction.S, shirtColor = "#7c4d2b", hairColor = "#9ca3af", skinColor = "#c98e68", opensMarket = MarketKind.SMITH_SUPPLY, zoneId = BiomeId.IRONCRAG),
+        NPC("npc_durn_ironcrag", "Prospector Durn", role = NpcRole.MERCHANT, x = 194.0, y = 183.0, homeX = 194.0, homeY = 183.0, patrolRadius = 1.4, facing = Direction.S, shirtColor = "#7c4d2b", hairColor = "#9ca3af", skinColor = "#c98e68", opensMarket = MarketKind.SMITH_SUPPLY, zoneId = BiomeId.IRONCRAG, nightInteriorId = "interior_ironcrag_tower", nightX = 5.0, nightY = 8.8),
         NPC("npc_orla_ironcrag", "Quartermaster Orla", role = NpcRole.BLACKSMITH, x = 8.5, y = 6.5, homeX = 8.5, homeY = 6.5, patrolRadius = 1.2, facing = Direction.S, shirtColor = "#7f1d1d", hairColor = "#3b271c", skinColor = "#d9a27e", opensMarket = MarketKind.SMITH_SUPPLY, opensForge = true, interiorId = "interior_ironcrag_tower", zoneId = BiomeId.IRONCRAG),
         NPC("npc_halvard_assayer", "Retired Assayer Halvard", role = NpcRole.BLACKSMITH, x = 6.5, y = 4.5, homeX = 6.5, homeY = 4.5, patrolRadius = 1.1, facing = Direction.S, shirtColor = "#44403c", hairColor = "#9ca3af", skinColor = "#dfb08c", questId = "assay_ore_samples", opensForge = true, interiorId = "interior_ironcrag_assay_shack", zoneId = BiomeId.IRONCRAG),
     )

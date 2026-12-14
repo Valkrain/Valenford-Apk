@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.sp
 import com.example.game.GameUiSnapshot
 import com.example.game.GameViewModel
 import com.example.game.data.*
+import com.example.game.model.HeroicDeedCategory
 import com.example.game.model.QuestCategory
 import com.example.game.world.BIOME_META
 import com.example.ui.canvas.CompendiumFishIllustrationCanvas
@@ -331,13 +332,17 @@ fun QuestsAndBountiesTab(
                                                 ),
                                             ),
                                         ),
-                                        actions = if (c.completed && !c.claimed) {
-                                            listOf(DetailAction("Claim Bounty", isPrimary = true, accentColorHex = "#10B981") { viewModel.claimContract(c.id) })
-                                        } else emptyList(),
+                                        actions = buildList {
+                                            if (c.completed && !c.claimed) {
+                                                add(DetailAction("Claim Bounty", isPrimary = true, accentColorHex = "#10B981") { viewModel.claimContract(c.id) })
+                                            } else if (c.isAwakenedHunt && !c.claimed && c.eliteId != null) {
+                                                add(DetailAction("Awaken & Pin Quarry", isPrimary = true, accentColorHex = "#F43F5E") { viewModel.summonAwakenedEliteAction(c.eliteId) })
+                                            }
+                                        },
                                     ),
                                 )
                             },
-                        accentBorder = c.completed && !c.claimed,
+                        accentBorder = (c.completed && !c.claimed) || (c.isAwakenedHunt && !c.claimed),
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -345,7 +350,19 @@ fun QuestsAndBountiesTab(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(c.title, style = MaterialTheme.typography.titleSmall, color = t.textPrimary)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        text = c.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = if (c.isAwakenedHunt) RpgColors.HpBright else t.textPrimary,
+                                    )
+                                    if (c.isAwakenedHunt) {
+                                        RpgChipBadge("Awakened", color = RpgColors.HpBright)
+                                    }
+                                }
                                 Text("${c.targetLabel}: ${c.progress}/${c.goal}", style = MaterialTheme.typography.bodySmall, color = t.textSecondary)
                                 Text(
                                     text = "Reward: ${c.rewardGold}g · +${c.rewardFame} Fame · +${c.rewardXp} ${getSkillDisplayName(c.rewardSkill)}",
@@ -361,13 +378,19 @@ fun QuestsAndBountiesTab(
                                     accentColor = RpgColors.Emerald,
                                     onClick = { viewModel.claimContract(c.id) },
                                 )
+                                c.isAwakenedHunt && c.eliteId != null -> RpgOutlineButton(
+                                    text = "Awaken",
+                                    compact = true,
+                                    onClick = { viewModel.summonAwakenedEliteAction(c.eliteId) },
+                                    modifier = Modifier.testTag("awaken_bounty_${c.eliteId}"),
+                                )
                                 else -> RpgChipBadge("${((c.progress.toFloat() / c.goal.coerceAtLeast(1)) * 100).roundToInt()}%", color = t.accentText)
                             }
                         }
                         Spacer(Modifier.height(6.dp))
                         RpgProgressBar(
                             progress = (c.progress.toFloat() / c.goal.coerceAtLeast(1)),
-                            color = if (c.completed) RpgColors.Emerald else t.accent,
+                            color = if (c.completed) RpgColors.Emerald else if (c.isAwakenedHunt) RpgColors.HpBright else t.accent,
                         )
                     }
                 }
@@ -440,7 +463,8 @@ fun LoreAndCompendiumTab(
     val t = LocalUiTokens.current
     val inspector = LocalInspectorController.current
     val player = viewModel.session.player
-    var subTab by remember { mutableStateOf("chronicles") }
+    var subTab by remember { mutableStateOf(if (uiState.claimableDeedsCount > 0) "deeds" else "chronicles") }
+    var deedCatFilter by remember { mutableStateOf<HeroicDeedCategory?>(null) }
 
     val discoveredChronicles = WORLD_CHRONICLE_ENTRIES.filter { it.id in player.knownChronicles }
     val knownRumors = RUMOR_ENTRIES.filter { it.id in player.knownRumors }
@@ -450,6 +474,7 @@ fun LoreAndCompendiumTab(
 
     val subTabs = listOf(
         "chronicles" to "Chronicles (${1 + discoveredChronicles.size})",
+        "deeds" to "Deeds (${uiState.claimedDeeds.size}/${HEROIC_DEEDS.size})${if (uiState.claimableDeedsCount > 0) " ★" else ""}",
         "books" to "Books (${readBooks.size}/${LORE_BOOKS.size})",
         "rumors" to "Rumors (${knownRumors.size})",
         "angler" to "Angler (${player.fishingStats.species.size})",
@@ -463,7 +488,12 @@ fun LoreAndCompendiumTab(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             subTabs.forEach { (id, label) ->
-                RpgTabPill(label = label, selected = subTab == id, onClick = { subTab = id })
+                RpgTabPill(
+                    label = label,
+                    selected = subTab == id,
+                    onClick = { subTab = id },
+                    modifier = Modifier.testTag("lore_subtab_$id"),
+                )
             }
         }
 
@@ -474,6 +504,131 @@ fun LoreAndCompendiumTab(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             when (subTab) {
+                "deeds" -> {
+                    val deedsList = remember(uiState.revision) { evaluateHeroicDeeds(viewModel.session) }
+                    val mastery = remember(uiState.revision) { computeHeroicDeedMasteryBonuses(player) }
+                    val filteredDeeds = remember(deedsList, deedCatFilter) {
+                        deedsList
+                            .filter { deedCatFilter == null || it.def.category == deedCatFilter }
+                            .sortedWith(
+                                compareBy<com.example.game.model.HeroicDeedProgressEntry>(
+                                    { if (it.completed && !it.claimed) 0 else if (!it.claimed) 1 else 2 },
+                                    { -((it.progress.toDouble() / it.def.goal.coerceAtLeast(1))) },
+                                ),
+                            )
+                    }
+
+                    // Passive Mastery Summary Card
+                    RpgPanelCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        elevated = true,
+                        accentBorder = true,
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("Grandmaster Deeds Ledger", style = MaterialTheme.typography.titleSmall, color = t.textTitle)
+                            RpgChipBadge("${uiState.claimedDeeds.size} / ${HEROIC_DEEDS.size} Claimed", RpgColors.Gold)
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        RpgProgressBar(
+                            progress = (uiState.claimedDeeds.size.toFloat() / HEROIC_DEEDS.size.coerceAtLeast(1)).coerceIn(0f, 1f),
+                            color = RpgColors.Gold,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        val perkParts = buildList {
+                            if (mastery.bonusMaxHp > 0.0) add("+${mastery.bonusMaxHp.roundToInt()} HP")
+                            if (mastery.bonusMaxMp > 0.0) add("+${mastery.bonusMaxMp.roundToInt()} MP")
+                            if (mastery.bonusMaxStamina > 0.0) add("+${mastery.bonusMaxStamina.roundToInt()} Stam")
+                            if (mastery.bonusDamagePct > 0.0) add("+${(mastery.bonusDamagePct * 100).roundToInt()}% DMG")
+                            if (mastery.bonusArmor > 0.0) add("+${mastery.bonusArmor.roundToInt()} Armor")
+                            if (mastery.bonusGatherYieldPct > 0.0) add("+${(mastery.bonusGatherYieldPct * 100).roundToInt()}% Gather")
+                            if (mastery.bonusCraftQualityPct > 0.0) add("+${(mastery.bonusCraftQualityPct * 100).roundToInt()}% Craft")
+                            if (mastery.bonusTradeDiscountPct > 0.0) add("+${(mastery.bonusTradeDiscountPct * 100).roundToInt()}% Trade")
+                        }
+                        Text(
+                            text = if (perkParts.isEmpty()) {
+                                "Claim completed Heroic Deeds and mount Boss Trophies to accumulate permanent hero mastery bonuses."
+                            } else {
+                                "Active Passive Bonuses: ${perkParts.joinToString(" · ")}"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (perkParts.isEmpty()) t.textMuted else RpgColors.EmeraldLight,
+                        )
+                    }
+
+                    // Category filter bar
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        RpgTabPill(
+                            label = "All (${HEROIC_DEEDS.size})",
+                            selected = deedCatFilter == null,
+                            onClick = { deedCatFilter = null },
+                            modifier = Modifier.testTag("deeds_cat_all"),
+                        )
+                        HeroicDeedCategory.entries.forEach { cat ->
+                            val countInCat = deedsList.count { it.def.category == cat && it.claimed }
+                            val totalInCat = deedsList.count { it.def.category == cat }
+                            RpgTabPill(
+                                label = "${cat.label} ($countInCat/$totalInCat)",
+                                selected = deedCatFilter == cat,
+                                onClick = { deedCatFilter = cat },
+                                modifier = Modifier.testTag("deeds_cat_${cat.wire}"),
+                            )
+                        }
+                    }
+
+                    filteredDeeds.forEach { entry ->
+                        val def = entry.def
+                        val accentCol = parseComposeColor(def.accentHex, RpgColors.Gold)
+                        RpgPanelCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            accentBorder = entry.completed && !entry.claimed,
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = def.title,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = if (entry.claimed) RpgColors.EmeraldLight else if (entry.completed) RpgColors.Gold else t.textPrimary,
+                                    )
+                                    Text(def.description, style = MaterialTheme.typography.bodySmall, color = t.textSecondary)
+                                    Text(
+                                        text = "Perk: ${def.perkSummary} · +${def.rewardGold}g · +${def.rewardFame} Fame",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = accentCol,
+                                    )
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                when {
+                                    entry.claimed -> RpgChipBadge("Claimed", RpgColors.EmeraldLight)
+                                    entry.completed -> RpgPrimaryButton(
+                                        text = "Claim",
+                                        compact = true,
+                                        accentColor = RpgColors.Emerald,
+                                        onClick = { viewModel.claimHeroicDeedAction(def.id) },
+                                        modifier = Modifier.testTag("claim_deed_${def.id}"),
+                                    )
+                                    else -> RpgChipBadge("${entry.progress}/${def.goal}", t.accentText)
+                                }
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            RpgProgressBar(
+                                progress = (entry.progress.toFloat() / def.goal.coerceAtLeast(1)).coerceIn(0f, 1f),
+                                color = if (entry.claimed) RpgColors.Emerald else if (entry.completed) RpgColors.Gold else accentCol,
+                            )
+                        }
+                    }
+                }
+
                 "chronicles" -> {
                     // Opening Intro Lore (the only entry recorded at the start of a new journey)
                     RpgPanelCard(

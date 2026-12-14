@@ -312,6 +312,118 @@ fun getReputationTitle(rep: Int): ReputationTitle = when {
     else -> ReputationTitle("Neutral", "#a1a1aa")
 }
 
+data class CivicReputationPerks(
+    val standingLabel: String,
+    val civicTitle: String?,
+    val colorHex: String,
+    val buyPriceModifier: Double,
+    val sellPriceModifier: Double,
+    val freeInnStays: Boolean,
+    val freeMinstrel: Boolean,
+    val isWanted: Boolean,
+    val restitutionFineGold: Int,
+    val summary: String,
+) {
+    val freeMinstrelSongs: Boolean get() = freeMinstrel
+    val summaryLine: String get() = summary
+}
+
+fun computeCivicRestitutionFine(reputation: Int): Int {
+    if (reputation > -10) return 0
+    val raw = (kotlin.math.abs(reputation) * 2).coerceIn(30, 220)
+    return ((raw + 2) / 5) * 5
+}
+
+fun getCivicReputationPerks(reputation: Int): CivicReputationPerks {
+    val repTitle = getReputationTitle(reputation)
+    return when {
+        reputation >= 100 -> CivicReputationPerks(
+            standingLabel = repTitle.label,
+            civicTitle = "Paragon of the Accord",
+            colorHex = repTitle.colorHex,
+            buyPriceModifier = -0.20,
+            sellPriceModifier = 0.15,
+            freeInnStays = true,
+            freeMinstrel = true,
+            isWanted = false,
+            restitutionFineGold = 0,
+            summary = "20% merchant discount · +15% sell prices · Free tavern & shelter stays · Free minstrel ballads",
+        )
+        reputation >= 40 -> CivicReputationPerks(
+            standingLabel = repTitle.label,
+            civicTitle = "Chartered Warden",
+            colorHex = repTitle.colorHex,
+            buyPriceModifier = -0.12,
+            sellPriceModifier = 0.10,
+            freeInnStays = true,
+            freeMinstrel = true,
+            isWanted = false,
+            restitutionFineGold = 0,
+            summary = "12% merchant discount · +10% sell prices · Free tavern & shelter stays · Free minstrel ballads",
+        )
+        reputation >= 10 -> CivicReputationPerks(
+            standingLabel = repTitle.label,
+            civicTitle = "Friend of the Watch",
+            colorHex = repTitle.colorHex,
+            buyPriceModifier = -0.05,
+            sellPriceModifier = 0.05,
+            freeInnStays = true,
+            freeMinstrel = false,
+            isWanted = false,
+            restitutionFineGold = 0,
+            summary = "5% merchant discount · +5% sell prices · Free tavern & shelter stays",
+        )
+        reputation <= -100 -> CivicReputationPerks(
+            standingLabel = repTitle.label,
+            civicTitle = null,
+            colorHex = repTitle.colorHex,
+            buyPriceModifier = 0.25,
+            sellPriceModifier = -0.15,
+            freeInnStays = false,
+            freeMinstrel = false,
+            isWanted = true,
+            restitutionFineGold = computeCivicRestitutionFine(reputation),
+            summary = "+25% merchant markup · -15% sell prices · Watch guards demand restitution",
+        )
+        reputation <= -40 -> CivicReputationPerks(
+            standingLabel = repTitle.label,
+            civicTitle = null,
+            colorHex = repTitle.colorHex,
+            buyPriceModifier = 0.18,
+            sellPriceModifier = -0.10,
+            freeInnStays = false,
+            freeMinstrel = false,
+            isWanted = true,
+            restitutionFineGold = computeCivicRestitutionFine(reputation),
+            summary = "+18% merchant markup · -10% sell prices · Watch guards issue fines",
+        )
+        reputation <= -10 -> CivicReputationPerks(
+            standingLabel = repTitle.label,
+            civicTitle = null,
+            colorHex = repTitle.colorHex,
+            buyPriceModifier = 0.12,
+            sellPriceModifier = -0.05,
+            freeInnStays = false,
+            freeMinstrel = false,
+            isWanted = true,
+            restitutionFineGold = computeCivicRestitutionFine(reputation),
+            summary = "+12% merchant markup · -5% sell prices · Pay watch fine to restore standing",
+        )
+        else -> CivicReputationPerks(
+            standingLabel = repTitle.label,
+            civicTitle = null,
+            colorHex = repTitle.colorHex,
+            buyPriceModifier = 0.0,
+            sellPriceModifier = 0.0,
+            freeInnStays = false,
+            freeMinstrel = false,
+            isWanted = false,
+            restitutionFineGold = 0,
+            summary = "Standard Valenford prices · Reach +10 Reputation (Respected) for Friend of the Watch & free inn stays",
+        )
+    }
+}
+
 data class FameTier(
     val min: Int,
     val label: String,
@@ -486,7 +598,7 @@ fun ensureNpcCombatStats(npc: NPC) {
             npc.goldDrop = 12 to 24
             npc.lootTable = listOf("healing_potion", "bandage", "arcane_herb")
         }
-        NpcRole.INNKEEPER, NpcRole.ARTISAN, NpcRole.ANGLER -> {
+        NpcRole.INNKEEPER, NpcRole.ARTISAN, NpcRole.ANGLER, NpcRole.MINSTREL -> {
             npc.maxHp = 95.0; npc.damage = 11.0; npc.speed = 2.35
             npc.aggroRange = 7.0; npc.attackRange = 1.5
             npc.goldDrop = 18 to 36
@@ -497,6 +609,18 @@ fun ensureNpcCombatStats(npc: NPC) {
             npc.aggroRange = 9.0; npc.attackRange = 1.6
             npc.goldDrop = 24 to 44
             npc.lootTable = listOf("iron_ingot", "healing_potion", "trail_rations")
+        }
+        NpcRole.FESTIVAL_STEWARD -> {
+            npc.maxHp = 95.0; npc.damage = 11.0; npc.speed = 2.4
+            npc.aggroRange = 7.0; npc.attackRange = 1.5
+            npc.goldDrop = 20 to 40
+            npc.lootTable = listOf("hearth_bread", "spiced_cider", "wild_berries")
+        }
+        NpcRole.ARENA_MASTER -> {
+            npc.maxHp = 155.0; npc.damage = 19.0; npc.speed = 2.6
+            npc.aggroRange = 9.0; npc.attackRange = 1.7
+            npc.goldDrop = 32 to 60
+            npc.lootTable = listOf("steel_ingot", "healing_potion", "repair_kit")
         }
     }
     npc.hp = npc.maxHp

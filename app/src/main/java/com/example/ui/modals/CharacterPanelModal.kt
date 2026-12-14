@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
+import com.example.game.ActiveModal
 import com.example.game.CharacterTab
 import com.example.game.GameUiSnapshot
 import com.example.game.GameViewModel
@@ -97,6 +98,7 @@ fun CharacterPanelModal(
                         CharacterTab.COMPANIONS -> "${player.companions.size}"
                         CharacterTab.SPELLS -> "${player.knownSpells.size}/${SPELLS.size}"
                         CharacterTab.QUESTS -> "${viewModel.session.quests.count { it.stage in 1..98 }}"
+                        CharacterTab.LORE -> if (uiState.claimableDeedsCount > 0) "${uiState.claimableDeedsCount}!" else null
                         else -> null
                     }
                     RpgTabPill(
@@ -140,6 +142,7 @@ private fun StatsAndSkillsTab(
     val player = viewModel.session.player
     val fameInfo = remember(uiState.fame) { getFameInfo(uiState.fame) }
     val repInfo = remember(uiState.reputation) { getReputationTitle(uiState.reputation) }
+    val civicPerks = remember(uiState.reputation) { getCivicReputationPerks(uiState.reputation) }
     val totalArmor = player.equipment.values.sumOf { ((it.armor ?: 0) * getItemEffectiveMultiplier(it)).roundToInt() }
     val totalMagic = player.equipment.values.sumOf { ((it.magicBonus ?: 0) * getItemEffectiveMultiplier(it)).roundToInt() }
     val wepRange = getItemDamageRange(player.equipment[EquipSlot.WEAPON])
@@ -159,13 +162,14 @@ private fun StatsAndSkillsTab(
                     inspector.show(
                         buildGenericInfoDetail(
                             title = "${player.appearance.name} · Combat & Renown",
-                            subtitle = "${fameInfo.label} · ${repInfo.label}",
+                            subtitle = civicPerks.civicTitle?.let { "$it · ${fameInfo.label}" } ?: "${fameInfo.label} · ${repInfo.label}",
                             accentHex = fameInfo.colorHex,
                             monogram = "⚔",
-                            badges = listOf(
-                                DetailBadge("Fame ${uiState.fame}", fameInfo.colorHex),
-                                DetailBadge("${repInfo.label} (${if (uiState.reputation > 0) "+" else ""}${uiState.reputation})", repInfo.colorHex),
-                            ),
+                            badges = buildList {
+                                add(DetailBadge("Fame ${uiState.fame}", fameInfo.colorHex))
+                                add(DetailBadge("${repInfo.label} (${if (uiState.reputation > 0) "+" else ""}${uiState.reputation})", repInfo.colorHex))
+                                civicPerks.civicTitle?.let { add(DetailBadge(it, "#34D399")) }
+                            },
                             paragraphs = listOf(
                                 "Your standing across the frontier realms reflects deeds, slain bosses, crafted masterpieces, and completed guild contracts.",
                             ),
@@ -179,6 +183,15 @@ private fun StatsAndSkillsTab(
                                         DetailRow("Arcane Focus Bonus", "+$totalMagic", DetailTone.MAGIC),
                                         DetailRow("Career Tallies", "${player.kills} Foes Slain · ${player.itemsForged} Items Forged", DetailTone.GOLD),
                                         DetailRow("Next Fame Rank", fameInfo.nextTierLabel?.let { "$it at ${fameInfo.nextTierMin} Fame" } ?: "Highest Renown Tier Reached", DetailTone.ACCENT),
+                                    ),
+                                ),
+                                DetailSection(
+                                    heading = "Valenford Civic Charter Perks",
+                                    rows = listOf(
+                                        DetailRow("Civic Rank", civicPerks.civicTitle ?: if (uiState.reputation < 0) "Wanted / Low Standing (${computeCivicRestitutionFine(uiState.reputation)}g Fine)" else "Citizen (+10 Rep for Friend of the Watch)", if (uiState.reputation < 0) DetailTone.DANGER else DetailTone.GOLD),
+                                        DetailRow("Market Pricing", civicPerks.summaryLine, if (civicPerks.buyPriceModifier <= 0.0) DetailTone.POSITIVE else DetailTone.DANGER),
+                                        DetailRow("Tavern & Outpost Lodging", if (civicPerks.freeInnStays) "Complimentary Stays Unlocked" else "15g Tavern / 10g Outpost (Free at +10 Rep)", if (civicPerks.freeInnStays) DetailTone.POSITIVE else DetailTone.NEUTRAL),
+                                        DetailRow("Minstrel Ballads", if (civicPerks.freeMinstrelSongs) "Complimentary Ballads Unlocked" else "12g Tip (Free at +40 Rep)", if (civicPerks.freeMinstrelSongs) DetailTone.POSITIVE else DetailTone.NEUTRAL),
                                     ),
                                 ),
                             ),
@@ -201,6 +214,18 @@ private fun StatsAndSkillsTab(
                     color = parseComposeColor(repInfo.colorHex),
                 )
             }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = civicPerks.civicTitle?.let { "$it · ${civicPerks.summaryLine}" }
+                    ?: if (uiState.reputation <= -10) "Low Standing (${computeCivicRestitutionFine(uiState.reputation)}g Watch Restitution) · ${civicPerks.summaryLine}"
+                    else civicPerks.summaryLine,
+                style = MaterialTheme.typography.bodySmall,
+                color = when {
+                    civicPerks.civicTitle != null -> RpgColors.EmeraldLight
+                    uiState.reputation <= -10 -> RpgColors.HpBright
+                    else -> t.textMuted
+                },
+            )
             Spacer(Modifier.height(6.dp))
             RpgProgressBar(progress = fameInfo.tierProgress.toFloat(), color = parseComposeColor(fameInfo.colorHex))
             Spacer(Modifier.height(10.dp))
@@ -221,6 +246,37 @@ private fun StatsAndSkillsTab(
                 StatTile("Armor", "$totalArmor", RpgColors.EmeraldLight, Modifier.weight(1f))
                 StatTile("Arcane", "+$totalMagic", RpgColors.Violet, Modifier.weight(1f))
                 StatTile("Slain / Forged", "${player.kills} / ${player.itemsForged}", RpgColors.Gold, Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(6.dp))
+            val homesteadLabel = when (uiState.homesteadTier) {
+                0 -> "Unclaimed"
+                1 -> "Camp"
+                2 -> "Cottage"
+                else -> "Grand Manor"
+            }
+            val arenaTitle = getArenaRankTitle(uiState.arenaBestWaveTier) ?: "Unranked"
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                StatTile("Homestead", homesteadLabel, RpgColors.EmeraldLight, Modifier.weight(1f))
+                StatTile("Arena ($arenaTitle)", "${uiState.arenaTokens} Marks", RpgColors.Gold, Modifier.weight(1f))
+                StatTile("Rifts (${uiState.mythicRiftClears})", "${uiState.mythicSigils} Sigils", RpgColors.Violet, Modifier.weight(1f))
+                StatTile("Festival", "${uiState.festivalRibbons} Ribbons", RpgColors.Cyan, Modifier.weight(1f))
+            }
+            if (uiState.homesteadTier >= 1) {
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    RpgOutlineButton(
+                        text = "Open Homestead Ledger",
+                        compact = true,
+                        onClick = { viewModel.openModal(ActiveModal.HOMESTEAD_BUILDER) },
+                        modifier = Modifier.testTag("stats_open_homestead_button"),
+                    )
+                }
             }
         }
 

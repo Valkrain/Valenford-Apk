@@ -481,6 +481,10 @@ fun buildFrontierNpcDialogueTree(
 ): Map<String, DialogueNode>? {
     val charName = ctx.appearance?.name?.ifBlank { "Traveler" } ?: "Traveler"
     val sagaStage = quests.firstOrNull { it.id == "main_accord_saga" }?.stage ?: 0
+    val perks = getCivicReputationPerks(ctx.reputation)
+    val roomFeeLabel = if (perks.freeInnStays) "Complimentary · ${perks.civicTitle ?: "Respected"}" else "10g"
+    val songFeeLabel = if (perks.freeMinstrelSongs) "Complimentary · ${perks.civicTitle ?: "Renowned"}" else "12g"
+    val civicAck = perks.civicTitle?.let { "An honor hosting a $it out here on the frontier! " } ?: ""
     val weatherLine = when (ctx.weather) {
         WeatherKind.STORM -> "Wild storm outside—glad you made it indoors. "
         WeatherKind.RAIN -> "Steady rain drumming on the roof today. "
@@ -494,16 +498,54 @@ fun buildFrontierNpcDialogueTree(
         }
     }
 
+    fun shelterEveningChoices(rumorId: String): List<DialogueChoice> = listOf(
+        DialogueChoice(
+            label = "Reserve an outpost bunk & hot ration ($roomFeeLabel)",
+            nextNodeId = "shelter_lodging",
+            effect = DialogueEffect(bookTavernLodging = true),
+        ),
+        DialogueChoice(
+            label = "Share a Hearthside Ballad & travel chorus ($songFeeLabel — 6m buff)",
+            nextNodeId = "shelter_ballad",
+            effect = DialogueEffect(commissionMinstrelBuff = true),
+        ),
+        DialogueChoice(
+            label = "Roll travel dice (Crown & Bones)",
+            nextNodeId = "__OPEN_DICE__",
+            effect = DialogueEffect(unlockRumorId = rumorId),
+        ),
+    )
+
+    fun shelterEveningNodes(speaker: String, flavorStay: String, flavorSong: String): Map<String, DialogueNode> = mapOf(
+        "shelter_lodging" to DialogueNode(
+            id = "shelter_lodging",
+            speaker = speaker,
+            text = if (perks.freeInnStays) {
+                "$flavorStay On Valenford's Accord charter, no ${perks.civicTitle ?: "friend of the Watch"} pays for shelter under our roof."
+            } else {
+                "$flavorStay Fair coin for warm soup, dry blankets, and a full night's recovery."
+            },
+            choices = listOf(DialogueChoice("Back to other topics.", nextNodeId = "root"), DialogueChoice("Rest well.")),
+        ),
+        "shelter_ballad" to DialogueNode(
+            id = "shelter_ballad",
+            speaker = speaker,
+            text = "$flavorSong Nothing lifts trail weariness faster than good timber, steady fire, and an old Accord chorus (+12% Speed, +20% Regen & +8% Skill XP for 6m).",
+            choices = listOf(DialogueChoice("Back to other topics.", nextNodeId = "root"), DialogueChoice("Onward with lighter boots!")),
+        ),
+    )
+
     return when (npcId) {
         "npc_rowan_timberwatch" -> mapOf(
             "root" to DialogueNode(
                 id = "root",
                 speaker = "Fletcher Rowan",
-                text = "${weatherLine}Welcome to Timberwatch Ranger Tower, $charName. Kaelen watches the northern trails while I keep our fletching bench, stew hearth, and bunk cot ready for any scout braving Whispering Woods.",
+                text = "${weatherLine}${civicAck}Welcome to Timberwatch Ranger Tower, $charName. Kaelen watches the northern trails while I keep our fletching bench, stew hearth, and bunk cot ready for any scout braving Whispering Woods.",
                 choices = listOf(
                     DialogueChoice("What awaits inside Hollowroot Warren?", nextNodeId = "warren_tips", effect = DialogueEffect(unlockRumorId = "timberwatch_hollowroot")),
                     DialogueChoice("Tell me about the tower's working stations.", nextNodeId = "hub_tour"),
                     DialogueChoice("How do I get the most out of bows and spears?", nextNodeId = "martial_tips"),
+                ) + shelterEveningChoices("tavern_crown_and_bones") + listOf(
                     DialogueChoice("Safe watch, Rowan."),
                 ),
             ),
@@ -528,17 +570,22 @@ fun buildFrontierNpcDialogueTree(
                 text = "Hold Strike with a bow until the golden Sweet-Spot bar shines—that weak-spot release punches straight through armor! And if you find the Elderroot Spear hidden in the Warren's Inner Sanctum, its Skewer technique pierces whole packs in a line.",
                 choices = listOf(DialogueChoice("Good advice.", nextNodeId = "root")),
             ),
+        ) + shelterEveningNodes(
+            speaker = "Fletcher Rowan",
+            flavorStay = "Our dry cedar bunks and hot venison broth are ready beside the arrow-hearth.",
+            flavorSong = "My scouts still whistle Minstrel Barden's Border Ranger Ballad while stringing yew bows!",
         )
 
         "npc_halia_harbor" -> mapOf(
             "root" to DialogueNode(
                 id = "root",
                 speaker = "Quartermaster Halia",
-                text = "${weatherLine}Step into Sunlit Harbor Chandlery, $charName! Corin handles arms and gear while I tend the galley hearth, brine-alchemy table, and dry hammocks for travelers working the Sunlit Coast.",
+                text = "${weatherLine}${civicAck}Step into Sunlit Harbor Chandlery, $charName! Corin handles arms and gear while I tend the galley hearth, brine-alchemy table, and dry hammocks for travelers working the Sunlit Coast.",
                 choices = listOf(
                     DialogueChoice("Any tips for surviving the Sunken Sea-Cavern?", nextNodeId = "cavern_tips", effect = DialogueEffect(unlockRumorId = "smugglers_cove_stash")),
                     DialogueChoice("What stations can I use in the Chandlery?", nextNodeId = "hub_tour"),
-                    DialogueChoice("Any word on the Accord and the Coast?", nextNodeId = "saga_note"),
+                    DialogueChoice("Any word on the Accord and the Coast?", nextNodeId = "saga_note", effect = DialogueEffect(unlockRumorId = "tidewatch_lighthouse_notes")),
+                ) + shelterEveningChoices("tavern_crown_and_bones") + listOf(
                     DialogueChoice("Fair winds, Halia."),
                 ),
             ),
@@ -563,17 +610,22 @@ fun buildFrontierNpcDialogueTree(
                 text = if (sagaStage >= 3) "Word reached the pier that you're rebuilding the First Accord! The inner sanctum behind the Sea-Cavern's boss still guards an old Maritime Oath tablet and the Tidecaller Boarding Crossbow." else "Old harbor charts say the First Accord sealed a relic vault deep behind the Sunken Sea-Cavern—only sailors brave enough to best its Tide-Drake ever see the inside.",
                 choices = listOf(DialogueChoice("I'll see it unsealed.", nextNodeId = "root")),
             ),
+        ) + shelterEveningNodes(
+            speaker = "Quartermaster Halia",
+            flavorStay = "A dry canvas hammock by the galley stove will chase the sea-damp right out of your boots.",
+            flavorSong = "Every skipper along Sunlit Coast keeps time to Barden's Tidecaller Shanty!",
         )
 
         "npc_orla_ironcrag" -> mapOf(
             "root" to DialogueNode(
                 id = "root",
                 speaker = "Quartermaster Orla",
-                text = "${weatherLine}Stand tall, $charName—welcome to the Eastern Watchtower Garrison. Between Chief Vane's raiders and the Collapsed Mithril Mineshaft, we keep this fortress stocked with a working forge anvil, hot stew, and dry cots.",
+                text = "${weatherLine}${civicAck}Stand tall, $charName—welcome to the Eastern Watchtower Garrison. Between Chief Vane's raiders and the Collapsed Mithril Mineshaft, we keep this fortress stocked with a working forge anvil, hot stew, and dry cots.",
                 choices = listOf(
                     DialogueChoice("Brief me on the Collapsed Mithril Mineshaft.", nextNodeId = "mine_tips", effect = DialogueEffect(unlockRumorId = "ironcrag_vane_pact")),
                     DialogueChoice("What garrison facilities can I use here?", nextNodeId = "hub_tour"),
                     DialogueChoice("How do I break highland shield-bearers and golems?", nextNodeId = "tactics_tips"),
+                ) + shelterEveningChoices("minstrel_hearth_ballads") + listOf(
                     DialogueChoice("Hold the ridge, Quartermaster."),
                 ),
             ),
@@ -598,17 +650,22 @@ fun buildFrontierNpcDialogueTree(
                 text = "When an Ironcrag Raider raises a glowing cyan shield guard, switch to Fury Stance or unleash your Weapon Technique to shatter their guard and Sunder their armor. Better yet, tap Parry right as a heavy blow lands to stun them for a massive Riposte!",
                 choices = listOf(DialogueChoice("I'll put that to use.", nextNodeId = "root")),
             ),
+        ) + shelterEveningNodes(
+            speaker = "Quartermaster Orla",
+            flavorStay = "A warm garrison cot out of the highland sleet and fresh hearthloaf from the mess kettle.",
+            flavorSong = "The whole watch bangs tankards to the Hammer-Chorus of Ironcrag Ridge!",
         )
 
         "npc_talia_caldera" -> mapOf(
             "root" to DialogueNode(
                 id = "root",
                 speaker = "Ember-Alchemist Talia",
-                text = "${weatherLine}Careful of the flasks, $charName! While Master Borin hammers obsidian at the anvil, I keep the Caldera Outpost supplied with Rime Oils, flame-wards, hot rations, and a cool ash-cloth cot.",
+                text = "${weatherLine}${civicAck}Careful of the flasks, $charName! While Master Borin hammers obsidian at the anvil, I keep the Caldera Outpost supplied with Rime Oils, flame-wards, hot rations, and a cool ash-cloth cot.",
                 choices = listOf(
                     DialogueChoice("What hazards wait inside Magma-Vein Sanctum?", nextNodeId = "sanctum_tips", effect = DialogueEffect(unlockRumorId = "caldera_volcanic_anvil")),
                     DialogueChoice("Show me what I can craft or use in this outpost.", nextNodeId = "hub_tour"),
                     DialogueChoice("Which oils and arrows work best in the Caldera?", nextNodeId = "oil_tips"),
+                ) + shelterEveningChoices("valenford_civic_honors") + listOf(
                     DialogueChoice("Stay cool, Talia."),
                 ),
             ),
@@ -633,17 +690,22 @@ fun buildFrontierNpcDialogueTree(
                 text = "Coat melee weapons in Rime (Frost) Oil or load Frost Arrows to chill Ash Wyverns and slow their swoops. If you're heading south to the Haunted Ruins next, stock up on Argent Silver Oil—undead dread silver!",
                 choices = listOf(DialogueChoice("Noted!", nextNodeId = "root")),
             ),
+        ) + shelterEveningNodes(
+            speaker = "Ember-Alchemist Talia",
+            flavorStay = "Cool ash-linen blankets and chilled spring water—everything a scorched climber needs.",
+            flavorSong = "Even Borin hums along to that old Accord forge-ballad when the magma vents settle!",
         )
 
         "npc_cassian_ruins" -> mapOf(
             "root" to DialogueNode(
                 id = "root",
                 speaker = "Warden-Paladin Cassian",
-                text = "${weatherLine}Light preserve you, $charName. Scholar Veyra and I hold this Sealed Scriptorium as the last bright sanctuary in the Haunted Ruins. Rest, brew silver wards, and prepare before facing the Catacombs or Malakor's Citadel.",
+                text = "${weatherLine}${civicAck}Light preserve you, $charName. Scholar Veyra and I hold this Sealed Scriptorium as the last bright sanctuary in the Haunted Ruins. Rest, brew silver wards, and prepare before facing the Catacombs or Malakor's Citadel.",
                 choices = listOf(
                     DialogueChoice("Tell me what lies inside the Pale Crown Catacombs.", nextNodeId = "catacombs_tips", effect = DialogueEffect(unlockRumorId = "veyra_malakor_notes")),
                     DialogueChoice("What sanctuary stations are inside the Scriptorium?", nextNodeId = "hub_tour"),
                     DialogueChoice("How do I prepare for Malakor and the undead?", nextNodeId = "citadel_tips", effect = DialogueEffect(unlockRumorId = "lich_citadel_ledger")),
+                ) + shelterEveningChoices("night_watch_restitution") + listOf(
                     DialogueChoice("Walk in the Light, Cassian."),
                 ),
             ),
@@ -668,8 +730,13 @@ fun buildFrontierNpcDialogueTree(
                 text = if (sagaStage >= 7) "With the Reforged Anvil Core near completion, coat your weapon in Argent Silver Oil—it deals 45% bonus damage to undead and spectral foes! Watch Malakor's multi-phase ground telegraphs and keep Dodge ready when his phase bar hits 62% and 30%." else "Coat your blades in Argent Silver Oil and carry Silver Arrows against Risen Knights. Parrying a skeleton's heavy cleave staggers them wide open for a golden Riposte!",
                 choices = listOf(DialogueChoice("I'll be ready.", nextNodeId = "root")),
             ),
+        ) + shelterEveningNodes(
+            speaker = "Warden-Paladin Cassian",
+            flavorStay = "Take the sanctified cot behind our ward-brazier—not even Malakor's shades cross these thresholds.",
+            flavorSong = "A quiet hymn of the First Accord keeps fear from freezing the blood in the Ruins.",
         )
 
         else -> null
     }
 }
+

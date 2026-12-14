@@ -48,6 +48,9 @@ enum class ActiveModal {
     SETTINGS,
     STORY_INTRO,
     LOCKPICK,
+    TAVERN_DICE,
+    RIFT_TRIAL,
+    HOMESTEAD_BUILDER,
 }
 
 enum class CharacterTab(val label: String) {
@@ -173,6 +176,8 @@ data class GameUiSnapshot(
     val gatherStreak: Int = 0,
     val gatherStreakTimer: Double = 0.0,
     val activeLockpick: LockpickSessionState? = null,
+    val activeTavernDice: TavernDiceSessionState? = null,
+    val hasDiceRerollPerk: Boolean = false,
     // Cooking, Alchemy, Boss Set & Runecraft HUD/Modal state
     val activeSetBonuses: List<ActiveSetBonusInfo> = emptyList(),
     val ownedBombCount: Int = 0,
@@ -195,6 +200,25 @@ data class GameUiSnapshot(
     val activeConstructName: String? = null,
     val discoveredBlueprints: List<String> = emptyList(),
     val unlockedCraftingPerks: List<String> = emptyList(),
+    // Pass 2: Endgame Trials, Seasonal Festivals, Customizable Camp/Homestead & Grandmaster Deeds
+    val festivalRibbons: Int = 0,
+    val arenaTokens: Int = 0,
+    val mythicSigils: Int = 0,
+    val arenaBestWaveTier: Int = 0,
+    val mythicRiftClears: Int = 0,
+    val homesteadTier: Int = 0,
+    val campStyle: CampStyle = CampStyle.PAVILION,
+    val houseMaterial: HouseMaterial = HouseMaterial.TIMBER_THATCH,
+    val homesteadPrimaryColor: String = "#b45309",
+    val homesteadRoofColor: String = "#7c2d12",
+    val homesteadAccentColor: String = "#fbbf24",
+    val campDecorUnlocked: List<String> = emptyList(),
+    val homesteadUpgrades: List<String> = emptyList(),
+    val claimedDeeds: List<String> = emptyList(),
+    val claimableDeedsCount: Int = 0,
+    val activeArenaSession: ArenaSessionState? = null,
+    val activeRiftTrial: RiftTrialSessionState? = null,
+    val activeRoadsideEvent: RoadsideEventState? = null,
 )
 
 data class ActiveBossHudInfo(
@@ -308,6 +332,34 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             emitUiNow()
         }
 
+        override fun onOpenTavernDice() {
+            inputDx = 0.0
+            inputDy = 0.0
+            session.isHoldingAttack = false
+            session.player.blocking = false
+            activeModal = ActiveModal.TAVERN_DICE
+            sfx.click()
+            emitUiNow()
+        }
+
+        override fun onOpenRiftTrial() {
+            inputDx = 0.0
+            inputDy = 0.0
+            session.isHoldingAttack = false
+            session.player.blocking = false
+            activeModal = ActiveModal.RIFT_TRIAL
+            emitUiNow()
+        }
+
+        override fun onOpenHomesteadBuilder() {
+            inputDx = 0.0
+            inputDy = 0.0
+            session.isHoldingAttack = false
+            session.player.blocking = false
+            activeModal = ActiveModal.HOMESTEAD_BUILDER
+            emitUiNow()
+        }
+
         override fun onPlayerDied(cause: String) {
             saveGame(silent = true)
             emitUiNow()
@@ -393,6 +445,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         session.gatherStreak = 0
         session.gatherStreakTimer = 0.0
         session.activeLockpick = null
+        session.activeTavernDice = null
+        session.activeTaming = null
         session.player = createFreshPlayer(appearance, difficulty)
         session.currentZone = BiomeId.VALENFORD
         session.currentInterior = null
@@ -402,12 +456,16 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         session.particles.clear()
         session.floatingTexts.clear()
         session.projectiles.clear()
+        session.groundTelegraphs.clear()
         session.groundLoot.clear()
         session.corpses.clear()
         session.exploredByZone.clear()
         session.exploredByZone.putAll(SaveRepository.createEmptyExploredByZone())
         session.exploredRleCache.clear()
         session.openedChests.clear()
+        session.dungeonEncounterCooldowns.clear()
+        session.pendingTreasureAmbushes.clear()
+        session.spyglassPulses.clear()
         session.timeOfDay = 0.36
         session.dayCount = 1
         session.weather = WeatherKind.CLEAR
@@ -418,6 +476,29 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         session.scheduledEventTod = -1.0
         session.lastCartographyEventDay = 0
         session.lastSurveyFindAt = 0L
+        session.combatMusicTimer = 0.0
+        session.activeBossPhase = 0
+        session.lastScheduleSheltered = null
+        session.guardShiftSpawned = false
+        session.lastTravelerRefreshDay = -1
+        session.lastTravelerRefreshBiome = null
+        session.activeConstructTimer = 0.0
+        session.activeConstructCooldown = 0.0
+        session.activeConstructName = null
+        session.activeAetherWardShield = 0.0
+        session.activeAetherWardMax = 0.0
+        session.activeAetherWardTimer = 0.0
+        session.activeArenaSession = null
+        session.activeRiftTrial = null
+        session.activeRoadsideEvent = null
+        session.lastRoadsideEventDay = 0
+        session.lastFestivalSeasonAnnounced = null
+        session.autoMarchActive = false
+        session.autoGatherTargetNodeId = null
+        session.isHoldingAttack = false
+        session.bufferedAttack = false
+        inputDx = 0.0
+        inputDy = 0.0
         session.lockedEnemyId = null
         session.fishingPhase = "idle"
         session.partitions.clear()
@@ -429,6 +510,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         session.lastRevealX = -999
         session.lastRevealY = -999
         session.lastRevealZone = null
+        ensureLoreShrinesInSession(session)
+        syncHomesteadPlotAndInterior(session)
+        syncTravelingNpcsForActiveZone(session)
         session.rebuildPartition(BiomeId.VALENFORD)
         val grid = session.exploredByZone.getOrPut(BiomeId.VALENFORD) { SaveRepository.createEmptyExplored() }
         revealAround(
@@ -480,7 +564,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         simJob = null
         cutsceneReturnToPlaying = returnToPlaying
         screen = ScreenMode.CUTSCENE
+        session.activeTavernDice = null
+        session.activeLockpick = null
+        session.isHoldingAttack = false
+        session.player.blocking = false
+        inputDx = 0.0
+        inputDy = 0.0
         sfx.setScreenSilent(false)
+        sfx.updateMusicContext(com.example.game.audio.MusicContext())
         sfx.stopMusic()
         sfx.stopAmbience()
         sfx.warmUp()
@@ -525,9 +616,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         simJob = null
         screen = ScreenMode.TITLE
         activeModal = ActiveModal.NONE
+        session.activeTavernDice = null
+        session.activeLockpick = null
+        session.isHoldingAttack = false
+        session.player.blocking = false
         inputDx = 0.0
         inputDy = 0.0
         sfx.setScreenSilent(false)
+        sfx.updateMusicContext(com.example.game.audio.MusicContext())
         sfx.stopAmbience()
         if (_settings.value.musicEnabled) {
             sfx.startMusic()
@@ -586,11 +682,20 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
         val allLandmarks = BIOME_ORDER.flatMap { session.world.getValue(it).landmarks }
         val allRespawning = BIOME_ORDER.flatMap { session.world.getValue(it).nodes }
+        val activeRift = session.activeRiftTrial
+        val activeArena = session.activeArenaSession
+        val savePlayer = when {
+            activeRift != null -> session.player.copy(x = activeRift.returnX, y = activeRift.returnY)
+            activeArena != null -> session.player.copy(x = activeArena.returnX, y = activeArena.returnY)
+            else -> session.player
+        }
+        val saveZone = activeRift?.returnZone ?: session.currentZone
+        val saveInterior = if (activeRift != null) activeRift.returnInteriorId else session.currentInterior
         val ok = SaveRepository.saveGame(
             context = appContext,
-            player = session.player,
-            currentZone = session.currentZone,
-            currentInterior = session.currentInterior,
+            player = savePlayer,
+            currentZone = saveZone,
+            currentInterior = saveInterior,
             overworldReturnPos = session.overworldReturnPos,
             quests = session.quests,
             economy = session.economy,
@@ -652,6 +757,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         activeLoreBookId = null
         activeHouseStation = null
         session.activeLockpick = null
+        session.activeTavernDice = null
         sfx.click()
         emitUiNow()
     }
@@ -687,6 +793,37 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun closeLockpickModal() {
         session.activeLockpick = null
         if (activeModal == ActiveModal.LOCKPICK) {
+            activeModal = ActiveModal.NONE
+        }
+        sfx.click()
+        emitUiNow()
+    }
+
+    // --- Interactive "Crown & Bones" Tavern Dice Modal Actions ---
+    fun selectDiceStake(stake: Int) {
+        setTavernDiceStake(session, stake)
+        sfx.click()
+        emitUiNow()
+    }
+
+    fun rollDiceGame() {
+        rollTavernDice(session, simCallbacks)
+        emitUiNow()
+    }
+
+    fun rerollDiceDie(dieIndex: Int) {
+        rerollTavernDie(session, dieIndex, simCallbacks)
+        emitUiNow()
+    }
+
+    fun standDiceGame() {
+        keepAndSettleTavernDice(session, simCallbacks)
+        emitUiNow()
+    }
+
+    fun closeTavernDiceModal() {
+        session.activeTavernDice = null
+        if (activeModal == ActiveModal.TAVERN_DICE) {
             activeModal = ActiveModal.NONE
         }
         sfx.click()
@@ -1328,8 +1465,21 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectDialogueChoice(choice: DialogueChoice) {
+        val eff = choice.effect
         handleDialogueChoice(session, choice, simCallbacks)
         when {
+            eff?.openHomesteadBuilder == true -> {
+                activeDialogueNpc = null
+                activeModal = ActiveModal.HOMESTEAD_BUILDER
+            }
+            eff?.openRiftTrialModal == true -> {
+                activeDialogueNpc = null
+                activeModal = ActiveModal.RIFT_TRIAL
+            }
+            eff?.startArenaTier != null -> {
+                activeDialogueNpc = null
+                activeModal = ActiveModal.NONE
+            }
             choice.nextNodeId == "__OPEN_MARKET__" -> {
                 activeMerchantNpc = activeDialogueNpc
                 activeModal = ActiveModal.MARKET
@@ -1340,6 +1490,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             choice.nextNodeId == "__OPEN_BANK__" -> {
                 activeModal = ActiveModal.BANK
             }
+            choice.nextNodeId == "__OPEN_DICE__" -> {
+                startTavernDiceSession(session, "${activeDialogueNpc?.name ?: "Tavern"} · Crown & Bones")
+                activeDialogueNpc = null
+                activeModal = ActiveModal.TAVERN_DICE
+                sfx.click()
+            }
             choice.nextNodeId == null -> {
                 activeModal = ActiveModal.NONE
                 activeDialogueNpc = null
@@ -1349,6 +1505,95 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         emitUiNow()
+    }
+
+    // --- Pass 2: Astral Rift Trials, Proving Grounds, Homestead & Grandmaster Deeds ---
+    fun startRiftTrialAction(bossId: String, mythicTier: Int, affixes: Set<RiftAffix>): Boolean {
+        val ok = startRiftTrial(session, bossId, mythicTier, affixes, simCallbacks)
+        if (ok) {
+            activeModal = ActiveModal.NONE
+        }
+        emitUiNow()
+        return ok
+    }
+
+    fun evacuateRiftTrialAction() {
+        evacuateOrLeaveRiftTrial(session, defeated = false)
+        if (activeModal == ActiveModal.RIFT_TRIAL) {
+            activeModal = ActiveModal.NONE
+        }
+        emitUiNow()
+    }
+
+    fun forfeitArenaAction() {
+        evacuateOrForfeitArena(session, defeated = false)
+        emitUiNow()
+    }
+
+    fun summonAwakenedEliteAction(eliteId: String): Boolean {
+        val ok = spawnAwakenedElite(session, eliteId)
+        if (ok) {
+            val spec = ELITE_QUARRY_DEFS.firstOrNull { it.id == eliteId }
+            if (spec != null) {
+                session.player.customWaypoint = CustomWaypoint(
+                    zoneId = spec.zoneId,
+                    x = spec.x.toDouble(),
+                    y = spec.y.toDouble(),
+                    label = "Awakened ${spec.name}",
+                )
+            }
+            sfx.landmark()
+        } else {
+            val spec = ELITE_QUARRY_DEFS.firstOrNull { it.id == eliteId }
+            if (spec != null) {
+                setStatus(session, "Awakened ${spec.name} is already prowling ${biomeName(spec.zoneId)} (${spec.x}, ${spec.y})!")
+            }
+        }
+        emitUiNow()
+        return ok
+    }
+
+    fun claimOrUpgradeHomesteadAction(useCrafting: Boolean): Boolean {
+        val ok = claimOrUpgradeHomesteadTier(session, useCrafting, simCallbacks)
+        if (ok) saveGame(silent = true)
+        emitUiNow()
+        return ok
+    }
+
+    fun customizeHomesteadAction(
+        campStyle: CampStyle? = null,
+        houseMaterial: HouseMaterial? = null,
+        primaryColor: String? = null,
+        roofColor: String? = null,
+        accentColor: String? = null,
+    ) {
+        customizeHomesteadVisuals(session, campStyle, houseMaterial, primaryColor, roofColor, accentColor)
+        emitUiNow()
+    }
+
+    fun unlockCampDecorAction(decorId: String, useCrafting: Boolean): Boolean {
+        val ok = unlockCampDecorOption(session, decorId, useCrafting, simCallbacks)
+        emitUiNow()
+        return ok
+    }
+
+    fun buildHomesteadWingAction(wing: HomesteadWing, useCrafting: Boolean): Boolean {
+        val ok = buildHomesteadWing(session, wing, useCrafting, simCallbacks)
+        if (ok) saveGame(silent = true)
+        emitUiNow()
+        return ok
+    }
+
+    fun restAtHomesteadAction() {
+        restAtPlayerHomestead(session, simCallbacks)
+        emitUiNow()
+    }
+
+    fun claimHeroicDeedAction(deedId: String): Boolean {
+        val ok = claimHeroicDeed(session, deedId, simCallbacks)
+        if (ok) saveGame(silent = true)
+        emitUiNow()
+        return ok
     }
 
     fun resolveShrine(purify: Boolean) {
@@ -1427,6 +1672,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun debugSetTimeOfDay(tod: Double) {
         session.timeOfDay = tod.coerceIn(0.0, 0.999)
+        reconcileNpcSchedulesInstant(session)
         emitUiNow()
     }
 
@@ -1436,6 +1682,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             session.dayCount += next.toInt()
         }
         session.timeOfDay = ((next % 1.0) + 1.0) % 1.0
+        reconcileNpcSchedulesInstant(session)
         emitUiNow()
     }
 
@@ -1747,6 +1994,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             gatherStreak = session.gatherStreak,
             gatherStreakTimer = session.gatherStreakTimer,
             activeLockpick = session.activeLockpick?.copy(),
+            activeTavernDice = session.activeTavernDice?.copy(),
+            hasDiceRerollPerk = hasTavernDiceRerollPerk(p),
             activeSetBonuses = computeActiveSetBonuses(p),
             ownedBombCount = getOwnedBombCount(p),
             primaryBombName = getPrimaryOwnedBomb(p)?.name,
@@ -1770,6 +2019,30 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             activeConstructName = session.activeConstructName,
             discoveredBlueprints = p.discoveredBlueprints.toList(),
             unlockedCraftingPerks = p.unlockedCraftingPerks.toList(),
+            festivalRibbons = p.festivalRibbons,
+            arenaTokens = p.arenaTokens,
+            mythicSigils = p.mythicSigils,
+            arenaBestWaveTier = p.arenaBestWaveTier,
+            mythicRiftClears = p.mythicRiftClears,
+            homesteadTier = p.homesteadTier,
+            campStyle = p.campStyle,
+            houseMaterial = p.houseMaterial,
+            homesteadPrimaryColor = p.homesteadPrimaryColor,
+            homesteadRoofColor = p.homesteadRoofColor,
+            homesteadAccentColor = p.homesteadAccentColor,
+            campDecorUnlocked = p.campDecorUnlocked.toList(),
+            homesteadUpgrades = p.homesteadUpgrades.toList(),
+            claimedDeeds = p.claimedDeeds.toList(),
+            claimableDeedsCount = if (session.world.isNotEmpty()) {
+                evaluateHeroicDeeds(session).count { it.completed && !it.claimed }
+            } else 0,
+            activeArenaSession = session.activeArenaSession?.copy(
+                waveEnemyIds = session.activeArenaSession?.waveEnemyIds?.toMutableList() ?: mutableListOf(),
+            ),
+            activeRiftTrial = session.activeRiftTrial?.copy(),
+            activeRoadsideEvent = session.activeRoadsideEvent?.copy(
+                raiderIds = session.activeRoadsideEvent?.raiderIds?.toMutableList() ?: mutableListOf(),
+            ),
         )
     }
 

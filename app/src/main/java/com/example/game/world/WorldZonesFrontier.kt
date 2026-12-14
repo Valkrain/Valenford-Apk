@@ -630,8 +630,9 @@ internal fun generateRuinsZone(rng: SeededRng): ZoneData {
         WorldNode("waystone_ruins_north", NodeKind.WAYSTONE, "Ruins North Waystone", 184.0, 36.0, 999.0, 999.0, 0.0, BiomeId.RUINS, true),
         WorldNode("node_anvil_ruins", NodeKind.ANVIL_FORGE, "Watchfire Field Anvil", 195.0, 36.0, 999.0, 999.0, 0.0, BiomeId.RUINS, true),
         WorldNode("lantern_ruins_north", NodeKind.LANTERN, "Iron Brazier", 192.0, 39.0, 999.0, 999.0, 0.0, BiomeId.RUINS, true),
+        WorldNode("node_rift_obelisk_ruins", NodeKind.RIFT_OBELISK, "Scriptorium Astral Rift Obelisk", 97.0, 282.0, 999.0, 999.0, 0.0, BiomeId.RUINS, true),
     )
-    z.markOcc(164, 184); z.markOcc(184, 36); z.markOcc(195, 36); z.markOcc(192, 39)
+    z.markOcc(164, 184); z.markOcc(184, 36); z.markOcc(195, 36); z.markOcc(192, 39); z.markOcc(97, 282)
 
     listOf(
         Triple("chest_ruins_side", "Crypt Reliquary", 92 to 286),
@@ -644,7 +645,7 @@ internal fun generateRuinsZone(rng: SeededRng): ZoneData {
 
     z.npcs += listOf(
         NPC("npc_healer_wandering_2", "Wandering Healer Soren", role = NpcRole.HEALER, x = 170.0, y = 102.0, homeX = 170.0, homeY = 102.0, patrolRadius = 6.0, facing = Direction.W, shirtColor = "#cbd5e1", hairColor = "#6b4226", skinColor = "#c68c63", zoneId = BiomeId.RUINS),
-        NPC("npc_vesper_ruins", "Relic Peddler Vesper", role = NpcRole.MERCHANT, x = 194.0, y = 41.0, homeX = 194.0, homeY = 41.0, patrolRadius = 1.4, facing = Direction.W, shirtColor = "#3e2d5c", hairColor = "#cbd5e1", skinColor = "#dfb08c", opensMarket = MarketKind.ALCHEMIST, zoneId = BiomeId.RUINS),
+        NPC("npc_vesper_ruins", "Relic Peddler Vesper", role = NpcRole.MERCHANT, x = 194.0, y = 41.0, homeX = 194.0, homeY = 41.0, patrolRadius = 1.4, facing = Direction.W, shirtColor = "#3e2d5c", hairColor = "#cbd5e1", skinColor = "#dfb08c", opensMarket = MarketKind.ALCHEMIST, zoneId = BiomeId.RUINS, nightInteriorId = "interior_ruins_scriptorium", nightX = 5.0, nightY = 9.5),
         NPC("npc_veyra_ruins", "Scholar Veyra", role = NpcRole.SCHOLAR, x = 6.5, y = 6.5, homeX = 6.5, homeY = 6.5, patrolRadius = 1.2, facing = Direction.S, shirtColor = "#2e264d", hairColor = "#d1d5db", skinColor = "#e9c8b3", opensMarket = MarketKind.ALCHEMIST, interiorId = "interior_ruins_scriptorium", zoneId = BiomeId.RUINS),
         NPC("npc_cassian_ruins", "Warden-Paladin Cassian", role = NpcRole.GUARD, x = 8.5, y = 8.0, homeX = 8.5, homeY = 8.0, patrolRadius = 1.1, facing = Direction.W, shirtColor = "#312e81", hairColor = "#3b271c", skinColor = "#dfb08c", opensMarket = MarketKind.ARMORY, interiorId = "interior_ruins_scriptorium", zoneId = BiomeId.RUINS),
         NPC("npc_pell_scout", "Scout-Initiate Pell", role = NpcRole.SCOUT, x = 6.5, y = 4.5, homeX = 6.5, homeY = 4.5, patrolRadius = 1.1, facing = Direction.S, shirtColor = "#312e81", hairColor = "#1f1916", skinColor = "#e2b594", questId = "ruins_signal_lanterns", interiorId = "interior_ruins_watch_shack", zoneId = BiomeId.RUINS),

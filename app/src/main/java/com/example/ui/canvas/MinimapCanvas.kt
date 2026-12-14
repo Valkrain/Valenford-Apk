@@ -223,6 +223,11 @@ fun MinimapCanvas(
                         val mx = (dx + half) * cell
                         val my = (dy + half) * cell
                         canvas.drawRect(mx - 3f, my - 3f, mx + 3f, my + 3f, PixelPaints.fill)
+                        val hasNpcInside = zone.npcs.any { it.interiorId == b.interiorId && !it.dead }
+                        if (hasNpcInside) {
+                            PixelPaints.fill.color = parseHexColor("#34d399")
+                            canvas.drawCircle(mx + 3f, my - 3f, 2f, PixelPaints.fill)
+                        }
                     }
                 }
 

@@ -167,6 +167,27 @@ private fun ValenfordAppRoot(
                         onForcePry = { viewModel.forcePryLockpick() },
                         onClose = { viewModel.closeLockpickModal() },
                     )
+                    ActiveModal.TAVERN_DICE -> TavernDiceModal(
+                        state = uiState.activeTavernDice,
+                        playerGold = uiState.gold,
+                        playerFame = uiState.fame,
+                        hasRerollPerk = uiState.hasDiceRerollPerk,
+                        onSelectStake = { viewModel.selectDiceStake(it) },
+                        onRoll = { viewModel.rollDiceGame() },
+                        onRerollDie = { viewModel.rerollDiceDie(it) },
+                        onStand = { viewModel.standDiceGame() },
+                        onClose = { viewModel.closeTavernDiceModal() },
+                    )
+                    ActiveModal.RIFT_TRIAL -> RiftTrialModal(
+                        viewModel = viewModel,
+                        uiState = uiState,
+                        onClose = { viewModel.closeModal() },
+                    )
+                    ActiveModal.HOMESTEAD_BUILDER -> HomesteadBuilderModal(
+                        viewModel = viewModel,
+                        uiState = uiState,
+                        onClose = { viewModel.closeModal() },
+                    )
                 }
 
                 // Global Popout Inspector Layer (above all screens & modals)

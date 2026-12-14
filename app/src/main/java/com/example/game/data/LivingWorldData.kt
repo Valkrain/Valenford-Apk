@@ -4,8 +4,13 @@ import com.example.game.model.*
 import kotlin.math.max
 import kotlin.random.Random
 
+const val DAYS_PER_SEASON: Int = 7
+
 fun getSeasonForDay(dayCount: Int): Season =
-    Season.entries[((max(1, dayCount) - 1) / 3) % Season.entries.size]
+    Season.entries[((max(1, dayCount) - 1) / DAYS_PER_SEASON) % Season.entries.size]
+
+fun getDayWithinSeason(dayCount: Int): Int =
+    ((max(1, dayCount) - 1) % DAYS_PER_SEASON) + 1
 
 fun getSeasonalWeatherModifier(season: Season, weather: WeatherKind): Double = when (season) {
     Season.SPRING -> when (weather) {

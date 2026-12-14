@@ -28,6 +28,7 @@ import com.example.game.SettingsTab
 import com.example.game.audio.sfx
 import com.example.game.engine.SettingsManager
 import com.example.game.model.*
+import com.example.ui.inspector.*
 import com.example.ui.theme.*
 import kotlin.math.roundToInt
 
@@ -98,9 +99,49 @@ fun SettingsModal(
 
 @Composable
 private fun AudioSettingsTab(viewModel: GameViewModel, settings: GameSettings) {
+    val t = LocalUiTokens.current
+    val inspector = LocalInspectorController.current
     LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             RpgPanelCard {
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Audio & Adaptive Soundtrack",
+                        color = t.accentText,
+                        fontFamily = CinzelFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        modifier = Modifier.weight(1f),
+                    )
+                    InspectInfoButton(
+                        onClick = {
+                            inspector.show(
+                                buildGenericInfoDetail(
+                                    title = "Audio & Adaptive Soundtrack",
+                                    subtitle = "Synthesized Sound Buses & Reactive Score",
+                                    accentHex = "#67E8F9",
+                                    monogram = "♫",
+                                    paragraphs = listOf(
+                                        "Realms of Valenford synthesizes its entire soundtrack, voice murmurs, combat impacts, and nature ambience in real time without pre-recorded audio bloat.",
+                                    ),
+                                    sections = listOf(
+                                        DetailSection(
+                                            heading = "Channel & Music Controls",
+                                            rows = listOf(
+                                                DetailRow("Master & Mute", "Global gain limiter across music, SFX, and world ambience.", DetailTone.ACCENT),
+                                                DetailRow("Adaptive Harp & Strings", "Shifts seamlessly between Town Day/Night, 5 Frontier Biomes, Dungeons, Active Combat, and Boss Phases I–III.", DetailTone.GOLD),
+                                                DetailRow("SFX Volume", "Controls sword clashes, spells, footsteps, anvil strikes, and UI chimes.", DetailTone.POSITIVE),
+                                                DetailRow("Ambience Volume", "Adjusts wind, rain, coastal surf, tavern hearth crackle, and forest birdsong.", DetailTone.NEUTRAL),
+                                            ),
+                                        ),
+                                    ),
+                                ),
+                            )
+                        },
+                        contentDescription = "Inspect Audio Settings",
+                        modifier = Modifier.testTag("settings_audio_info_button"),
+                    )
+                }
                 SettingSwitchRow("Mute All Audio", settings.muted, "settings_mute_switch") { v ->
                     viewModel.updateSettings { it.copy(muted = v) }
                 }
@@ -133,9 +174,50 @@ private fun AudioSettingsTab(viewModel: GameViewModel, settings: GameSettings) {
 
 @Composable
 private fun GraphicsSettingsTab(viewModel: GameViewModel, settings: GameSettings) {
+    val t = LocalUiTokens.current
+    val inspector = LocalInspectorController.current
     LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             RpgPanelCard {
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Lighting, Performance & HUD",
+                        color = t.accentText,
+                        fontFamily = CinzelFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        modifier = Modifier.weight(1f),
+                    )
+                    InspectInfoButton(
+                        onClick = {
+                            inspector.show(
+                                buildGenericInfoDetail(
+                                    title = "Graphics, Lighting & HUD",
+                                    subtitle = "Visual Fidelity & Battery Optimization",
+                                    accentHex = "#E5B94C",
+                                    monogram = "☀",
+                                    paragraphs = listOf(
+                                        "Tune real-time lantern illumination, night shadow density, tile render horizon, and overlay visibility to suit your screen and battery budget.",
+                                    ),
+                                    sections = listOf(
+                                        DetailSection(
+                                            heading = "Display Controls",
+                                            rows = listOf(
+                                                DetailRow("Lighting Intensity & Bloom", "Scales torch/lantern glow and arcane spell highlights during dusk, night, and dungeon dives.", DetailTone.GOLD),
+                                                DetailRow("Shadow Opacity", "Controls how deep twilight and night darkness render around unlit tiles.", DetailTone.NEUTRAL),
+                                                DetailRow("Render Distance", "Adjusts active tile radius drawn around your hero (12–32 tiles).", DetailTone.ACCENT),
+                                                DetailRow("Fast Lighting (Battery Mode)", "Uses lighter single-pass illumination to extend battery life on mobile devices.", DetailTone.POSITIVE),
+                                                DetailRow("HUD Info Boxes & Tutorial", "Toggles the compact status vitals/tracked skill strip and beginner tutorial guide card.", DetailTone.NEUTRAL),
+                                            ),
+                                        ),
+                                    ),
+                                ),
+                            )
+                        },
+                        contentDescription = "Inspect Graphics Settings",
+                        modifier = Modifier.testTag("settings_graphics_info_button"),
+                    )
+                }
                 SettingSliderRow("Lighting Intensity", settings.lightingIntensity, 50..180, "%") { v ->
                     viewModel.updateSettings { it.copy(lightingIntensity = v) }
                 }
@@ -165,9 +247,47 @@ private fun GraphicsSettingsTab(viewModel: GameViewModel, settings: GameSettings
 @Composable
 private fun ThemeSettingsTab(viewModel: GameViewModel, settings: GameSettings) {
     val t = LocalUiTokens.current
+    val inspector = LocalInspectorController.current
     LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
-            Text("UI Theme Presets", color = t.accentText, fontFamily = CinzelFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "UI Theme Presets",
+                    color = t.accentText,
+                    fontFamily = CinzelFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    modifier = Modifier.weight(1f),
+                )
+                InspectInfoButton(
+                    onClick = {
+                        inspector.show(
+                            buildGenericInfoDetail(
+                                title = "UI Theme & Typography Studio",
+                                subtitle = "Presets, Color Sliders & Window Geometry",
+                                accentHex = "#C084FC",
+                                monogram = "❖",
+                                paragraphs = listOf(
+                                    "Customize every panel, border, typography style, and popout dossier across Valenford with instant live preview.",
+                                ),
+                                sections = listOf(
+                                    DetailSection(
+                                        heading = "Customization Layers",
+                                        rows = listOf(
+                                            DetailRow("Theme Presets", "One-tap curated palettes (Obsidian Gold, Royal Sapphire, Sylvan Jade, Crimson Ember, etc.).", DetailTone.GOLD),
+                                            DetailRow("Hue & Saturation", "Fine-tune accent trim and surface backdrop color temperatures.", DetailTone.ACCENT),
+                                            DetailRow("Panel Opacity & Lightness", "Balance world-canvas see-through clarity against high-contrast text legibility.", DetailTone.POSITIVE),
+                                            DetailRow("Corner, Font & Tone", "Switch between beveled/chamfered/crisp corners, Serif/Mono/Modern headings, and text warmth.", DetailTone.MAGIC),
+                                        ),
+                                    ),
+                                ),
+                            ),
+                        )
+                    },
+                    contentDescription = "Inspect Theme Settings",
+                    modifier = Modifier.testTag("settings_theme_info_button"),
+                )
+            }
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

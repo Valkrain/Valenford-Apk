@@ -221,6 +221,8 @@ data class GuildContract(
     val rewardXp: Double,
     var completed: Boolean = false,
     var claimed: Boolean = false,
+    val isAwakenedHunt: Boolean = false,
+    val eliteId: String? = null,
 )
 
 data class CustomWaypoint(
@@ -382,6 +384,31 @@ data class PlayerState(
     val unlockedCraftingPerks: MutableList<String> = mutableListOf(),
     val resolvedLoreShrines: MutableList<String> = mutableListOf(),
     var difficulty: DifficultyMode = DifficultyMode.CLASSIC,
+    // Tavern lodging, nightlife & Crown and Bones counters
+    var lastLodgingBonusDay: Int = 0,
+    var tavernDiceWinsDay: Int = 0,
+    var tavernDiceWinsCount: Int = 0,
+    var tavernDiceLifetimeWins: Int = 0,
+    var lastFestivalRibbonDay: Int = 0,
+    // Camp-to-Homestead progression & customization
+    var homesteadTier: Int = 0, // 0 = unowned, 1 = Wayfarer Camp, 2 = Timber Cottage, 3 = Grand Manor
+    var campStyle: CampStyle = CampStyle.PAVILION,
+    var houseMaterial: HouseMaterial = HouseMaterial.TIMBER_THATCH,
+    var homesteadPrimaryColor: String = "#b45309",
+    var homesteadRoofColor: String = "#7c2d12",
+    var homesteadAccentColor: String = "#fbbf24",
+    val campDecorUnlocked: MutableList<String> = mutableListOf(),
+    val homesteadUpgrades: MutableList<String> = mutableListOf(),
+    // Endgame Arena, Astral Rifts, Awakened Hunts, Festivals, Roadside & Grandmaster Deeds
+    var arenaBestWaveTier: Int = 0,
+    var arenaTokens: Int = 0,
+    var mythicSigils: Int = 0,
+    var mythicRiftClears: Int = 0,
+    var awakenedElitesSlain: Int = 0,
+    var festivalRibbons: Int = 0,
+    val festivalsAttended: MutableList<String> = mutableListOf(),
+    var caravansRescued: Int = 0,
+    val claimedDeeds: MutableList<String> = mutableListOf(),
 )
 
 data class SaveSlotSummary(
@@ -429,6 +456,26 @@ data class LockpickSessionState(
     val feedbackText: String = "Slide the pick around the dial and tap Turn Cylinder to feel for the sweet spot.",
     val feedbackColorHex: String = "#cbd5e1",
     val lastResultKind: String = "idle", // idle, warm, close, click, bind, snapped
+)
+
+enum class TavernDicePhase {
+    CHOOSING_STAKE,
+    REROLL_OFFER,
+    RESOLVED,
+}
+
+data class TavernDiceSessionState(
+    val sourceLabel: String = "Crown & Bones Dice Table",
+    val stakeGold: Int = 10,
+    val phase: TavernDicePhase = TavernDicePhase.CHOOSING_STAKE,
+    val playerDice: Pair<Int, Int> = 0 to 0,
+    val houseDice: Pair<Int, Int> = 0 to 0,
+    val rerollAvailable: Boolean = false,
+    val rerollUsed: Boolean = false,
+    val lastNetGold: Int = 0,
+    val lastOutcomeLabel: String = "",
+    val lastOutcomeColorHex: String = "#fde047",
+    val headline: String = "Choose your stake and roll 2d6 against the house.",
 )
 
 data class CombatStatusEffect(
@@ -568,6 +615,11 @@ data class Enemy(
     var flankDir: Double = 1.0,
     val statusEffects: MutableList<CombatStatusEffect> = mutableListOf(),
     val treasureAmbushId: String? = null,
+    // Endgame Rift, Arena & Awakened Elite flags
+    val mythicTier: Int = 0,
+    val riftAffixes: Set<RiftAffix> = emptySet(),
+    val isAwakened: Boolean = false,
+    val arenaWaveTag: String? = null,
 )
 
 data class SkillRequirement(
@@ -727,6 +779,13 @@ data class Particle(
     var ttl: Double,
 )
 
+enum class NpcScheduleState {
+    DAY_POST,
+    COMMUTING_IN,
+    NIGHT_SHELTER,
+    COMMUTING_OUT,
+}
+
 data class NPC(
     val id: String,
     val name: String,
@@ -735,8 +794,8 @@ data class NPC(
     val alignment: Alignment? = null,
     var x: Double,
     var y: Double,
-    val homeX: Double? = null,
-    val homeY: Double? = null,
+    var homeX: Double? = null,
+    var homeY: Double? = null,
     val patrolRadius: Double? = null,
     var patrolProgress: Double = 0.0,
     var pauseTimer: Double = 0.0,
@@ -747,7 +806,7 @@ data class NPC(
     val questId: String? = null,
     val opensMarket: MarketKind? = null,
     val opensForge: Boolean = false,
-    val interiorId: String? = null,
+    var interiorId: String? = null,
     val zoneId: BiomeId,
     // Combat & mortality fields
     var hp: Double? = null,
@@ -766,6 +825,18 @@ data class NPC(
     var aiState: AiState = AiState.IDLE,
     var goldDrop: Pair<Int, Int>? = null,
     var lootTable: List<String>? = null,
+    // Day/night shelter routine metadata
+    val dayPostX: Double? = homeX,
+    val dayPostY: Double? = homeY,
+    val dayInteriorId: String? = interiorId,
+    val nightInteriorId: String? = null,
+    val nightX: Double? = null,
+    val nightY: Double? = null,
+    var scheduleState: NpcScheduleState = NpcScheduleState.DAY_POST,
+    var scheduleCommuteTimer: Double = 0.0,
+    val nightPatrolWaypoints: List<Pair<Double, Double>> = emptyList(),
+    var patrolWpIdx: Int = 0,
+    var warningCooldownSec: Double = 0.0,
 )
 
 data class DialogueEffect(
@@ -790,6 +861,13 @@ data class DialogueEffect(
     val healAndRestore: Boolean = false,
     val grantCampSongBuff: Boolean = false,
     val markLoreShrineId: String? = null,
+    val clearWantedFine: Boolean = false,
+    val bookTavernLodging: Boolean = false,
+    val commissionMinstrelBuff: Boolean = false,
+    val grantFestivalBlessing: Boolean = false,
+    val openHomesteadBuilder: Boolean = false,
+    val openRiftTrialModal: Boolean = false,
+    val startArenaTier: ArenaTier? = null,
 )
 
 data class DialogueChoice(
@@ -820,6 +898,9 @@ data class DialogueContext(
     val discoveredStructures: List<String> = emptyList(),
     val companionCount: Int = 0,
     val fishSpeciesCount: Int = 0,
+    val season: Season = Season.SPRING,
+    val arenaBestWaveTier: Int = 0,
+    val homesteadTier: Int = 0,
 )
 
 data class QuestProgress(
@@ -872,9 +953,9 @@ class WorldMap(
 
 data class BuildingPortal(
     val id: String,
-    val name: String,
+    var name: String,
     val subtitle: String? = null,
-    val kind: BuildingKind,
+    var kind: BuildingKind,
     val interiorId: String,
     val zoneId: BiomeId,
     val overworldX: Int,
@@ -1111,3 +1192,130 @@ data class GameSettings(
     val showHudInfoBoxes: Boolean = true,
     val showBeginnerTutorial: Boolean = true,
 )
+
+data class SeasonalFestivalDef(
+    val season: Season,
+    val title: String,
+    val subtitle: String,
+    val buffKind: BuffKind,
+    val buffLabel: String,
+    val buffSummary: String,
+    val accentHex: String,
+    val treatTemplateId: String,
+    val keepsakeTemplateId: String,
+    val bannerColorA: String,
+    val bannerColorB: String,
+)
+
+data class ArenaSessionState(
+    val tier: ArenaTier,
+    var currentWave: Int = 1,
+    val totalWaves: Int,
+    val waveEnemyIds: MutableList<String> = mutableListOf(),
+    var intermissionSec: Double = 0.0,
+    var finished: Boolean = false,
+    val returnX: Double = 225.0,
+    val returnY: Double = 189.0,
+)
+
+data class RiftBossPreset(
+    val bossId: String,
+    val title: String,
+    val name: String,
+    val kind: EnemyKind,
+    val realmLabel: String,
+    val originZone: BiomeId,
+    val baseHp: Double,
+    val baseDamage: Double,
+    val speed: Double,
+    val attackRange: Double,
+    val accentHex: String,
+    val loreNote: String,
+)
+
+data class RiftTrialSessionState(
+    val bossId: String,
+    val bossName: String,
+    val mythicTier: Int,
+    val affixes: Set<RiftAffix>,
+    val spawnedEnemyId: String,
+    val returnZone: BiomeId,
+    val returnInteriorId: String?,
+    val returnX: Double,
+    val returnY: Double,
+    var affixPulseTimer: Double = 4.5,
+    var bossDefeated: Boolean = false,
+)
+
+data class RoadsideEventState(
+    val id: String,
+    val kind: RoadsideEventKind,
+    val title: String,
+    val zoneId: BiomeId,
+    val x: Double,
+    val y: Double,
+    val wagonNodeId: String? = null,
+    val raiderIds: MutableList<String> = mutableListOf(),
+    var ttlSec: Double = 240.0,
+    var resolved: Boolean = false,
+)
+
+data class CampDecorOptionDef(
+    val id: String,
+    val label: String,
+    val minTier: Int,
+    val goldCost: Int,
+    val craftLabel: String,
+    val craftItems: List<ItemQuantity>,
+    val description: String,
+)
+
+data class HomesteadUpgradeDef(
+    val wing: HomesteadWing,
+    val goldCost: Int,
+    val craftMaterials: List<ItemQuantity>,
+    val craftSkill: SkillId,
+    val minSkill: Double,
+    val description: String,
+)
+
+data class HomesteadTrophyDef(
+    val bossId: String,
+    val title: String,
+    val realmLabel: String,
+    val bonusLabel: String,
+    val accentHex: String,
+)
+
+data class HeroicDeedDef(
+    val id: String,
+    val title: String,
+    val category: HeroicDeedCategory,
+    val description: String,
+    val goal: Int,
+    val rewardGold: Int,
+    val rewardFame: Int,
+    val rewardRep: Int,
+    val perkSummary: String,
+    val accentHex: String,
+)
+
+data class HeroicDeedProgressEntry(
+    val def: HeroicDeedDef,
+    val progress: Int,
+    val completed: Boolean,
+    val claimed: Boolean,
+)
+
+data class HeroicDeedMasteryBonus(
+    val bonusMaxHp: Double = 0.0,
+    val bonusMaxMp: Double = 0.0,
+    val bonusMaxStamina: Double = 0.0,
+    val bonusDamagePct: Double = 0.0,
+    val bonusArmor: Double = 0.0,
+    val bonusGatherYieldPct: Double = 0.0,
+    val bonusCraftQualityPct: Double = 0.0,
+    val bonusTradeDiscountPct: Double = 0.0,
+    val claimedCount: Int = 0,
+)
+

@@ -635,6 +635,28 @@ object SaveRepository {
         put("unlockedCraftingPerks", JSONArray().apply { p.unlockedCraftingPerks.forEach { put(it) } })
         put("resolvedLoreShrines", JSONArray().apply { p.resolvedLoreShrines.forEach { put(it) } })
         put("difficulty", p.difficulty.wire)
+        put("lastLodgingBonusDay", p.lastLodgingBonusDay)
+        put("tavernDiceWinsDay", p.tavernDiceWinsDay)
+        put("tavernDiceWinsCount", p.tavernDiceWinsCount)
+        put("tavernDiceLifetimeWins", p.tavernDiceLifetimeWins)
+        put("lastFestivalRibbonDay", p.lastFestivalRibbonDay)
+        put("homesteadTier", p.homesteadTier)
+        put("campStyle", p.campStyle.wire)
+        put("houseMaterial", p.houseMaterial.wire)
+        put("homesteadPrimaryColor", p.homesteadPrimaryColor)
+        put("homesteadRoofColor", p.homesteadRoofColor)
+        put("homesteadAccentColor", p.homesteadAccentColor)
+        put("campDecorUnlocked", JSONArray().apply { p.campDecorUnlocked.forEach { put(it) } })
+        put("homesteadUpgrades", JSONArray().apply { p.homesteadUpgrades.forEach { put(it) } })
+        put("arenaBestWaveTier", p.arenaBestWaveTier)
+        put("arenaTokens", p.arenaTokens)
+        put("mythicSigils", p.mythicSigils)
+        put("mythicRiftClears", p.mythicRiftClears)
+        put("awakenedElitesSlain", p.awakenedElitesSlain)
+        put("festivalRibbons", p.festivalRibbons)
+        put("festivalsAttended", JSONArray().apply { p.festivalsAttended.forEach { put(it) } })
+        put("caravansRescued", p.caravansRescued)
+        put("claimedDeeds", JSONArray().apply { p.claimedDeeds.forEach { put(it) } })
     }
 
     private fun buildSlotMetaJson(
@@ -1027,6 +1049,34 @@ object SaveRepository {
                 if (id.isNotEmpty() && id !in resolvedLoreShrines) resolvedLoreShrines += id
             }
         }
+        val campDecorUnlocked = mutableListOf<String>()
+        o.optJSONArray("campDecorUnlocked")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val id = arr.optString(i)
+                if (id.isNotEmpty() && id !in campDecorUnlocked) campDecorUnlocked += id
+            }
+        }
+        val homesteadUpgrades = mutableListOf<String>()
+        o.optJSONArray("homesteadUpgrades")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val id = arr.optString(i)
+                if (id.isNotEmpty() && id !in homesteadUpgrades) homesteadUpgrades += id
+            }
+        }
+        val festivalsAttended = mutableListOf<String>()
+        o.optJSONArray("festivalsAttended")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val id = arr.optString(i)
+                if (id.isNotEmpty() && id !in festivalsAttended) festivalsAttended += id
+            }
+        }
+        val claimedDeeds = mutableListOf<String>()
+        o.optJSONArray("claimedDeeds")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val id = arr.optString(i)
+                if (id.isNotEmpty() && id !in claimedDeeds) claimedDeeds += id
+            }
+        }
 
         val tacticsStam = 100.0 + ((skills[SkillId.TACTICS] ?: 0.0) * 0.6).toInt()
         val maxStam = max(o.optDouble("maxStamina", 100.0), tacticsStam)
@@ -1100,7 +1150,29 @@ object SaveRepository {
             discoveredBlueprints = discoveredBlueprints,
             unlockedCraftingPerks = unlockedCraftingPerks,
             resolvedLoreShrines = resolvedLoreShrines,
+            lastLodgingBonusDay = o.optInt("lastLodgingBonusDay", 0),
+            tavernDiceWinsDay = o.optInt("tavernDiceWinsDay", 0),
+            tavernDiceWinsCount = o.optInt("tavernDiceWinsCount", 0),
+            tavernDiceLifetimeWins = max(o.optInt("tavernDiceLifetimeWins", 0), o.optInt("tavernDiceWinsCount", 0)),
+            lastFestivalRibbonDay = o.optInt("lastFestivalRibbonDay", 0),
             difficulty = DifficultyMode.fromWire(o.optString("difficulty", "classic")),
+            homesteadTier = o.optInt("homesteadTier", 0).coerceIn(0, 3),
+            campStyle = CampStyle.fromWire(o.optString("campStyle", "pavilion")),
+            houseMaterial = HouseMaterial.fromWire(o.optString("houseMaterial", "timber_thatch")),
+            homesteadPrimaryColor = o.optString("homesteadPrimaryColor", "#b45309"),
+            homesteadRoofColor = o.optString("homesteadRoofColor", "#7c2d12"),
+            homesteadAccentColor = o.optString("homesteadAccentColor", "#fbbf24"),
+            campDecorUnlocked = campDecorUnlocked,
+            homesteadUpgrades = homesteadUpgrades,
+            arenaBestWaveTier = o.optInt("arenaBestWaveTier", 0).coerceAtLeast(0),
+            arenaTokens = o.optInt("arenaTokens", 0).coerceAtLeast(0),
+            mythicSigils = o.optInt("mythicSigils", 0).coerceAtLeast(0),
+            mythicRiftClears = o.optInt("mythicRiftClears", 0).coerceAtLeast(0),
+            awakenedElitesSlain = o.optInt("awakenedElitesSlain", 0).coerceAtLeast(0),
+            festivalRibbons = o.optInt("festivalRibbons", 0).coerceAtLeast(0),
+            festivalsAttended = festivalsAttended,
+            caravansRescued = o.optInt("caravansRescued", 0).coerceAtLeast(0),
+            claimedDeeds = claimedDeeds,
         )
         normalizePlayerEquipment(player)
         return player
@@ -1414,6 +1486,8 @@ object SaveRepository {
         put("rewardXp", c.rewardXp)
         put("completed", c.completed)
         put("claimed", c.claimed)
+        if (c.isAwakenedHunt) put("isAwakenedHunt", true)
+        c.eliteId?.let { put("eliteId", it) }
     }
 
     private fun decodeContract(o: JSONObject): GuildContract = GuildContract(
@@ -1431,6 +1505,8 @@ object SaveRepository {
         rewardXp = o.optDouble("rewardXp", 1.5),
         completed = o.optBoolean("completed", false),
         claimed = o.optBoolean("claimed", false),
+        isAwakenedHunt = o.optBoolean("isAwakenedHunt", false),
+        eliteId = if (o.has("eliteId") && !o.isNull("eliteId")) o.optString("eliteId") else null,
     )
 
     private fun encodeCompanion(c: TamedCompanion): JSONObject = JSONObject().apply {

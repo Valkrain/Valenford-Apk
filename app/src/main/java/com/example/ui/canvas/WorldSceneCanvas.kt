@@ -304,6 +304,13 @@ fun WorldSceneCanvas(
             PixelRenderState.shadowFactor = (settings.shadowOpacity / 40f).coerceIn(0.2f, 2.5f)
             PixelRenderState.lightIntensity = (settings.lightingIntensity / 100f).coerceIn(0.4f, 2.2f)
             PixelRenderState.resolvedLoreShrines = session.player.resolvedLoreShrines
+            PixelRenderState.currentSeason = getSeasonForDay(session.dayCount)
+            PixelRenderState.homesteadTier = session.player.homesteadTier
+            PixelRenderState.campStyle = session.player.campStyle
+            PixelRenderState.houseMaterial = session.player.houseMaterial
+            PixelRenderState.homesteadPrimaryColor = session.player.homesteadPrimaryColor
+            PixelRenderState.homesteadRoofColor = session.player.homesteadRoofColor
+            PixelRenderState.homesteadAccentColor = session.player.homesteadAccentColor
 
             val dayInfo = getDayPhaseInfo(session.timeOfDay)
             val darkness = if (activeBuilding != null) 0.55f else dayInfo.darkness.toFloat()
@@ -1119,7 +1126,12 @@ fun WorldSceneCanvas(
                         NodeKind.WAYSTONE, NodeKind.SHRINE -> drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -20f), 100f * haloScale, if (node.kind == NodeKind.WAYSTONE) 52 else 96, if (node.kind == NodeKind.WAYSTONE) 211 else 165, if (node.kind == NodeKind.WAYSTONE) 153 else 250, 0.18f + darkness * 0.22f)
                         NodeKind.CAMPFIRE -> drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -12f), (135f + darkness * 38f) * haloScale, 255, 164, 76, 0.22f + darkness * 0.3f)
                         NodeKind.CAMP_TENT -> drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -10f), (112f + darkness * 32f) * haloScale, 255, 188, 96, 0.18f + darkness * 0.26f)
+                        NodeKind.RIFT_OBELISK -> drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -30f), (118f + darkness * 34f) * haloScale, 192, 132, 252, 0.22f + darkness * 0.28f)
+                        NodeKind.ARENA_TOTEM -> drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -26f), (115f + darkness * 32f) * haloScale, 251, 146, 60, 0.22f + darkness * 0.28f)
+                        NodeKind.FESTIVAL_SHRINE -> drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -22f), (125f + darkness * 36f) * haloScale, 253, 210, 118, 0.20f + darkness * 0.26f)
+                        NodeKind.CARAVAN_WAGON -> drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -16f), (96f + darkness * 28f) * haloScale, 255, 188, 96, 0.18f + darkness * 0.24f)
                         NodeKind.COOKING_HEARTH -> drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -14f), (130f + darkness * 32f) * haloScale, 255, 152, 68, 0.22f + darkness * 0.26f)
+                        NodeKind.DICE_TABLE -> drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -22f), (86f + darkness * 24f) * haloScale, 255, 204, 118, 0.18f + darkness * 0.22f)
                         NodeKind.ALCHEMY_TABLE -> drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -20f), 85f * haloScale, 168, 85, 247, 0.16f + darkness * 0.18f)
                         NodeKind.LORE_LECTERN -> drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -24f), 72f * haloScale, 253, 224, 71, 0.14f + darkness * 0.18f)
                         NodeKind.DUNGEON_LEVER -> drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -16f), 68f * haloScale, if (node.triggered) 52 else 251, if (node.triggered) 211 else 191, if (node.triggered) 153 else 36, 0.16f + darkness * 0.18f)
@@ -1174,6 +1186,13 @@ fun WorldSceneCanvas(
                         drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -16f), 76f * haloScale, pr, pg, pb, 0.20f + darkness * 0.16f)
                     }
                 }
+                if (darkness > 0.12f) {
+                    for (npc in npcs) {
+                        if (npc.dead || npc.role != NpcRole.GUARD) continue
+                        if (npc.x < minX - 4 || npc.x > maxX + 4 || npc.y < minY - 4 || npc.y > maxY + 4) continue
+                        drawRadialLight(canvas, toScreenX(npc.x, npc.y), toScreenY(npc.x, npc.y, -18f), (96f + darkness * 26f) * haloScale, 255, 198, 112, 0.16f + darkness * 0.22f)
+                    }
+                }
                 for (proj in session.projectiles) {
                     drawRadialLight(canvas, toScreenX(proj.x, proj.y), toScreenY(proj.x, proj.y, -12f), 68f * haloScale, if (proj.fromPlayer) 96 else 251, if (proj.fromPlayer) 175 else 146, if (proj.fromPlayer) 255 else 60, 0.32f)
                 }
@@ -1214,6 +1233,7 @@ fun WorldSceneCanvas(
                     }
                     if (darkness > 0.1f) {
                         for (b in buildings) {
+                            if (b.id == "bldg_homestead" && p.homesteadTier < 2) continue
                             if (b.overworldX < minX - 4 || b.overworldX > maxX + 4 || b.overworldY < minY - 4 || b.overworldY > maxY + 4) continue
                             val bx = toLightX(b.doorX.toDouble(), b.doorY - 0.35)
                             val by = toLightY(b.doorX.toDouble(), b.doorY - 0.35, -14f)
@@ -1231,6 +1251,14 @@ fun WorldSceneCanvas(
                             drawRadialLight(lCanvas, bx, by, (115f + darkness * 42f) * lightScale, lr, lg, lb, 0.48f * darkness)
                             drawRadialLight(lCanvas, sxSide, sySide, (82f + darkness * 28f) * lightScale, lr, lg, lb, 0.32f * darkness)
                         }
+                    }
+                }
+                if (darkness > 0.12f) {
+                    for (npc in npcs) {
+                        if (npc.dead || npc.role != NpcRole.GUARD) continue
+                        if (npc.x < minX - 4 || npc.x > maxX + 4 || npc.y < minY - 4 || npc.y > maxY + 4) continue
+                        val gFlk = 1f + sin(time * 8.4f + npc.x.toFloat()) * 0.04f
+                        drawRadialLight(lCanvas, toLightX(npc.x, npc.y), toLightY(npc.x, npc.y, -18f), (104f + darkness * 30f) * lightScale * gFlk, 255, 198, 112, 0.34f + darkness * 0.42f)
                     }
                 }
 
@@ -1275,9 +1303,29 @@ fun WorldSceneCanvas(
                             val flk = 1f + sin(time * 8.5f + node.x.toFloat()) * 0.04f
                             drawRadialLight(lCanvas, nx, ny + 8f * lightScale, (118f + darkness * 34f) * lightScale * flk, 255, 192, 102, 0.34f + darkness * 0.46f)
                         }
+                        NodeKind.RIFT_OBELISK -> {
+                            val pulse = 0.8f + 0.2f * sin(time * 4.5f + node.x.toFloat())
+                            drawRadialLight(lCanvas, nx, ny - 10f * lightScale, (124f + darkness * 38f) * lightScale * pulse, 192, 132, 252, 0.36f + darkness * 0.50f)
+                        }
+                        NodeKind.ARENA_TOTEM -> {
+                            val flk = 1f + sin(time * 11f + node.x.toFloat()) * 0.06f
+                            drawRadialLight(lCanvas, nx, ny - 8f * lightScale, (124f + darkness * 36f) * lightScale * flk, 255, 148, 64, 0.38f + darkness * 0.52f)
+                        }
+                        NodeKind.FESTIVAL_SHRINE -> {
+                            val pulse = 0.85f + 0.15f * sin(time * 3.8f)
+                            drawRadialLight(lCanvas, nx, ny - 4f * lightScale, (132f + darkness * 40f) * lightScale * pulse, 255, 212, 122, 0.34f + darkness * 0.48f)
+                        }
+                        NodeKind.CARAVAN_WAGON -> {
+                            val flk = 1f + sin(time * 9f + node.x.toFloat()) * 0.04f
+                            drawRadialLight(lCanvas, nx + 6f * lightScale, ny + 2f * lightScale, (104f + darkness * 30f) * lightScale * flk, 255, 188, 96, 0.32f + darkness * 0.46f)
+                        }
                         NodeKind.COOKING_HEARTH -> {
                             val flk = 1f + sin(time * 10.5f + node.x.toFloat()) * 0.05f
                             drawRadialLight(lCanvas, nx, ny + 5f * lightScale, (135f + darkness * 36f) * lightScale * flk, 255, 152, 68, 0.46f + darkness * 0.48f)
+                        }
+                        NodeKind.DICE_TABLE -> {
+                            val flk = 1f + sin(time * 11.2f + node.x.toFloat()) * 0.045f
+                            drawRadialLight(lCanvas, nx - 6f * lightScale, ny - 2f * lightScale, (88f + darkness * 26f) * lightScale * flk, 255, 206, 118, 0.38f + darkness * 0.34f)
                         }
                         NodeKind.ALCHEMY_TABLE -> {
                             val pulse = 0.8f + 0.2f * sin(time * 4.2f)

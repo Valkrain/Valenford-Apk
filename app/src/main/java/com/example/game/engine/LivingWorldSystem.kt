@@ -70,6 +70,193 @@ fun ensureLoreShrinesInSession(session: GameWorldSession) {
     }
 }
 
+private fun biomeShelterInteriorAndSlots(biome: BiomeId): Pair<String, List<Pair<Double, Double>>> = when (biome) {
+    BiomeId.VALENFORD -> "interior_tavern" to listOf(5.2 to 8.0, 7.8 to 8.0)
+    BiomeId.WOODS -> "interior_woods_tower" to listOf(9.4 to 9.4, 5.4 to 10.2)
+    BiomeId.IRONCRAG -> "interior_ironcrag_tower" to listOf(9.4 to 9.2, 5.4 to 10.2)
+    BiomeId.COAST -> "interior_harbor" to listOf(4.6 to 7.2, 8.0 to 7.8)
+    BiomeId.CALDERA -> "interior_caldera" to listOf(4.8 to 8.5, 8.0 to 7.5)
+    BiomeId.RUINS -> "interior_ruins_scriptorium" to listOf(9.4 to 9.6, 5.0 to 10.4)
+}
+
+fun shouldNpcShelterIndoors(dayPhase: DayPhase): Boolean =
+    dayPhase == DayPhase.DUSK || dayPhase == DayPhase.NIGHT
+
+fun reconcileNpcSchedulesInstant(session: GameWorldSession) {
+    val phase = getDayPhaseInfo(session.timeOfDay).phase
+    val wantsShelter = shouldNpcShelterIndoors(phase)
+    for ((zoneId, zone) in session.world) {
+        var changed = false
+        for (npc in zone.npcs) {
+            if (npc.nightInteriorId == null || npc.dead || npc.provoked) continue
+            if (wantsShelter) {
+                if (npc.interiorId != npc.nightInteriorId) {
+                    val b = zone.buildings.firstOrNull { it.interiorId == npc.nightInteriorId }
+                    npc.interiorId = npc.nightInteriorId
+                    npc.x = npc.nightX ?: (b?.spawnX ?: npc.x)
+                    npc.y = npc.nightY ?: ((b?.spawnY ?: npc.y) - 1.5)
+                    npc.homeX = npc.x
+                    npc.homeY = npc.y
+                    changed = true
+                }
+                npc.scheduleState = NpcScheduleState.NIGHT_SHELTER
+                npc.scheduleCommuteTimer = 0.0
+            } else {
+                if (npc.interiorId != npc.dayInteriorId || npc.scheduleState != NpcScheduleState.DAY_POST) {
+                    npc.interiorId = npc.dayInteriorId
+                    npc.x = npc.dayPostX ?: npc.x
+                    npc.y = npc.dayPostY ?: npc.y
+                    npc.homeX = npc.dayPostX ?: npc.x
+                    npc.homeY = npc.dayPostY ?: npc.y
+                    changed = true
+                }
+                npc.scheduleState = NpcScheduleState.DAY_POST
+                npc.scheduleCommuteTimer = 0.0
+            }
+        }
+        if (changed || zoneId == session.currentZone) {
+            session.rebuildPartition(zoneId)
+        }
+    }
+    session.lastScheduleSheltered = wantsShelter
+}
+
+fun updateNpcSchedules(
+    session: GameWorldSession,
+    zone: ZoneData,
+    dayPhase: DayPhase,
+    dt: Double,
+) {
+    val wantsShelter = shouldNpcShelterIndoors(dayPhase)
+    val prevAnnounced = session.lastScheduleSheltered
+    if (prevAnnounced != null && prevAnnounced != wantsShelter) {
+        val hasScheduledLocal = zone.npcs.any { it.nightInteriorId != null && !it.dead }
+        if (hasScheduledLocal) {
+            setStatus(
+                session,
+                if (wantsShelter) {
+                    "Dusk settles — outdoor merchants & travelers are heading inside taverns and shelters."
+                } else {
+                    "Dawn breaks — townsfolk & merchants are returning to their posts."
+                },
+            )
+        }
+    }
+    session.lastScheduleSheltered = wantsShelter
+
+    var partitionDirty = false
+    for (npc in zone.npcs) {
+        val nightInt = npc.nightInteriorId ?: continue
+        if (npc.dead || npc.provoked) continue
+
+        val building = zone.buildings.firstOrNull { it.interiorId == nightInt } ?: continue
+
+        if (wantsShelter) {
+            if (npc.interiorId == nightInt) {
+                npc.scheduleState = NpcScheduleState.NIGHT_SHELTER
+                npc.scheduleCommuteTimer = 0.0
+                continue
+            }
+            if (npc.interiorId == null) {
+                npc.scheduleState = NpcScheduleState.COMMUTING_IN
+                npc.scheduleCommuteTimer += dt
+                val doorX = building.doorX.toDouble()
+                val doorY = building.doorY.toDouble()
+                val dx = doorX - npc.x
+                val dy = doorY - npc.y
+                val dist = hypot(dx, dy)
+
+                if (dist <= 2.6 || npc.scheduleCommuteTimer >= 15.0) {
+                    if (hypot(npc.x - session.player.x, npc.y - session.player.y) <= 18.0 && session.currentInterior == null) {
+                        spawnParticles(session, npc.x, npc.y, "#fde68a", 4, 1.2)
+                    }
+                    npc.interiorId = nightInt
+                    npc.x = npc.nightX ?: building.spawnX
+                    npc.y = npc.nightY ?: (building.spawnY - 1.5)
+                    npc.homeX = npc.x
+                    npc.homeY = npc.y
+                    npc.facing = Direction.S
+                    npc.scheduleState = NpcScheduleState.NIGHT_SHELTER
+                    npc.scheduleCommuteTimer = 0.0
+                    partitionDirty = true
+                } else {
+                    val spd = 2.35
+                    val ux = dx / dist
+                    val uy = dy / dist
+                    val nx = npc.x + ux * spd * dt
+                    val ny = npc.y + uy * spd * dt
+                    if (isWalkableForEnemy(session, zone.map, nx, ny, zone, null)) {
+                        npc.x = nx
+                        npc.y = ny
+                    } else {
+                        // Slide perpendicular if blocked by fence/brazier
+                        val perpX = npc.x - uy * spd * dt
+                        val perpY = npc.y + ux * spd * dt
+                        if (isWalkableForEnemy(session, zone.map, perpX, perpY, zone, null)) {
+                            npc.x = perpX
+                            npc.y = perpY
+                        }
+                    }
+                    npc.facing = computeFacingToward(npc.x, npc.y, doorX, doorY)
+                    npc.walkCycle += dt * spd * 2.2
+                }
+            }
+        } else {
+            if (npc.interiorId == nightInt && npc.dayInteriorId == null) {
+                // Step outside the shelter doorway at dawn and walk back to daytime post
+                npc.interiorId = null
+                val startX = building.doorX.toDouble()
+                val startY = (building.doorY + 1.5).coerceAtMost((zone.map.height - 4).toDouble())
+                npc.x = startX
+                npc.y = startY
+                npc.homeX = npc.dayPostX ?: startX
+                npc.homeY = npc.dayPostY ?: startY
+                npc.scheduleState = NpcScheduleState.COMMUTING_OUT
+                npc.scheduleCommuteTimer = 0.0
+                partitionDirty = true
+            } else if (npc.scheduleState == NpcScheduleState.COMMUTING_OUT && npc.interiorId == null) {
+                val postX = npc.dayPostX ?: npc.x
+                val postY = npc.dayPostY ?: npc.y
+                npc.scheduleCommuteTimer += dt
+                val dx = postX - npc.x
+                val dy = postY - npc.y
+                val dist = hypot(dx, dy)
+                if (dist <= 0.65 || npc.scheduleCommuteTimer >= 15.0) {
+                    npc.x = postX
+                    npc.y = postY
+                    npc.homeX = postX
+                    npc.homeY = postY
+                    npc.scheduleState = NpcScheduleState.DAY_POST
+                    npc.scheduleCommuteTimer = 0.0
+                } else {
+                    val spd = 2.35
+                    val ux = dx / dist
+                    val uy = dy / dist
+                    val nx = npc.x + ux * spd * dt
+                    val ny = npc.y + uy * spd * dt
+                    if (isWalkableForEnemy(session, zone.map, nx, ny, zone, null)) {
+                        npc.x = nx
+                        npc.y = ny
+                    } else {
+                        val perpX = npc.x - uy * spd * dt
+                        val perpY = npc.y + ux * spd * dt
+                        if (isWalkableForEnemy(session, zone.map, perpX, perpY, zone, null)) {
+                            npc.x = perpX
+                            npc.y = perpY
+                        }
+                    }
+                    npc.facing = computeFacingToward(npc.x, npc.y, postX, postY)
+                    npc.walkCycle += dt * spd * 2.2
+                }
+            }
+        }
+    }
+
+    if (partitionDirty) {
+        session.rebuildPartition(zone.id)
+    }
+}
+
 fun syncTravelingNpcsForActiveZone(session: GameWorldSession) {
     val activeBiome = session.currentZone
     val activeZone = session.world[activeBiome] ?: return
@@ -87,10 +274,12 @@ fun syncTravelingNpcsForActiveZone(session: GameWorldSession) {
     }
 
     val anchor = TRAVELER_ROUTE_ANCHORS[activeBiome] ?: (180.0 to 180.0)
+    val (shelterInterior, shelterSlots) = biomeShelterInteriorAndSlots(activeBiome)
     visiting.forEachIndexed { idx, spec ->
         val offsetAnchorX = anchor.first + (idx * 2.5)
         val offsetAnchorY = anchor.second + (idx % 2) * 1.5
         val (nx, ny) = findSafeOverworldPoint(session, activeZone, offsetAnchorX, offsetAnchorY, maxRadius = 16)
+        val seat = shelterSlots.getOrElse(idx % shelterSlots.size) { 5.2 to 8.0 }
         activeZone.npcs += NPC(
             id = spec.id,
             name = spec.name,
@@ -110,12 +299,18 @@ fun syncTravelingNpcsForActiveZone(session: GameWorldSession) {
             opensForge = spec.opensForge,
             interiorId = null,
             zoneId = activeBiome,
+            dayPostX = nx,
+            dayPostY = ny,
+            dayInteriorId = null,
+            nightInteriorId = shelterInterior,
+            nightX = seat.first,
+            nightY = seat.second,
         )
     }
 
     session.lastTravelerRefreshDay = session.dayCount
     session.lastTravelerRefreshBiome = activeBiome
-    session.rebuildPartition(activeBiome)
+    reconcileNpcSchedulesInstant(session)
 }
 
 fun applyRegionalShrineBlessing(session: GameWorldSession, biome: BiomeId, sourceName: String) {

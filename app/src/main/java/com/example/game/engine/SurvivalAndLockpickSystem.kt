@@ -210,25 +210,53 @@ fun restAtBedNode(
         setStatus(session, "Cannot rest on ${node.name} while hostile foes are nearby!")
         return
     }
+    if (node.id.startsWith("homestead_")) {
+        restAtPlayerHomestead(session, callbacks)
+        return
+    }
 
     val isTavern = node.interiorId == "interior_tavern" || node.id == "node_tavern_rest_bed"
+    val perks = getCivicReputationPerks(p.reputation)
     p.rest = 100.0
     p.exposureWet = 0.0
     p.exposureCold = 0.0
     p.exposureHeat = 0.0
 
     if (isTavern) {
-        p.hp = p.maxHp
-        p.mp = p.maxMp
-        p.stamina = p.maxStamina
-        p.hunger = max(p.hunger, 85.0)
-        p.hydration = max(p.hydration, 85.0)
-        applyTieredRestBuff(session, tier = 3)
-        gainSkill(session, SkillId.SURVIVAL, 0.55, null, callbacks)
-        sfx.heal()
-        spawnParticles(session, p.x, p.y, "#fde047", 18, 2.5)
-        spawnFloatingText(session, p.x, p.y - 1.35, "Tavern-Rested! (Tier III)", "#fde047", 1.8)
-        setStatus(session, "Slept soundly in ${node.name}: Full HP/MP/Stam/Rest, Exposure cleared & 15m Tavern-Rested (+22% XP, +20 HP, +12% Luck)!")
+        val paidOrFree = if (perks.freeInnStays) {
+            true
+        } else if (p.gold >= 15) {
+            p.gold -= 15
+            sfx.coin()
+            true
+        } else {
+            false
+        }
+        if (paidOrFree) {
+            p.hp = p.maxHp
+            p.mp = p.maxMp
+            p.stamina = p.maxStamina
+            p.hunger = max(p.hunger, 85.0)
+            p.hydration = max(p.hydration, 85.0)
+            applyTieredRestBuff(session, tier = 3)
+            gainSkill(session, SkillId.SURVIVAL, 0.55, null, callbacks)
+            sfx.heal()
+            spawnParticles(session, p.x, p.y, "#fde047", 18, 2.5)
+            spawnFloatingText(session, p.x, p.y - 1.35, "Tavern-Rested! (Tier III)", "#fde047", 1.8)
+            val stayTag = if (perks.freeInnStays) "Complimentary Stay (${perks.civicTitle})" else "15g Tavern Stay"
+            setStatus(session, "$stayTag in ${node.name}: Full HP/MP/Stam/Rest, Exposure cleared & 15m Tavern-Rested (+22% XP, +20 HP, +12% Luck)!")
+        } else {
+            // Complimentary hearthside bench rest when carrying < 15g so players never soft-lock survival rest
+            p.hp = min(p.maxHp, p.hp + p.maxHp * 0.55)
+            p.mp = min(p.maxMp, p.mp + p.maxMp * 0.55)
+            p.stamina = p.maxStamina
+            applyTieredRestBuff(session, tier = 2)
+            gainSkill(session, SkillId.SURVIVAL, 0.35, null, callbacks)
+            sfx.heal()
+            spawnParticles(session, p.x, p.y, "#34d399", 12, 2.0)
+            spawnFloatingText(session, p.x, p.y - 1.2, "Hearthside Nap (Free)", "#34d399", 1.5)
+            setStatus(session, "Bramwell spotted you a free hearthside bench (need 15g or +10 Rep for full Featherbed): Rest 100% & 10m Outpost-Rested.")
+        }
     } else {
         p.hp = min(p.maxHp, p.hp + p.maxHp * 0.65)
         p.mp = min(p.maxMp, p.mp + p.maxMp * 0.65)
@@ -429,8 +457,12 @@ fun applyGatherStreakAndRareDrops(
         qty *= 2
         xp *= 1.65
     }
-    // Streak bonus extra material chance (+12% per streak stack starting at x2)
+    // Streak & Deed Mastery bonus extra material chance
+    val deedBonus = computeHeroicDeedMasteryBonuses(p)
     if (streak >= 2 && Random.nextDouble() < (streak - 1) * 0.15) {
+        qty += 1
+    }
+    if (deedBonus.bonusGatherYieldPct > 0.0 && Random.nextDouble() < deedBonus.bonusGatherYieldPct) {
         qty += 1
     }
 

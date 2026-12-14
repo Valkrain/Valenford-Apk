@@ -45,6 +45,30 @@ fun drawEnemy(
         val ry = if (enemy.isBoss) 14f else 8f
         PixelPaints.rectF.set(sx - rx, sy + 2f - ry, sx + rx, sy + 2f + ry)
         canvas.drawOval(PixelPaints.rectF, stroke)
+    } else if (enemy.mythicTier > 0) {
+        val pulse = 0.65f + 0.35f * sin(time * 5.2f)
+        val stroke = PixelPaints.stroke
+        stroke.color = Color.argb((pulse * 255f).roundToInt().coerceIn(0, 255), 192, 132, 252)
+        stroke.strokeWidth = 2.2f
+        val rx = if (enemy.isBoss) 32f else 22f
+        val ry = if (enemy.isBoss) 16f else 11f
+        PixelPaints.rectF.set(sx - rx, sy + 2f - ry, sx + rx, sy + 2f + ry)
+        canvas.drawOval(PixelPaints.rectF, stroke)
+        stroke.color = Color.argb((pulse * 185f).roundToInt().coerceIn(0, 255), 56, 189, 248)
+        stroke.strokeWidth = 1.2f
+        PixelPaints.rectF.set(sx - (rx + 4f), sy + 2f - (ry + 2f), sx + (rx + 4f), sy + 2f + (ry + 2f))
+        canvas.drawOval(PixelPaints.rectF, stroke)
+    } else if (enemy.isAwakened) {
+        val pulse = 0.65f + 0.35f * sin(time * 5.5f)
+        val stroke = PixelPaints.stroke
+        stroke.color = Color.argb((pulse * 255f).roundToInt().coerceIn(0, 255), 239, 68, 68)
+        stroke.strokeWidth = 2.2f
+        PixelPaints.rectF.set(sx - 25f, sy + 2f - 12.5f, sx + 25f, sy + 2f + 12.5f)
+        canvas.drawOval(PixelPaints.rectF, stroke)
+        stroke.color = Color.argb((pulse * 190f).roundToInt().coerceIn(0, 255), 251, 191, 36)
+        stroke.strokeWidth = 1.2f
+        PixelPaints.rectF.set(sx - 29f, sy + 2f - 14.5f, sx + 29f, sy + 2f + 14.5f)
+        canvas.drawOval(PixelPaints.rectF, stroke)
     } else if (enemy.isElite) {
         val pulse = 0.6f + 0.35f * sin(time * 4.2f)
         val stroke = PixelPaints.stroke

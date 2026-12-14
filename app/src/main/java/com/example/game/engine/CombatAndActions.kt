@@ -27,6 +27,9 @@ interface SimulationCallbacks {
     fun onOpenLoreBook(bookId: String)
     fun onOpenHouseStation(station: HouseStationKind)
     fun onOpenLockpick(node: WorldNode)
+    fun onOpenTavernDice()
+    fun onOpenRiftTrial()
+    fun onOpenHomesteadBuilder()
     fun onPlayerDied(cause: String)
     fun onSkillTracked(skillId: SkillId)
     fun onSaveRequested(silent: Boolean)
@@ -64,7 +67,11 @@ fun gainSkill(
         else -> 1.0
     }
     val restXpMult = getEffectiveBuffModifiers(p.activeBuffs).xpBonusMult
-    effXp = max(0.015, effXp * tierDrag * restXpMult * p.difficulty.xpMult)
+    val homesteadXpMult = if (
+        session.currentInterior == "interior_homestead" ||
+        (session.currentZone == BiomeId.VALENFORD && p.homesteadTier >= 1 && hypot(p.x - 198.0, p.y - 212.0) <= 6.5)
+    ) 1.20 else 1.0
+    effXp = max(0.015, effXp * tierDrag * restXpMult * homesteadXpMult * p.difficulty.xpMult)
 
     var newVal = min(100.0, prevVal + effXp)
     newVal = (newVal * 10.0).roundToInt() / 10.0
@@ -609,6 +616,10 @@ fun handleEnemyDeath(
     )
     onDungeonBossDefeated(session, en)
     onTreasureGuardianSlain(session, en, callbacks)
+    handleRoadsideEnemyDefeated(session, en.id, callbacks)
+    onRiftBossDefeated(session, en, callbacks)
+    onArenaEnemyDefeated(session, en.id, callbacks)
+    onAwakenedEliteDefeated(session, en, callbacks)
     triggerOnKillSetProcs(session, en, callbacks)
     if ((en.isBoss || en.isElite) && Random.nextDouble() < 0.24) {
         tryUnlockRareBlueprint(session, en.name)
@@ -689,6 +700,15 @@ fun triggerPlayerDeath(
 ) {
     val p = session.player
     if (p.isDead) return
+
+    if (session.activeRiftTrial != null) {
+        evacuateOrLeaveRiftTrial(session, defeated = true)
+        return
+    }
+    if (session.activeArenaSession != null) {
+        evacuateOrForfeitArena(session, defeated = true)
+        return
+    }
 
     p.isDead = true
     p.hp = 0.0
@@ -900,6 +920,56 @@ fun harvestNode(
 
     if (node.kind == NodeKind.BOUNTY_BOARD) {
         callbacks?.onOpenBountyBoard()
+        return true
+    }
+
+    if (node.kind == NodeKind.DICE_TABLE) {
+        startTavernDiceSession(session, node.name)
+        sfx.click()
+        callbacks?.onOpenTavernDice()
+        return true
+    }
+
+    if (node.kind == NodeKind.FESTIVAL_SHRINE) {
+        interactFestivalShrine(session, node, callbacks)
+        return true
+    }
+
+    if (node.kind == NodeKind.RIFT_OBELISK) {
+        sfx.cast()
+        callbacks?.onOpenRiftTrial()
+        return true
+    }
+
+    if (node.kind == NodeKind.ARENA_TOTEM) {
+        val gareth = session.getActiveNpcs().firstOrNull { it.role == NpcRole.ARENA_MASTER }
+            ?: session.world[BiomeId.VALENFORD]?.npcs?.firstOrNull { it.role == NpcRole.ARENA_MASTER }
+        if (gareth != null) {
+            interactWithNpc(session, gareth, callbacks)
+        } else {
+            setStatus(session, "Speak with Arena Master Gareth beside the Proving Grounds gate to enter a bout.")
+        }
+        return true
+    }
+
+    if (node.kind == NodeKind.HOMESTEAD_DEED_SIGN || node.kind == NodeKind.HOMESTEAD_TROPHY_RACK) {
+        sfx.click()
+        callbacks?.onOpenHomesteadBuilder()
+        return true
+    }
+
+    if (node.kind == NodeKind.CARAVAN_WAGON) {
+        val ev = session.activeRoadsideEvent
+        if (ev != null && ev.kind == RoadsideEventKind.CARAVAN_ESCORT) {
+            val remaining = ev.raiderIds.count { eid -> session.getActiveEnemies().any { it.id == eid && !it.dead } }
+            if (remaining > 0) {
+                setStatus(session, "Merchant Caravan under ambush! Defeat $remaining remaining raider(s) nearby to claim the escort reward.")
+            } else {
+                setStatus(session, "Caravan secured! Safe passage confirmed.")
+            }
+        } else {
+            setStatus(session, "${node.name} rests along the frontier road.")
+        }
         return true
     }
 
@@ -1396,8 +1466,9 @@ fun performMeleeAttack(
         .sumOf { ((it.damage ?: 0) * getItemEffectiveMultiplier(it)).roundToInt() }
     val activeCompBonus = getCombinedCompanionPlayerBonuses(getActiveCompanions(p))
     val riposteMult = if (isRiposte) 1.85 else 1.0
+    val deedDmgMult = 1.0 + computeHeroicDeedMasteryBonuses(p).bonusDamagePct
     val rawBase = (wepRoll + offParryDmg + ringAccDmg + augTotals.damageBonus + activeCompBonus.damageBonus + swordSkill * 0.25 + tacticsSkill * 0.12) *
-        getItemEffectiveMultiplier(wep) * buffs.dmgMult * setBonuses.dmgMult * stanceMods.dmgMult * riposteMult
+        getItemEffectiveMultiplier(wep) * buffs.dmgMult * setBonuses.dmgMult * stanceMods.dmgMult * riposteMult * deedDmgMult
     val critChance = 0.08 + (wep?.critBonus ?: 0.0) + augTotals.critBonus + stanceMods.critBonus + swordSkill * 0.002 + buffs.critBonus + setBonuses.critBonus + activeCompBonus.critBonus
     val isCrit = isRiposte || Random.nextDouble() < critChance
     val armorBreak = isRiposte || stanceMods.armorBreak || arch == ItemArchetype.WARHAMMER
@@ -1478,6 +1549,10 @@ fun damageEnemy(
     en.hp -= dmg
     en.hitFlash = 0.22
     en.provoked = true
+    session.combatMusicTimer = max(session.combatMusicTimer, 7.5)
+    if (en.isBoss || en.isElite) {
+        session.activeBossPhase = max(session.activeBossPhase, en.bossPhase.coerceIn(1, 3))
+    }
     if (en.aiState == AiState.IDLE) en.aiState = AiState.CHASE
     if (applySlowSec > 0.0) en.slowTimer = max(en.slowTimer, applySlowSec)
     if (knockback) {
@@ -1525,6 +1600,7 @@ fun damageNpc(
 ) {
     ensureNpcCombatStats(npc)
     npc.provoked = true
+    session.combatMusicTimer = max(session.combatMusicTimer, 7.5)
     npc.aiState = AiState.CHASE
     npc.hp = (npc.hp ?: 80.0) - dmg
     npc.hitFlash = 0.22
@@ -1591,7 +1667,8 @@ fun performArcaneBolt(
     val buffs = getEffectiveBuffModifiers(p.activeBuffs, getDayPhaseInfo(session.timeOfDay).darkness > 0.35)
     val setBonuses = getEffectiveSetBonuses(p)
     val augTotals = getPlayerEquippedAugmentTotals(p)
-    val basePower = (getSpellPower(spell, p) * buffs.spellMult * setBonuses.spellMult)
+    val deedDmgMult = 1.0 + computeHeroicDeedMasteryBonuses(p).bonusDamagePct
+    val basePower = (getSpellPower(spell, p) * buffs.spellMult * setBonuses.spellMult * deedDmgMult)
     val isSpellCrit = Random.nextDouble() < (getEffectiveSpellCritChance(p) + (buffs.critBonus + setBonuses.critBonus + augTotals.critBonus) * 0.5)
     val power = (if (isSpellCrit) basePower * 1.55 else basePower).roundToInt()
     val aoeRad = getEffectiveSpellAoeRadius(spell.aoeRadius, p)
@@ -2254,8 +2331,21 @@ fun discoverStructureAndChronicle(
     return wasNew
 }
 
-fun enterBuilding(session: GameWorldSession, b: BuildingPortal) {
+fun enterBuilding(
+    session: GameWorldSession,
+    b: BuildingPortal,
+    callbacks: SimulationCallbacks? = null,
+) {
     val p = session.player
+    if (b.id == "bldg_homestead" && p.homesteadTier < 2) {
+        callbacks?.onOpenHomesteadBuilder()
+        setStatus(
+            session,
+            if (p.homesteadTier == 0) "Homestead Plot unowned — claim your Wayfarer Camp (Tier 1) first!"
+            else "Wayfarer Camp pitched outdoors! Upgrade to Timber Cottage (Tier 2) in the Homestead Builder to step inside.",
+        )
+        return
+    }
     session.overworldReturnPos = b.doorX.toDouble() to (b.doorY + 1.15)
     session.currentInterior = b.interiorId
     val chronNew = b.discoveryChronicleId != null && b.discoveryChronicleId !in p.knownChronicles
@@ -2293,6 +2383,10 @@ fun enterBuilding(session: GameWorldSession, b: BuildingPortal) {
 }
 
 fun exitBuilding(session: GameWorldSession) {
+    if (session.activeRiftTrial != null) {
+        evacuateOrLeaveRiftTrial(session, defeated = false)
+        return
+    }
     val p = session.player
     val b = session.getCurrentBuilding()
     val (rx, ry) = if (b != null) b.doorX.toDouble() to (b.doorY + 1.2) else session.overworldReturnPos
@@ -2394,7 +2488,7 @@ fun interactNearest(
     if (session.currentInterior == null) {
         val nearBldg = zone.buildings.firstOrNull { hypot(it.doorX - p.x, it.doorY - p.y) <= 2.2 }
         if (nearBldg != null) {
-            enterBuilding(session, nearBldg)
+            enterBuilding(session, nearBldg, callbacks)
             return
         }
         val nearPortal = zone.portals.firstOrNull { hypot(it.x - p.x, it.y - p.y) <= 2.6 }
@@ -2412,7 +2506,7 @@ fun interactNearest(
     }
 
     // 5. Closest interactive WorldNode (exclude passive floor traps, decorative scenery, and already-opened gates/walls)
-    val node = findClosestNodeInRange(session, 2.6) {
+    val node = findClosestNodeInRange(session, 2.8) {
         !isDecorativeNodeKind(it.kind) &&
             it.kind != NodeKind.TRAP_SPIKE &&
             it.kind != NodeKind.TRAP_DART &&

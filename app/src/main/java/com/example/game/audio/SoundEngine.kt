@@ -1,11 +1,37 @@
 package com.example.game.audio
 
 import com.example.game.model.BiomeId
+import com.example.game.model.DayPhase
 import com.example.game.model.EnemyKind
 import com.example.game.model.WeatherKind
 import java.util.Timer
 import java.util.TimerTask
 import kotlin.random.Random
+
+enum class MusicThemeId {
+    TOWN_DAY,
+    TOWN_NIGHT,
+    WOODS,
+    COAST,
+    IRONCRAG,
+    CALDERA,
+    RUINS,
+    DUNGEON,
+    COMBAT,
+    BOSS,
+    SPIRIT,
+}
+
+data class MusicContext(
+    val biome: BiomeId = BiomeId.VALENFORD,
+    val isIndoors: Boolean = false,
+    val isDungeon: Boolean = false,
+    val isDead: Boolean = false,
+    val inCombat: Boolean = false,
+    val isBossFight: Boolean = false,
+    val bossPhase: Int = 1,
+    val dayPhase: DayPhase = DayPhase.DAY,
+)
 
 enum class HumanVoiceProfile(val wire: String) {
     MASCULINE_STERN("masculine_stern"),
@@ -39,9 +65,12 @@ object sfx {
 
     @Volatile private var musicRunning = false
     @Volatile private var musicEnabled = true
+    @Volatile private var pendingMusicContext = MusicContext()
+    private var activeMusicTheme = MusicThemeId.TOWN_DAY
     private var musicTimer: Timer? = null
     private var musicStep = 0
     private var musicCycle = 0
+    private var lastMusicStepAtMs = 0L
 
     private var lastHitAt = 0L
     private var lastHurtAt = 0L
@@ -100,6 +129,10 @@ object sfx {
         weather: WeatherKind,
     ) {
         ambience.update(timeOfDay, AmbientContext(biome, isIndoors, isDead, paused, weather))
+    }
+
+    fun updateMusicContext(ctx: MusicContext) {
+        pendingMusicContext = ctx
     }
 
     fun swing(pan: Float = 0f) {
@@ -414,20 +447,29 @@ object sfx {
         }
     }
 
+    fun diceRoll(pan: Float = 0f) {
+        val jitter = 0.94f + Random.nextFloat() * 0.14f
+        synth.playTone(Waveform.TRIANGLE, 290f * jitter, 140f, 0.055f, 0.28f, pan = pan)
+        synth.playTone(Waveform.TRIANGLE, 460f * jitter, 220f, 0.045f, 0.24f, delaySec = 0.055f, pan = pan)
+        synth.playTone(Waveform.SINE, 680f * jitter, 340f, 0.045f, 0.22f, delaySec = 0.115f, pan = pan)
+        synth.playTone(Waveform.BUFFER, 900f, 900f, 0.06f, 0.16f, delaySec = 0.03f, pan = pan, filterType = FilterKind.BANDPASS, filterFreq = 1200f, buffer = synth.whiteNoise)
+    }
+
     fun getNpcVoiceProfile(role: String): HumanVoiceProfile = when (role) {
         "Blacksmith", "Hermit" -> HumanVoiceProfile.MASCULINE_GRUFF
-        "Mayor", "Herald" -> HumanVoiceProfile.MASCULINE_STERN
+        "Mayor", "Herald", "ArenaMaster" -> HumanVoiceProfile.MASCULINE_STERN
         "BanditChief" -> HumanVoiceProfile.MASCULINE_ROUGH
-        "Ranger" -> HumanVoiceProfile.FEMININE_CLEAR
+        "Ranger", "FestivalSteward" -> HumanVoiceProfile.FEMININE_CLEAR
         "Alchemist" -> HumanVoiceProfile.FEMININE_SOFT
         "Healer" -> HumanVoiceProfile.NEUTRAL_MYSTIC
+        "Minstrel" -> HumanVoiceProfile.MASCULINE_WARM
         else -> HumanVoiceProfile.MASCULINE_WARM
     }
 
     fun getNpcPitchBias(npcId: String): Float = when (npcId) {
         "npc_lyra", "npc_mira", "npc_healer_town", "npc_yara_woods",
         "npc_mirella_coast", "npc_vesper_ruins", "npc_veyra_ruins",
-        "npc_healer_val_field", "npc_healer_wandering_3" -> 1.18f
+        "npc_healer_val_field", "npc_healer_wandering_3", "npc_aurelia_festival" -> 1.18f
         else -> 0.94f
     }
 
@@ -540,112 +582,569 @@ object sfx {
         }
     }
 
-    // "Breeze Over Valenford" — 8-bar D-Dorian medieval harp/lute, warm bass drone & pastoral flute
+    private data class MusicThemeScore(
+        val stepMs: Long,
+        val bassWave: Waveform,
+        val arpWave: Waveform,
+        val leadWave: Waveform,
+        val leadFilterHz: Float,
+        val droneGain: Float,
+        val arpGain: Float,
+        val leadGain: Float,
+        val hasPercussion: Boolean,
+        val barBass: FloatArray,
+        val barFifth: FloatArray,
+        val melodyA: FloatArray,
+        val melodyB: FloatArray,
+    )
+
+    private val themeScores: Map<MusicThemeId, MusicThemeScore> by lazy {
+        mapOf(
+            // Town Day: D-Dorian "Breeze Over Valenford" — warm lute, pastoral flute & sunlit harp
+            MusicThemeId.TOWN_DAY to MusicThemeScore(
+                stepMs = 310L,
+                bassWave = Waveform.TRIANGLE,
+                arpWave = Waveform.TRIANGLE,
+                leadWave = Waveform.SINE,
+                leadFilterHz = 2100f,
+                droneGain = 0.22f,
+                arpGain = 0.27f,
+                leadGain = 0.24f,
+                hasPercussion = false,
+                barBass = floatArrayOf(146.83f, 130.81f, 116.54f, 130.81f, 146.83f, 164.81f, 130.81f, 146.83f),
+                barFifth = floatArrayOf(220.0f, 196.0f, 174.61f, 196.0f, 220.0f, 246.94f, 196.0f, 220.0f),
+                melodyA = floatArrayOf(
+                    587.33f, 0f, 659.25f, 698.46f,
+                    659.25f, 0f, 587.33f, 523.25f,
+                    440.00f, 0f, 523.25f, 587.33f,
+                    523.25f, 0f, 440.00f, 0f,
+                    587.33f, 0f, 698.46f, 783.99f,
+                    698.46f, 0f, 659.25f, 587.33f,
+                    523.25f, 587.33f, 440.00f, 392.00f,
+                    440.00f, 0f, 0f, 0f,
+                ),
+                melodyB = floatArrayOf(
+                    659.25f, 0f, 783.99f, 698.46f,
+                    659.25f, 587.33f, 523.25f, 0f,
+                    440.00f, 523.25f, 587.33f, 0f,
+                    659.25f, 587.33f, 440.00f, 0f,
+                    698.46f, 0f, 783.99f, 880.00f,
+                    783.99f, 0f, 698.46f, 659.25f,
+                    587.33f, 523.25f, 440.00f, 523.25f,
+                    587.33f, 0f, 0f, 0f,
+                ),
+            ),
+            // Town Night: Gentle G-Aeolian / hearth-lullaby harp
+            MusicThemeId.TOWN_NIGHT to MusicThemeScore(
+                stepMs = 370L,
+                bassWave = Waveform.SINE,
+                arpWave = Waveform.SINE,
+                leadWave = Waveform.SINE,
+                leadFilterHz = 1500f,
+                droneGain = 0.20f,
+                arpGain = 0.21f,
+                leadGain = 0.19f,
+                hasPercussion = false,
+                barBass = floatArrayOf(130.81f, 116.54f, 98.00f, 116.54f, 130.81f, 146.83f, 116.54f, 98.00f),
+                barFifth = floatArrayOf(196.00f, 174.61f, 146.83f, 174.61f, 196.00f, 220.00f, 174.61f, 146.83f),
+                melodyA = floatArrayOf(
+                    392.00f, 0f, 440.00f, 0f,
+                    466.16f, 0f, 440.00f, 392.00f,
+                    349.23f, 0f, 392.00f, 0f,
+                    293.66f, 0f, 0f, 0f,
+                    523.25f, 0f, 466.16f, 440.00f,
+                    392.00f, 0f, 349.23f, 0f,
+                    392.00f, 349.23f, 293.66f, 0f,
+                    392.00f, 0f, 0f, 0f,
+                ),
+                melodyB = floatArrayOf(
+                    440.00f, 0f, 523.25f, 0f,
+                    466.16f, 440.00f, 392.00f, 0f,
+                    349.23f, 0f, 440.00f, 392.00f,
+                    349.23f, 0f, 0f, 0f,
+                    587.33f, 0f, 523.25f, 466.16f,
+                    440.00f, 0f, 392.00f, 349.23f,
+                    392.00f, 0f, 293.66f, 0f,
+                    392.00f, 0f, 0f, 0f,
+                ),
+            ),
+            // Whispering Woods: E-Dorian Celtic grove air
+            MusicThemeId.WOODS to MusicThemeScore(
+                stepMs = 335L,
+                bassWave = Waveform.TRIANGLE,
+                arpWave = Waveform.SINE,
+                leadWave = Waveform.SINE,
+                leadFilterHz = 1900f,
+                droneGain = 0.21f,
+                arpGain = 0.24f,
+                leadGain = 0.23f,
+                hasPercussion = false,
+                barBass = floatArrayOf(164.81f, 146.83f, 130.81f, 146.83f, 164.81f, 196.00f, 146.83f, 164.81f),
+                barFifth = floatArrayOf(246.94f, 220.00f, 196.00f, 220.00f, 246.94f, 293.66f, 220.00f, 246.94f),
+                melodyA = floatArrayOf(
+                    659.25f, 0f, 739.99f, 783.99f,
+                    659.25f, 587.33f, 493.88f, 0f,
+                    523.25f, 0f, 587.33f, 659.25f,
+                    587.33f, 493.88f, 440.00f, 0f,
+                    659.25f, 739.99f, 880.00f, 0f,
+                    783.99f, 659.25f, 587.33f, 0f,
+                    523.25f, 587.33f, 493.88f, 440.00f,
+                    493.88f, 0f, 0f, 0f,
+                ),
+                melodyB = floatArrayOf(
+                    783.99f, 0f, 880.00f, 783.99f,
+                    739.99f, 659.25f, 587.33f, 0f,
+                    493.88f, 587.33f, 659.25f, 0f,
+                    587.33f, 493.88f, 440.00f, 0f,
+                    659.25f, 0f, 783.99f, 880.00f,
+                    987.77f, 0f, 880.00f, 783.99f,
+                    659.25f, 587.33f, 493.88f, 587.33f,
+                    659.25f, 0f, 0f, 0f,
+                ),
+            ),
+            // Sunlit Coast: F-Lydian bright mariner harp & horizon chimes
+            MusicThemeId.COAST to MusicThemeScore(
+                stepMs = 295L,
+                bassWave = Waveform.TRIANGLE,
+                arpWave = Waveform.SINE,
+                leadWave = Waveform.TRIANGLE,
+                leadFilterHz = 2300f,
+                droneGain = 0.21f,
+                arpGain = 0.25f,
+                leadGain = 0.23f,
+                hasPercussion = false,
+                barBass = floatArrayOf(174.61f, 196.00f, 164.81f, 146.83f, 174.61f, 196.00f, 130.81f, 174.61f),
+                barFifth = floatArrayOf(261.63f, 293.66f, 246.94f, 220.00f, 261.63f, 293.66f, 196.00f, 261.63f),
+                melodyA = floatArrayOf(
+                    698.46f, 0f, 783.99f, 880.00f,
+                    987.77f, 0f, 880.00f, 783.99f,
+                    659.25f, 0f, 783.99f, 659.25f,
+                    587.33f, 0f, 523.25f, 0f,
+                    698.46f, 0f, 880.00f, 1046.50f,
+                    987.77f, 0f, 880.00f, 783.99f,
+                    659.25f, 587.33f, 523.25f, 659.25f,
+                    698.46f, 0f, 0f, 0f,
+                ),
+                melodyB = floatArrayOf(
+                    880.00f, 0f, 987.77f, 1046.50f,
+                    987.77f, 880.00f, 783.99f, 0f,
+                    698.46f, 783.99f, 880.00f, 0f,
+                    783.99f, 659.25f, 587.33f, 0f,
+                    698.46f, 783.99f, 880.00f, 987.77f,
+                    1046.50f, 0f, 987.77f, 880.00f,
+                    783.99f, 698.46f, 659.25f, 587.33f,
+                    698.46f, 0f, 0f, 0f,
+                ),
+            ),
+            // Ironcrag Foothills: A-Dorian highland horn-fifths & sturdy march
+            MusicThemeId.IRONCRAG to MusicThemeScore(
+                stepMs = 290L,
+                bassWave = Waveform.SAWTOOTH,
+                arpWave = Waveform.TRIANGLE,
+                leadWave = Waveform.TRIANGLE,
+                leadFilterHz = 1650f,
+                droneGain = 0.23f,
+                arpGain = 0.25f,
+                leadGain = 0.24f,
+                hasPercussion = true,
+                barBass = floatArrayOf(110.00f, 98.00f, 130.81f, 98.00f, 110.00f, 146.83f, 130.81f, 110.00f),
+                barFifth = floatArrayOf(164.81f, 146.83f, 196.00f, 146.83f, 164.81f, 220.00f, 196.00f, 164.81f),
+                melodyA = floatArrayOf(
+                    440.00f, 0f, 523.25f, 587.33f,
+                    659.25f, 0f, 587.33f, 523.25f,
+                    440.00f, 392.00f, 440.00f, 523.25f,
+                    392.00f, 0f, 329.63f, 0f,
+                    440.00f, 0f, 659.25f, 587.33f,
+                    523.25f, 587.33f, 659.25f, 739.99f,
+                    659.25f, 523.25f, 440.00f, 392.00f,
+                    440.00f, 0f, 0f, 0f,
+                ),
+                melodyB = floatArrayOf(
+                    659.25f, 0f, 739.99f, 659.25f,
+                    587.33f, 523.25f, 440.00f, 0f,
+                    523.25f, 587.33f, 659.25f, 0f,
+                    523.25f, 440.00f, 392.00f, 0f,
+                    440.00f, 523.25f, 659.25f, 739.99f,
+                    880.00f, 0f, 739.99f, 659.25f,
+                    587.33f, 523.25f, 440.00f, 392.00f,
+                    440.00f, 0f, 0f, 0f,
+                ),
+            ),
+            // Ashen Caldera: C#-Phrygian volcanic low brass drone & brooding embers
+            MusicThemeId.CALDERA to MusicThemeScore(
+                stepMs = 280L,
+                bassWave = Waveform.SAWTOOTH,
+                arpWave = Waveform.TRIANGLE,
+                leadWave = Waveform.SAWTOOTH,
+                leadFilterHz = 1280f,
+                droneGain = 0.25f,
+                arpGain = 0.24f,
+                leadGain = 0.20f,
+                hasPercussion = true,
+                barBass = floatArrayOf(138.59f, 146.83f, 123.47f, 110.00f, 138.59f, 146.83f, 164.81f, 138.59f),
+                barFifth = floatArrayOf(207.65f, 220.00f, 185.00f, 164.81f, 207.65f, 220.00f, 246.94f, 207.65f),
+                melodyA = floatArrayOf(
+                    277.18f, 0f, 293.66f, 329.63f,
+                    293.66f, 0f, 277.18f, 246.94f,
+                    277.18f, 0f, 415.30f, 369.99f,
+                    329.63f, 293.66f, 277.18f, 0f,
+                    277.18f, 0f, 369.99f, 415.30f,
+                    440.00f, 0f, 415.30f, 369.99f,
+                    329.63f, 293.66f, 277.18f, 246.94f,
+                    277.18f, 0f, 0f, 0f,
+                ),
+                melodyB = floatArrayOf(
+                    415.30f, 0f, 440.00f, 415.30f,
+                    369.99f, 329.63f, 293.66f, 0f,
+                    277.18f, 293.66f, 369.99f, 0f,
+                    329.63f, 293.66f, 277.18f, 0f,
+                    440.00f, 0f, 493.88f, 440.00f,
+                    415.30f, 369.99f, 329.63f, 293.66f,
+                    277.18f, 293.66f, 246.94f, 293.66f,
+                    277.18f, 0f, 0f, 0f,
+                ),
+            ),
+            // Haunted Ruins: C-Harmonic-Minor spectral chimes & mournful strings
+            MusicThemeId.RUINS to MusicThemeScore(
+                stepMs = 360L,
+                bassWave = Waveform.TRIANGLE,
+                arpWave = Waveform.SINE,
+                leadWave = Waveform.SINE,
+                leadFilterHz = 1750f,
+                droneGain = 0.22f,
+                arpGain = 0.22f,
+                leadGain = 0.22f,
+                hasPercussion = false,
+                barBass = floatArrayOf(130.81f, 103.83f, 98.00f, 123.47f, 130.81f, 103.83f, 87.31f, 98.00f),
+                barFifth = floatArrayOf(196.00f, 155.56f, 146.83f, 185.00f, 196.00f, 155.56f, 130.81f, 146.83f),
+                melodyA = floatArrayOf(
+                    523.25f, 0f, 622.25f, 587.33f,
+                    523.25f, 0f, 493.88f, 0f,
+                    392.00f, 0f, 493.88f, 523.25f,
+                    415.30f, 0f, 392.00f, 0f,
+                    523.25f, 0f, 622.25f, 783.99f,
+                    739.99f, 0f, 622.25f, 587.33f,
+                    523.25f, 493.88f, 415.30f, 392.00f,
+                    392.00f, 0f, 0f, 0f,
+                ),
+                melodyB = floatArrayOf(
+                    622.25f, 0f, 783.99f, 622.25f,
+                    587.33f, 523.25f, 493.88f, 0f,
+                    415.30f, 493.88f, 523.25f, 0f,
+                    493.88f, 392.00f, 0f, 0f,
+                    783.99f, 0f, 830.61f, 783.99f,
+                    622.25f, 587.33f, 523.25f, 0f,
+                    493.88f, 415.30f, 392.00f, 493.88f,
+                    523.25f, 0f, 0f, 0f,
+                ),
+            ),
+            // Dungeons & Catacombs: B-Phrygian subterranean tension & cold echoes
+            MusicThemeId.DUNGEON to MusicThemeScore(
+                stepMs = 315L,
+                bassWave = Waveform.SAWTOOTH,
+                arpWave = Waveform.TRIANGLE,
+                leadWave = Waveform.SINE,
+                leadFilterHz = 1400f,
+                droneGain = 0.24f,
+                arpGain = 0.22f,
+                leadGain = 0.21f,
+                hasPercussion = true,
+                barBass = floatArrayOf(123.47f, 130.81f, 110.00f, 98.00f, 123.47f, 130.81f, 146.83f, 110.00f),
+                barFifth = floatArrayOf(185.00f, 196.00f, 164.81f, 146.83f, 185.00f, 196.00f, 220.00f, 164.81f),
+                melodyA = floatArrayOf(
+                    493.88f, 0f, 523.25f, 493.88f,
+                    440.00f, 0f, 392.00f, 0f,
+                    369.99f, 0f, 392.00f, 440.00f,
+                    392.00f, 329.63f, 293.66f, 0f,
+                    493.88f, 523.25f, 587.33f, 0f,
+                    523.25f, 493.88f, 440.00f, 0f,
+                    392.00f, 369.99f, 329.63f, 293.66f,
+                    246.94f, 0f, 0f, 0f,
+                ),
+                melodyB = floatArrayOf(
+                    587.33f, 0f, 659.25f, 587.33f,
+                    523.25f, 493.88f, 440.00f, 0f,
+                    392.00f, 440.00f, 493.88f, 0f,
+                    440.00f, 392.00f, 369.99f, 0f,
+                    523.25f, 587.33f, 659.25f, 587.33f,
+                    523.25f, 493.88f, 440.00f, 392.00f,
+                    369.99f, 329.63f, 293.66f, 261.63f,
+                    246.94f, 0f, 0f, 0f,
+                ),
+            ),
+            // Active Combat: Brisk D-Minor battle drive with martial percussion
+            MusicThemeId.COMBAT to MusicThemeScore(
+                stepMs = 205L,
+                bassWave = Waveform.SAWTOOTH,
+                arpWave = Waveform.SAWTOOTH,
+                leadWave = Waveform.TRIANGLE,
+                leadFilterHz = 1950f,
+                droneGain = 0.25f,
+                arpGain = 0.26f,
+                leadGain = 0.25f,
+                hasPercussion = true,
+                barBass = floatArrayOf(146.83f, 146.83f, 116.54f, 130.81f, 146.83f, 174.61f, 164.81f, 130.81f),
+                barFifth = floatArrayOf(220.00f, 220.00f, 174.61f, 196.00f, 220.00f, 261.63f, 246.94f, 196.00f),
+                melodyA = floatArrayOf(
+                    587.33f, 587.33f, 659.25f, 698.46f,
+                    587.33f, 0f, 523.25f, 587.33f,
+                    466.16f, 523.25f, 587.33f, 466.16f,
+                    440.00f, 0f, 392.00f, 440.00f,
+                    587.33f, 698.46f, 880.00f, 783.99f,
+                    698.46f, 0f, 659.25f, 587.33f,
+                    659.25f, 587.33f, 523.25f, 440.00f,
+                    587.33f, 0f, 523.25f, 0f,
+                ),
+                melodyB = floatArrayOf(
+                    698.46f, 0f, 880.00f, 783.99f,
+                    698.46f, 659.25f, 587.33f, 0f,
+                    523.25f, 587.33f, 659.25f, 698.46f,
+                    659.25f, 587.33f, 523.25f, 440.00f,
+                    587.33f, 698.46f, 880.00f, 1046.50f,
+                    932.33f, 880.00f, 783.99f, 698.46f,
+                    659.25f, 587.33f, 523.25f, 659.25f,
+                    587.33f, 0f, 440.00f, 0f,
+                ),
+            ),
+            // Boss Encounter: Urgent E-Minor/Phrygian war anthem (scales faster in Boss Phase II/III)
+            MusicThemeId.BOSS to MusicThemeScore(
+                stepMs = 180L,
+                bassWave = Waveform.SAWTOOTH,
+                arpWave = Waveform.SAWTOOTH,
+                leadWave = Waveform.SAWTOOTH,
+                leadFilterHz = 2250f,
+                droneGain = 0.28f,
+                arpGain = 0.28f,
+                leadGain = 0.26f,
+                hasPercussion = true,
+                barBass = floatArrayOf(164.81f, 174.61f, 146.83f, 130.81f, 164.81f, 196.00f, 174.61f, 146.83f),
+                barFifth = floatArrayOf(246.94f, 261.63f, 220.00f, 196.00f, 246.94f, 293.66f, 261.63f, 220.00f),
+                melodyA = floatArrayOf(
+                    659.25f, 659.25f, 783.99f, 698.46f,
+                    659.25f, 587.33f, 523.25f, 587.33f,
+                    659.25f, 698.46f, 783.99f, 880.00f,
+                    783.99f, 698.46f, 659.25f, 587.33f,
+                    659.25f, 783.99f, 987.77f, 880.00f,
+                    783.99f, 698.46f, 659.25f, 587.33f,
+                    523.25f, 587.33f, 659.25f, 783.99f,
+                    659.25f, 0f, 659.25f, 0f,
+                ),
+                melodyB = floatArrayOf(
+                    987.77f, 0f, 1046.50f, 987.77f,
+                    880.00f, 783.99f, 698.46f, 659.25f,
+                    783.99f, 880.00f, 987.77f, 880.00f,
+                    783.99f, 698.46f, 659.25f, 587.33f,
+                    659.25f, 783.99f, 987.77f, 1174.66f,
+                    1046.50f, 987.77f, 880.00f, 783.99f,
+                    698.46f, 659.25f, 587.33f, 523.25f,
+                    659.25f, 659.25f, 493.88f, 0f,
+                ),
+            ),
+            // Spirit Form: Ethereal A-Aeolian crystalline bells & floating harmonics
+            MusicThemeId.SPIRIT to MusicThemeScore(
+                stepMs = 420L,
+                bassWave = Waveform.SINE,
+                arpWave = Waveform.SINE,
+                leadWave = Waveform.SINE,
+                leadFilterHz = 1400f,
+                droneGain = 0.16f,
+                arpGain = 0.17f,
+                leadGain = 0.18f,
+                hasPercussion = false,
+                barBass = floatArrayOf(110.00f, 130.81f, 98.00f, 110.00f, 87.31f, 98.00f, 110.00f, 110.00f),
+                barFifth = floatArrayOf(164.81f, 196.00f, 146.83f, 164.81f, 130.81f, 146.83f, 164.81f, 164.81f),
+                melodyA = floatArrayOf(
+                    440.00f, 0f, 523.25f, 0f,
+                    659.25f, 0f, 587.33f, 0f,
+                    523.25f, 0f, 493.88f, 0f,
+                    440.00f, 0f, 0f, 0f,
+                    659.25f, 0f, 783.99f, 0f,
+                    659.25f, 0f, 523.25f, 0f,
+                    493.88f, 0f, 392.00f, 0f,
+                    440.00f, 0f, 0f, 0f,
+                ),
+                melodyB = floatArrayOf(
+                    523.25f, 0f, 659.25f, 0f,
+                    783.99f, 0f, 659.25f, 0f,
+                    587.33f, 0f, 523.25f, 0f,
+                    493.88f, 0f, 0f, 0f,
+                    880.00f, 0f, 783.99f, 0f,
+                    659.25f, 0f, 523.25f, 0f,
+                    493.88f, 0f, 440.00f, 0f,
+                    440.00f, 0f, 0f, 0f,
+                ),
+            ),
+        )
+    }
+
+    private fun resolveMusicTheme(ctx: MusicContext): MusicThemeId = when {
+        ctx.isDead -> MusicThemeId.SPIRIT
+        ctx.isBossFight -> MusicThemeId.BOSS
+        ctx.inCombat -> MusicThemeId.COMBAT
+        ctx.isDungeon -> MusicThemeId.DUNGEON
+        ctx.biome == BiomeId.VALENFORD -> if (ctx.dayPhase == DayPhase.NIGHT) MusicThemeId.TOWN_NIGHT else MusicThemeId.TOWN_DAY
+        ctx.biome == BiomeId.WOODS -> MusicThemeId.WOODS
+        ctx.biome == BiomeId.COAST -> MusicThemeId.COAST
+        ctx.biome == BiomeId.IRONCRAG -> MusicThemeId.IRONCRAG
+        ctx.biome == BiomeId.CALDERA -> MusicThemeId.CALDERA
+        ctx.biome == BiomeId.RUINS -> MusicThemeId.RUINS
+        else -> MusicThemeId.TOWN_DAY
+    }
+
+    // Dynamic biome-, dungeon-, combat-, and boss-reactive procedural soundtrack
     @Synchronized
     fun startMusic() {
         if (musicRunning || !musicEnabled || synth.screenSilent) return
         musicRunning = true
         synth.ensureStarted()
-
-        val barBass = floatArrayOf(146.83f, 130.81f, 116.54f, 130.81f, 146.83f, 164.81f, 130.81f, 146.83f)
-        val barFifth = floatArrayOf(220.0f, 196.0f, 174.61f, 196.0f, 220.0f, 246.94f, 196.0f, 220.0f)
-
-        val melodyA = floatArrayOf(
-            587.33f, 0f, 659.25f, 698.46f,
-            659.25f, 0f, 587.33f, 523.25f,
-            440.00f, 0f, 523.25f, 587.33f,
-            523.25f, 0f, 440.00f, 0f,
-            587.33f, 0f, 698.46f, 783.99f,
-            698.46f, 0f, 659.25f, 587.33f,
-            523.25f, 587.33f, 440.00f, 392.00f,
-            440.00f, 0f, 0f, 0f,
-        )
-        val melodyB = floatArrayOf(
-            659.25f, 0f, 783.99f, 698.46f,
-            659.25f, 587.33f, 523.25f, 0f,
-            440.00f, 523.25f, 587.33f, 0f,
-            659.25f, 587.33f, 440.00f, 0f,
-            698.46f, 0f, 783.99f, 880.00f,
-            783.99f, 0f, 698.46f, 659.25f,
-            587.33f, 523.25f, 440.00f, 523.25f,
-            587.33f, 0f, 0f, 0f,
-        )
+        lastMusicStepAtMs = 0L
 
         musicTimer?.cancel()
         musicTimer = Timer("ValenfordMusic", true).apply {
             scheduleAtFixedRate(object : TimerTask() {
                 override fun run() {
                     if (!musicRunning || !musicEnabled || synth.muted || synth.screenSilent || synth.pausedByLifecycle) return
+
+                    val ctx = pendingMusicContext
+                    val desired = resolveMusicTheme(ctx)
+                    if (desired != activeMusicTheme) {
+                        val urgent = desired == MusicThemeId.BOSS || desired == MusicThemeId.COMBAT || desired == MusicThemeId.SPIRIT ||
+                            activeMusicTheme == MusicThemeId.BOSS || activeMusicTheme == MusicThemeId.COMBAT || activeMusicTheme == MusicThemeId.SPIRIT
+                        val atBoundary = if (urgent) (musicStep % 4 == 0) else (musicStep % 8 == 0)
+                        if (atBoundary) {
+                            activeMusicTheme = desired
+                            musicStep = 0
+                        }
+                    }
+
+                    val score = themeScores[activeMusicTheme] ?: return
+                    val bossPhase = if (activeMusicTheme == MusicThemeId.BOSS) ctx.bossPhase.coerceIn(1, 3) else 1
+                    val effectiveStepMs = when {
+                        activeMusicTheme == MusicThemeId.BOSS && bossPhase >= 3 -> (score.stepMs * 0.80f).toLong()
+                        activeMusicTheme == MusicThemeId.BOSS && bossPhase == 2 -> (score.stepMs * 0.90f).toLong()
+                        else -> score.stepMs
+                    }
+                    val now = System.currentTimeMillis()
+                    if (lastMusicStepAtMs != 0L && now - lastMusicStepAtMs < effectiveStepMs) return
+                    lastMusicStepAtMs = now
+
                     val step = musicStep % 32
                     val bar = step / 4
                     val beat = step % 4
+                    val indoorDuck = if (ctx.isIndoors && !ctx.isDungeon && activeMusicTheme != MusicThemeId.COMBAT && activeMusicTheme != MusicThemeId.BOSS) 0.84f else 1.0f
+                    val stepSec = effectiveStepMs / 1000f
 
-                    // Warm sustained bass drone on beat 0 of every bar
-                    if (beat == 0) {
+                    // Sustained bass drone on beat 0 (and pulse on beat 2 in combat/boss)
+                    if (beat == 0 || (activeMusicTheme == MusicThemeId.BOSS && bossPhase >= 2 && beat == 2)) {
                         synth.playTone(
-                            waveform = Waveform.TRIANGLE,
-                            freqStart = barBass[bar] * 0.5f,
-                            freqEnd = barBass[bar] * 0.5f,
-                            durationSec = 1.18f,
-                            gain = 0.22f,
-                            attackSec = 0.08f,
+                            waveform = score.bassWave,
+                            freqStart = score.barBass[bar] * 0.5f,
+                            freqEnd = score.barBass[bar] * 0.5f,
+                            durationSec = if (activeMusicTheme == MusicThemeId.BOSS) stepSec * 2.1f else stepSec * 3.8f,
+                            gain = score.droneGain * indoorDuck,
+                            attackSec = if (activeMusicTheme == MusicThemeId.COMBAT || activeMusicTheme == MusicThemeId.BOSS) 0.02f else 0.08f,
                             pan = 0f,
                             bus = AudioBus.MUSIC,
                             filterType = FilterKind.LOWPASS,
-                            filterFreq = 520f,
+                            filterFreq = if (activeMusicTheme == MusicThemeId.CALDERA || activeMusicTheme == MusicThemeId.BOSS) 660f else 520f,
                         )
                     }
 
-                    // Plucked medieval lute arpeggio
-                    val luteFreq = when (beat) {
-                        0 -> barBass[bar]
-                        1 -> barFifth[bar]
-                        2 -> barBass[bar] * 2f
-                        else -> barFifth[bar]
+                    // Rhythmic lute / strings / ostinato arpeggio
+                    val arpFreq = when (beat) {
+                        0 -> score.barBass[bar]
+                        1 -> score.barFifth[bar]
+                        2 -> score.barBass[bar] * 2f
+                        else -> score.barFifth[bar]
                     }
                     synth.playTone(
-                        waveform = Waveform.TRIANGLE,
-                        freqStart = luteFreq,
-                        freqEnd = luteFreq,
-                        durationSec = 0.52f,
-                        gain = 0.28f,
+                        waveform = score.arpWave,
+                        freqStart = arpFreq,
+                        freqEnd = arpFreq,
+                        durationSec = stepSec * 1.65f,
+                        gain = score.arpGain * indoorDuck,
                         attackSec = 0.008f,
                         pan = -0.22f,
                         bus = AudioBus.MUSIC,
                         filterType = FilterKind.LOWPASS,
-                        filterFreq = 1850f,
+                        filterFreq = if (activeMusicTheme == MusicThemeId.COMBAT || activeMusicTheme == MusicThemeId.BOSS) 2150f else 1850f,
                     )
 
-                    // Subtle harp shimmer harmonic on beat 2
-                    if (beat == 2) {
+                    // Optional martial percussion (Ironcrag / Caldera / Dungeon / Combat / Boss)
+                    if (score.hasPercussion) {
+                        if (beat == 0 || (bossPhase >= 2 && beat == 2)) {
+                            synth.playTone(
+                                waveform = Waveform.TRIANGLE,
+                                freqStart = 96f,
+                                freqEnd = 42f,
+                                durationSec = 0.14f,
+                                gain = (if (activeMusicTheme == MusicThemeId.BOSS) 0.30f else 0.21f) * indoorDuck,
+                                attackSec = 0.002f,
+                                bus = AudioBus.MUSIC,
+                            )
+                        }
+                        if (beat == 2 || (activeMusicTheme == MusicThemeId.BOSS && bossPhase >= 3) || (activeMusicTheme == MusicThemeId.COMBAT && beat % 2 == 1)) {
+                            synth.playTone(
+                                waveform = Waveform.BUFFER,
+                                freqStart = 1000f,
+                                freqEnd = 1000f,
+                                durationSec = 0.06f,
+                                gain = (if (activeMusicTheme == MusicThemeId.BOSS) 0.14f else 0.09f) * indoorDuck,
+                                attackSec = 0.002f,
+                                bus = AudioBus.MUSIC,
+                                filterType = FilterKind.BANDPASS,
+                                filterFreq = 1450f,
+                                filterQ = 1.6f,
+                                buffer = synth.pinkNoise,
+                            )
+                        }
+                    }
+
+                    // Shimmer harmonic on beat 2
+                    if (beat == 2 && activeMusicTheme != MusicThemeId.DUNGEON) {
                         synth.playTone(
                             waveform = Waveform.SINE,
-                            freqStart = barFifth[bar] * 2f,
-                            freqEnd = barFifth[bar] * 2f,
-                            durationSec = 0.45f,
-                            gain = 0.12f,
+                            freqStart = score.barFifth[bar] * 2f,
+                            freqEnd = score.barFifth[bar] * 2f,
+                            durationSec = stepSec * 1.45f,
+                            gain = (if (activeMusicTheme == MusicThemeId.COAST || activeMusicTheme == MusicThemeId.SPIRIT) 0.15f else 0.11f) * indoorDuck,
                             attackSec = 0.012f,
                             pan = 0.28f,
                             bus = AudioBus.MUSIC,
                         )
                     }
 
-                    // Pastoral flute melody
-                    val activeMelody = if (musicCycle % 2 == 0) melodyA else melodyB
+                    // Theme Lead Voice
+                    val activeMelody = if (musicCycle % 2 == 0) score.melodyA else score.melodyB
                     val melFreq = activeMelody[step]
                     if (melFreq > 0f) {
                         synth.playTone(
-                            waveform = Waveform.SINE,
+                            waveform = score.leadWave,
                             freqStart = melFreq,
                             freqEnd = melFreq,
-                            durationSec = 0.56f,
-                            gain = 0.25f,
-                            attackSec = 0.032f,
+                            durationSec = stepSec * 1.80f,
+                            gain = score.leadGain * indoorDuck,
+                            attackSec = if (activeMusicTheme == MusicThemeId.COMBAT || activeMusicTheme == MusicThemeId.BOSS) 0.014f else 0.032f,
                             pan = 0.16f,
                             bus = AudioBus.MUSIC,
-                            vibratoHz = 4.8f,
-                            vibratoDepthHz = 3.5f,
+                            filterType = FilterKind.LOWPASS,
+                            filterFreq = score.leadFilterHz,
+                            vibratoHz = if (activeMusicTheme == MusicThemeId.SPIRIT) 5.8f else 4.8f,
+                            vibratoDepthHz = if (activeMusicTheme == MusicThemeId.BOSS) 2.5f else 3.5f,
                         )
+                        // Phase II/III boss octave layer for soaring tension
+                        if (activeMusicTheme == MusicThemeId.BOSS && bossPhase >= 2 && step % 2 == 0) {
+                            synth.playTone(
+                                waveform = Waveform.TRIANGLE,
+                                freqStart = melFreq * 0.5f,
+                                freqEnd = melFreq * 0.5f,
+                                durationSec = stepSec * 1.50f,
+                                gain = 0.14f,
+                                attackSec = 0.01f,
+                                pan = -0.14f,
+                                bus = AudioBus.MUSIC,
+                            )
+                        }
                     }
 
                     musicStep++
@@ -654,7 +1153,7 @@ object sfx {
                         musicCycle++
                     }
                 }
-            }, 120L, 310L)
+            }, 90L, 40L)
         }
     }
 

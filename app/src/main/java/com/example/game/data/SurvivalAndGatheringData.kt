@@ -494,6 +494,18 @@ fun computeGearInsulation(player: PlayerState): GearInsulationProfile {
                 heat += 15.0
                 rain += 15.0
             }
+            BuffKind.FESTIVAL_FROSTHEARTH -> {
+                cold += 50.0
+                rain += 15.0
+            }
+            BuffKind.FESTIVAL_SUNFIRE -> {
+                heat += 50.0
+            }
+            BuffKind.HOMESTEAD_COMFORT -> {
+                cold += 18.0
+                heat += 18.0
+                rain += 18.0
+            }
             else -> Unit
         }
     }

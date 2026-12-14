@@ -34,11 +34,12 @@ fun getEffectiveBuyPrice(session: GameWorldSession, item: GameItem, merchantId: 
     val evtMod = session.economy.activeEvent?.modifiers?.let { mods ->
         mods[item.templateId] ?: mods[item.category.wire] ?: 0.0
     } ?: 0.0
-    val repDiscount = if (p.reputation >= 40) -0.06 else if (p.reputation <= -25) 0.12 else 0.0
+    val repPerks = getCivicReputationPerks(p.reputation)
+    val deedBonus = computeHeroicDeedMasteryBonuses(p)
     val miraQuest = session.quests.firstOrNull { it.id == "mayors_ledger" }
     val miraDiscount = if (merchantId == "npc_mira" && miraQuest?.branch == "sold_to_mira") -0.15 else 0.0
     val mercDisc = min(0.24, mercantile * 0.0024)
-    val mult = (sd + evtMod + repDiscount + miraDiscount - mercDisc).coerceIn(0.55, 2.2)
+    val mult = (sd + evtMod + repPerks.buyPriceModifier + miraDiscount - mercDisc - deedBonus.bonusTradeDiscountPct).coerceIn(0.45, 2.35)
     return max(1, (item.baseValue * 1.4 * mult).roundToInt())
 }
 
@@ -49,10 +50,12 @@ fun getEffectiveSellPrice(session: GameWorldSession, item: GameItem, merchantId:
     val evtMod = session.economy.activeEvent?.modifiers?.let { mods ->
         mods[item.templateId] ?: mods[item.category.wire] ?: 0.0
     } ?: 0.0
+    val repPerks = getCivicReputationPerks(p.reputation)
+    val deedBonus = computeHeroicDeedMasteryBonuses(p)
     val mercBonus = min(0.32, mercantile * 0.0032)
     val miraQuest = session.quests.firstOrNull { it.id == "mayors_ledger" }
     val miraBonus = if (merchantId == "npc_mira" && miraQuest?.branch == "sold_to_mira") 0.12 else 0.0
-    val mult = (sd + evtMod + mercBonus + miraBonus).coerceIn(0.45, 2.1)
+    val mult = (sd + evtMod + repPerks.sellPriceModifier + mercBonus + miraBonus + deedBonus.bonusTradeDiscountPct).coerceIn(0.40, 2.25)
     return max(1, (item.baseValue * 0.65 * mult).roundToInt())
 }
 
@@ -179,7 +182,8 @@ fun handleForgeCustomItem(
 
     val bsLv = p.skills[SkillId.BLACKSMITHING] ?: 0.0
     val tinkLv = p.skills[SkillId.TINKERING] ?: 0.0
-    val masterworkBonus = if (sk >= 75.0) 0.14 else 0.0
+    val deedCraftBonus = computeHeroicDeedMasteryBonuses(p).bonusCraftQualityPct
+    val masterworkBonus = (if (sk >= 75.0) 0.14 else 0.0) + deedCraftBonus
     val extraSockets = (if (bsLv >= 100.0 || tinkLv >= 100.0) 1 else 0) +
         (if (bsLv >= 50.0 && Random.nextDouble() < 0.35) 1 else 0)
 
@@ -857,9 +861,13 @@ fun handleRefreshContracts(session: GameWorldSession) {
     val p = session.player
     val existing = p.contracts.map { it.id }
     p.contracts.clear()
-    p.contracts.addAll(rollBountyContracts(existing))
+    p.contracts.addAll(rollBountyContracts(existing, p.defeatedElites))
+    val awakenedSpawned = p.contracts.count { c ->
+        c.isAwakenedHunt && c.eliteId != null && spawnAwakenedElite(session, c.eliteId)
+    }
     sfx.click()
-    setStatus(session, "Posted ${p.contracts.size} fresh Valenford Guild Contracts!")
+    val suffix = if (awakenedSpawned > 0) " ($awakenedSpawned Awakened Elite contract posted!)" else ""
+    setStatus(session, "Posted ${p.contracts.size} fresh Valenford Guild Contracts$suffix!")
 }
 
 fun handleReadLoreBook(
@@ -995,6 +1003,27 @@ fun handleDialogueChoice(
                 setStatus(session, "Quest Complete: ${q.title}!")
             }
         }
+    }
+    if (eff.clearWantedFine) {
+        settleCivicRestitutionFine(session)
+    }
+    if (eff.bookTavernLodging) {
+        bookTavernOrOutpostLodging(session, callbacks)
+    }
+    if (eff.commissionMinstrelBuff) {
+        commissionMinstrelBallad(session, callbacks)
+    }
+    if (eff.grantFestivalBlessing) {
+        claimSeasonalFestivalBlessing(session, callbacks)
+    }
+    if (eff.openHomesteadBuilder) {
+        callbacks?.onOpenHomesteadBuilder()
+    }
+    if (eff.openRiftTrialModal) {
+        callbacks?.onOpenRiftTrial()
+    }
+    eff.startArenaTier?.let { tier ->
+        startArenaBout(session, tier, callbacks)
     }
     if (eff.spawnGuardShift && !session.guardShiftSpawned) {
         session.guardShiftSpawned = true

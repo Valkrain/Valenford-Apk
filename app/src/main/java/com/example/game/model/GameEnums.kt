@@ -303,6 +303,7 @@ enum class BuffKind(val wire: String) {
     RESTED_CAMP("rested_camp"),
     RESTED_OUTPOST("rested_outpost"),
     RESTED_TAVERN("rested_tavern"),
+    HEARTH_BALLAD("hearth_ballad"),
     MEAL_SAVORY("meal_savory"),
     MEAL_ARCANE("meal_arcane"),
     MEAL_FEAST("meal_feast"),
@@ -316,7 +317,12 @@ enum class BuffKind(val wire: String) {
     SHRINE_SYLVAN("shrine_sylvan"),
     SHRINE_TIDEWARD("shrine_tideward"),
     SHRINE_CRUCIBLE("shrine_crucible"),
-    SHRINE_SANCTIFIED("shrine_sanctified");
+    SHRINE_SANCTIFIED("shrine_sanctified"),
+    FESTIVAL_BLOOM("festival_bloom"),
+    FESTIVAL_SUNFIRE("festival_sunfire"),
+    FESTIVAL_HARVEST("festival_harvest"),
+    FESTIVAL_FROSTHEARTH("festival_frosthearth"),
+    HOMESTEAD_COMFORT("homestead_comfort");
 
     companion object {
         fun fromWire(v: String?): BuffKind? =
@@ -507,6 +513,7 @@ enum class NodeKind(val wire: String) {
     TRAP_DART("trap_dart"),
     TRAP_FLAME("trap_flame"),
     REST_BED("rest_bed"),
+    DICE_TABLE("dice_table"),
     CAMP_TENT("camp_tent"),
     DECOR_WELL("decor_well"),
     DECOR_FOUNTAIN("decor_fountain"),
@@ -532,7 +539,13 @@ enum class NodeKind(val wire: String) {
     DECOR_RUG("decor_rug"),
     DECOR_SCONCE("decor_sconce"),
     DECOR_PEW("decor_pew"),
-    DECOR_CRATES("decor_crates");
+    DECOR_CRATES("decor_crates"),
+    ARENA_TOTEM("arena_totem"),
+    RIFT_OBELISK("rift_obelisk"),
+    FESTIVAL_SHRINE("festival_shrine"),
+    HOMESTEAD_TROPHY_RACK("homestead_trophy_rack"),
+    HOMESTEAD_DEED_SIGN("homestead_deed_sign"),
+    CARAVAN_WAGON("caravan_wagon");
 
     companion object {
         fun fromWire(v: String?): NodeKind? =
@@ -712,7 +725,10 @@ enum class NpcRole(val wire: String) {
     INNKEEPER("Innkeeper"),
     ARTISAN("Artisan"),
     ANGLER("Angler"),
-    GUARD("Guard");
+    GUARD("Guard"),
+    MINSTREL("Minstrel"),
+    FESTIVAL_STEWARD("FestivalSteward"),
+    ARENA_MASTER("ArenaMaster");
 
     companion object {
         fun fromWire(v: String?): NpcRole =
@@ -727,7 +743,8 @@ enum class MarketKind(val wire: String) {
     TAVERN_PROVISIONS("tavern_provisions"),
     TANNERY_GOODS("tannery_goods"),
     ANGLER_TACKLE("angler_tackle"),
-    CARAVAN_EXCHANGE("caravan_exchange");
+    CARAVAN_EXCHANGE("caravan_exchange"),
+    FESTIVAL_STALL("festival_stall");
 
     companion object {
         fun fromWire(v: String?): MarketKind? =
@@ -748,6 +765,7 @@ enum class BuildingKind(val wire: String) {
     SECRET_SANCTUM("secret_sanctum"),
     TAVERN("tavern"),
     COTTAGE("cottage"),
+    MANOR("manor"),
     ANGLER_SHACK("angler_shack"),
     STONE_RUIN("stone_ruin"),
     HERMIT_SHACK("hermit_shack"),
@@ -1059,4 +1077,149 @@ enum class DifficultyMode(
             entries.firstOrNull { it.wire == v } ?: CLASSIC
     }
 }
+
+enum class CampStyle(
+    val wire: String,
+    val label: String,
+    val summary: String,
+) {
+    LEAN_TO("lean_to", "Scout Lean-To", "Light weathered frame ideal for quick frontier packing."),
+    PAVILION("pavilion", "Canvas Pavilion", "Sturdy peaked awning with twin guy-lines and warm interior."),
+    RIDGE_TENT("ridge_tent", "Wayfarer Ridge Tent", "Reinforced ridgepole shelter with wide front flap.");
+
+    companion object {
+        fun fromWire(v: String?): CampStyle =
+            entries.firstOrNull { it.wire == v } ?: PAVILION
+    }
+}
+
+enum class HouseMaterial(
+    val wire: String,
+    val label: String,
+    val minTier: Int,
+    val wallBaseHex: String,
+    val timberTrimHex: String,
+    val roofBaseHex: String,
+    val summary: String,
+) {
+    TIMBER_THATCH(
+        wire = "timber_thatch",
+        label = "Oak Timber & Thatch",
+        minTier = 2,
+        wallBaseHex = "#cbb18a",
+        timberTrimHex = "#6b4226",
+        roofBaseHex = "#9a7b4f",
+        summary = "Warm rough-hewn Valenford oak and bound golden reed thatch.",
+    ),
+    TUDOR_SLATE(
+        wire = "tudor_slate",
+        label = "Tudor Plaster & Slate",
+        minTier = 2,
+        wallBaseHex = "#e2ddd0",
+        timberTrimHex = "#4b3621",
+        roofBaseHex = "#475569",
+        summary = "Limewashed half-timbered plaster crowned with blue-grey slate.",
+    ),
+    LIMESTONE_TILE(
+        wire = "limestone_tile",
+        label = "Sunstone & Clay Tile",
+        minTier = 2,
+        wallBaseHex = "#d6ccba",
+        timberTrimHex = "#785a40",
+        roofBaseHex = "#9f3a2e",
+        summary = "Dressed pale quarry limestone with fired terracotta roof tiles.",
+    ),
+    ASHLAR_COPPER(
+        wire = "ashlar_copper",
+        label = "Ironcrag Ashlar & Copper",
+        minTier = 3,
+        wallBaseHex = "#949aa6",
+        timberTrimHex = "#334155",
+        roofBaseHex = "#3c8d7a",
+        summary = "Cut mountain granite reinforced with verdigris copper plating.",
+    ),
+    MITHRIL_OBSIDIAN(
+        wire = "mithril_obsidian",
+        label = "Mithril & Obsidian Manor",
+        minTier = 3,
+        wallBaseHex = "#334155",
+        timberTrimHex = "#38bdf8",
+        roofBaseHex = "#1e1b4b",
+        summary = "Volcanic ashlar inlaid with arcane mithril trim and dark slate.",
+    );
+
+    companion object {
+        fun fromWire(v: String?): HouseMaterial =
+            entries.firstOrNull { it.wire == v } ?: TIMBER_THATCH
+    }
+}
+
+enum class HomesteadWing(
+    val wire: String,
+    val label: String,
+    val minTier: Int,
+    val bonusSummary: String,
+) {
+    HEARTH("hearth", "Hearth & Pantry", 2, "+20% Cooking XP & full Hearth Feast rest"),
+    ALCHEMY("alchemy", "Herbary & Alchemist Study", 2, "+20% Alchemy XP & reagent craft savings"),
+    FORGE("forge", "Private Anvil & Bench", 2, "+20% Smithing/Tailoring XP & free repairs"),
+    TROPHY_VAULT("trophy_vault", "Hall of Trophies & Vault", 2, "Bank Stash Chest + Boss Trophy Display bonuses"),
+    COMPANION_GARDEN("companion_garden", "Tamed Beast Paddock", 3, "Companions recover vitals & earn Bond XP at home");
+
+    companion object {
+        fun fromWire(v: String?): HomesteadWing? =
+            entries.firstOrNull { it.wire == v }
+    }
+}
+
+enum class RiftAffix(
+    val wire: String,
+    val label: String,
+    val colorHex: String,
+    val summary: String,
+) {
+    EMBER_WREATHED("ember_wreathed", "Ember-Wreathed", "#f97316", "Boss strikes inflict Burn & periodic cinder rings."),
+    RIMEBOUND("rimebound", "Rimebound", "#38bdf8", "Chill aura slows footing; frost spikes erupt mid-fight."),
+    FRENZIED("frenzied", "Frenzied", "#ef4444", "+22% attack speed & shorter telegraph recovery."),
+    IRONCLAD("ironclad", "Ironclad", "#94a3b8", "+35% max HP & periodic stone ward shield.");
+
+    companion object {
+        fun fromWire(v: String?): RiftAffix? =
+            entries.firstOrNull { it.wire == v }
+    }
+}
+
+enum class ArenaTier(
+    val wire: String,
+    val label: String,
+    val waves: Int,
+    val recommendedPower: String,
+    val entryGold: Int,
+    val rewardTokens: Int,
+    val rewardGold: Int,
+    val rewardFame: Int,
+    val colorHex: String,
+) {
+    INITIATE("initiate", "Initiate Bout", 3, "Skills 10+", 0, 2, 75, 35, "#4ade80"),
+    GLADIATOR("gladiator", "Gladiator Trials", 5, "Skills 28+", 20, 5, 180, 90, "#fbbf24"),
+    CHAMPION("champion", "Grand Champion", 7, "Skills 45+", 45, 10, 360, 185, "#c084fc");
+
+    companion object {
+        fun fromWire(v: String?): ArenaTier =
+            entries.firstOrNull { it.wire == v } ?: INITIATE
+    }
+}
+
+enum class HeroicDeedCategory(val wire: String, val label: String) {
+    COMBAT_TRIALS("combat_trials", "Combat & Trials"),
+    EXPLORATION_LORE("exploration_lore", "Exploration & Lore"),
+    CRAFT_ECONOMY("craft_economy", "Craft & Economy"),
+    HOMESTEAD_COLLECTION("homestead_collection", "Homestead & Mastery");
+}
+
+enum class RoadsideEventKind(val wire: String, val label: String) {
+    CARAVAN_ESCORT("caravan_escort", "Beleaguered Merchant Caravan"),
+    SMUGGLER_CACHE("smuggler_cache", "Ambush & Smuggler Cache");
+}
+
 

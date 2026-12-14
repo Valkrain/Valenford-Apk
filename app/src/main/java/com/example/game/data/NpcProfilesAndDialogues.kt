@@ -204,6 +204,34 @@ val NPC_PROFILES: Map<String, NpcProfile> = mapOf(
             questHook = listOf("Captain Lyra's North Gate watch could use hot provisions!"),
         ),
     ),
+    "npc_barden_minstrel" to NpcProfile(
+        id = "npc_barden_minstrel",
+        title = "Hearthstone Balladeer",
+        faction = "Hearthstone Players",
+        dispositionNote = "Quick-witted lute player who turns frontier deeds and dice-table upsets into song.",
+        mannerism = "Tunes a silver-pegged lute beside the crackling tavern fireplace.",
+        gender = CharacterGender.MALE,
+        hairStyle = HairStyle.SWEPT,
+        facialHair = FacialHairStyle.GOATEE,
+        chestArchetype = ItemArchetype.TUNIC,
+        chestMaterial = MaterialId.LEATHER,
+        chestTrim = TrimStyle.GOLD,
+        headArchetype = ItemArchetype.CAP,
+        headMaterial = MaterialId.LEATHER,
+        headDye = "#6d28d9",
+        headTrim = TrimStyle.GOLD,
+        cloakColor = "#4c1d95",
+        ambientBarks = NpcAmbientBarks(
+            day = listOf(
+                "Tuning fresh strings for tonight's Hearthstone crowd—care for a travel ballad?",
+                "Every hero deserves a chorus before marching back into the mist.",
+            ),
+            night = listOf(
+                "Come gather round the fire! A stirring ballad keeps fatigue off any road.",
+                "Dice are rolling at the green felt table—and the lute's warm for a song!",
+            ),
+        ),
+    ),
     "npc_fenna" to NpcProfile(
         id = "npc_fenna",
         title = "Valenford Master Tanner",
@@ -630,6 +658,57 @@ val NPC_PROFILES: Map<String, NpcProfile> = mapOf(
             night = listOf("Even in these ruins, the Order refuses to abandon the fallen."),
         ),
     ),
+    "npc_aurelia_festival" to NpcProfile(
+        id = "npc_aurelia_festival",
+        title = "Keeper of the Seasonal Pavilion",
+        faction = "Valenford Civic Festival Guild",
+        dispositionNote = "Radiant, welcoming organizer who dresses the square for every turn of the year.",
+        mannerism = "Ties silk seasonal ribbons onto the pavilion posts and checks spiced hampers.",
+        gender = CharacterGender.FEMALE,
+        hairStyle = HairStyle.LONG,
+        facialHair = FacialHairStyle.NONE,
+        chestArchetype = ItemArchetype.TUNIC,
+        chestMaterial = MaterialId.OAK,
+        chestTrim = TrimStyle.GOLD,
+        headArchetype = ItemArchetype.CROWNEDHELM,
+        headMaterial = MaterialId.COPPER,
+        headDye = "#ec4899",
+        headTrim = TrimStyle.GOLD,
+        cloakColor = "#be185d",
+        ambientBarks = NpcAmbientBarks(
+            day = listOf(
+                "Step up to the Festival Pavilion for today's seasonal blessing!",
+                "Seasonal keepsakes and Festival Ribbons await at my stall!",
+            ),
+            night = listOf(
+                "Lanterns and garlands stay bright till dawn during the fair.",
+                "Never march hungry when festival treats are baking in the square!",
+            ),
+        ),
+    ),
+    "npc_gareth_arena" to NpcProfile(
+        id = "npc_gareth_arena",
+        title = "Master of the Proving Grounds",
+        faction = "Valenford Duelists Guild",
+        dispositionNote = "Booming-voiced pit veteran who tests contenders fairly and keeps healers ringside.",
+        mannerism = "Rests a notched steel halberd across his gauntlet and chalks wave tallies.",
+        gender = CharacterGender.MALE,
+        hairStyle = HairStyle.SHORT,
+        facialHair = FacialHairStyle.SHORT_BEARD,
+        chestArchetype = ItemArchetype.PLATE,
+        chestMaterial = MaterialId.STEEL,
+        chestTrim = TrimStyle.GOLD,
+        cloakColor = "#7f1d1d",
+        weaponArchetype = ItemArchetype.BROADSWORD,
+        weaponMaterial = MaterialId.STEEL,
+        ambientBarks = NpcAmbientBarks(
+            day = listOf(
+                "Step into the East Gate sand—three tiers of Proving Grounds await!",
+                "Defeat waves cleanly, earn Arena Marks, and Arena Healers catch every fall.",
+            ),
+            night = listOf("Torches burn round the ring whenever challengers seek glory."),
+        ),
+    ),
 ) + FRONTIER_NPC_PROFILES + MINOR_SITE_NPC_PROFILES + LIVING_WORLD_NPC_PROFILES
 
 fun getNpcProfile(npc: NPC): NpcProfile? = NPC_PROFILES[npc.id]
@@ -762,6 +841,31 @@ fun getNpcAmbientBark(
     val hasOpenQuest = npc.questId != null && quests.any { it.id == npc.questId && it.stage == 0 }
     if (hasOpenQuest && profile.ambientBarks.questHook.isNotEmpty() && Random.nextDouble() < 0.45) {
         return profile.ambientBarks.questHook.random()
+    }
+
+    if (npc.scheduleState == NpcScheduleState.COMMUTING_IN && Random.nextDouble() < 0.7) {
+        return listOf(
+            "Dusk's drawing in—heading inside by the warm hearth for the night.",
+            "Closing up my outdoor post till dawn; step inside if you need anything!",
+            "Shadows stretch long across the valley—time to seek shelter indoors.",
+        ).random()
+    }
+
+    if (npc.interiorId != null && npc.dayInteriorId == null &&
+        (dayPhase == DayPhase.DUSK || dayPhase == DayPhase.NIGHT) &&
+        Random.nextDouble() < 0.65
+    ) {
+        if (npc.role == NpcRole.MINSTREL) {
+            return listOf(
+                "Step up to the fire—my lute's tuned for a Hearthside Ballad or a round of Crown & Bones!",
+                "Evening's young at The Hearthstone! Commission a song before you ride out at dawn.",
+            ).random()
+        }
+        return listOf(
+            "Glad you stepped out of the night chill—the fire's warm and my ledger's still open.",
+            "Good company beats the dark outside. Need wares, lodging, or a rumor before dawn?",
+            "Nothing like lanternlight and a sturdy roof while the night beasts prowl outside.",
+        ).random()
     }
 
     if ((weather != null || player != null) && Random.nextDouble() < 0.42) {

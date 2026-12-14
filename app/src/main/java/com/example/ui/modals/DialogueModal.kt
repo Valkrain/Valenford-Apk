@@ -1,5 +1,6 @@
 package com.example.ui.modals
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,6 +31,7 @@ import com.example.game.engine.getDayPhaseInfo
 import com.example.game.model.DialogueChoice
 import com.example.game.model.DialogueContext
 import com.example.ui.canvas.PaperdollCanvas
+import com.example.ui.inspector.*
 import com.example.ui.theme.*
 
 @Composable
@@ -38,7 +40,9 @@ fun DialogueModal(
     uiState: GameUiSnapshot,
     onClose: () -> Unit,
 ) {
+    BackHandler { onClose() }
     val t = LocalUiTokens.current
+    val inspector = LocalInspectorController.current
     val npc = uiState.activeDialogueNpc ?: return
     val session = viewModel.session
     val player = session.player
@@ -64,6 +68,9 @@ fun DialogueModal(
                 discoveredStructures = player.discoveredStructures,
                 companionCount = player.companions.size,
                 fishSpeciesCount = player.fishingStats.species.size,
+                season = getSeasonForDay(uiState.dayCount),
+                arenaBestWaveTier = player.arenaBestWaveTier,
+                homesteadTier = player.homesteadTier,
             ),
         )
     }
@@ -130,7 +137,50 @@ fun DialogueModal(
                             )
                         }
                     }
-                    IconButton(onClick = onClose, modifier = Modifier.testTag("dialogue_close_button")) {
+                    InspectInfoButton(
+                        onClick = {
+                            val civic = getCivicReputationPerks(player.reputation)
+                            val servicesList = buildList {
+                                if (npc.opensForge) add("Forge & Repair Anvil")
+                                if (npc.opensMarket != null) add("Merchant Goods (${npc.opensMarket.wire})")
+                                if (npc.role == com.example.game.model.NpcRole.INNKEEPER) add("Rooms, Hearth & Crown & Bones")
+                                if (npc.role == com.example.game.model.NpcRole.MINSTREL) add("Hearthside Ballads & Crown & Bones")
+                                if (npc.role == com.example.game.model.NpcRole.GUARD) add("Town Watch & Fine Restitution")
+                            }.ifEmpty { listOf("Counsel, Rumors & Realm Guidance") }
+                            inspector.show(
+                                buildGenericInfoDetail(
+                                    title = npc.name,
+                                    subtitle = profile?.let { "${it.title} · ${it.faction}" } ?: "${npc.role.wire} · ${biomeName(npc.zoneId)}",
+                                    accentHex = "#E5B94C",
+                                    monogram = npc.name.take(1).uppercase(),
+                                    badges = buildList {
+                                        add(DetailBadge(biomeName(npc.zoneId), "#38BDF8"))
+                                        civic.civicTitle?.let { add(DetailBadge(it, "#34D399")) }
+                                    },
+                                    paragraphs = listOfNotNull(
+                                        profile?.dispositionNote,
+                                        profile?.mannerism,
+                                    ).ifEmpty { listOf("Resident of ${biomeName(npc.zoneId)}.") },
+                                    sections = listOf(
+                                        DetailSection(
+                                            heading = "Dossier & Services",
+                                            rows = listOf(
+                                                DetailRow("Role", npc.role.wire, DetailTone.ACCENT),
+                                                DetailRow("Services", servicesList.joinToString(", "), DetailTone.GOLD),
+                                                DetailRow("Schedule", if (npc.nightInteriorId != null) "Active by Day · Tavern/Indoors at Night" else if (npc.nightPatrolWaypoints.isNotEmpty()) "Day Gate Watch · Night Lantern Patrol" else if (npc.interiorId != null) "Sheltered Indoors" else "Roaming Post", DetailTone.NEUTRAL),
+                                            ),
+                                        ),
+                                    ),
+                                ),
+                            )
+                        },
+                        contentDescription = "Inspect NPC dossier",
+                        modifier = Modifier.testTag("dialogue_npc_info_button"),
+                    )
+                    IconButton(
+                        onClick = onClose,
+                        modifier = Modifier.size(48.dp).testTag("dialogue_close_button"),
+                    ) {
                         Icon(Icons.Default.Close, contentDescription = "Close Dialogue", tint = t.textSecondary)
                     }
                 }
@@ -221,6 +271,7 @@ fun DialogueModal(
                         com.example.game.model.NpcRole.HERALD,
                         com.example.game.model.NpcRole.INNKEEPER,
                         com.example.game.model.NpcRole.ANGLER,
+                        com.example.game.model.NpcRole.MINSTREL,
                     )
                     val secretLessons = if (isLoreShrine) emptyList() else SECRET_TUTOR_SPELLS.filter { spec ->
                         npc.role in spec.allowedRoles && spec.spellId !in uiState.knownSpells

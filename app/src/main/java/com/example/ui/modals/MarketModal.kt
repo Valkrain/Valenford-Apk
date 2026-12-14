@@ -44,10 +44,27 @@ fun MarketModal(
     val player = session.player
     val merchant = uiState.activeMerchantNpc
     val marketKind = merchant?.opensMarket ?: MarketKind.SMITH_SUPPLY
-    val catalogIds = MERCHANT_CATALOGS[marketKind] ?: MERCHANT_CATALOGS.getValue(MarketKind.SMITH_SUPPLY)
+    val activeSeason = com.example.game.data.getSeasonForDay(session.dayCount)
+    val catalogIds = if (marketKind == MarketKind.FESTIVAL_STALL) {
+        com.example.game.data.getFestivalStallCatalog(activeSeason)
+    } else {
+        MERCHANT_CATALOGS[marketKind] ?: MERCHANT_CATALOGS.getValue(MarketKind.SMITH_SUPPLY)
+    }
     var tab by remember { mutableStateOf("buy") }
     val activeEvt = session.economy.activeEvent
     val mercLvl = (player.skills[SkillId.MERCANTILE] ?: 0.0).roundToInt()
+    val civicPerks = remember(uiState.reputation) { com.example.game.data.getCivicReputationPerks(uiState.reputation) }
+    val tradePerkNote = when {
+        civicPerks.buyPriceModifier < -0.001 -> {
+            val discPct = (-civicPerks.buyPriceModifier * 100).roundToInt()
+            " · ${civicPerks.civicTitle ?: "Respected"} (-$discPct% Buy)"
+        }
+        civicPerks.buyPriceModifier > 0.001 -> {
+            val surPct = (civicPerks.buyPriceModifier * 100).roundToInt()
+            " · Low Rep (+$surPct% Tax)"
+        }
+        else -> ""
+    }
 
     Box(
         modifier = Modifier
@@ -74,13 +91,13 @@ fun MarketModal(
                             fontSize = 18.sp,
                         )
                         Text(
-                            text = "Gold: ${player.gold}g · Mercantile $mercLvl",
+                            text = "Gold: ${player.gold}g · Mercantile $mercLvl$tradePerkNote",
                             color = RpgColors.Gold,
                             fontFamily = JetBrainsMonoFamily,
                             fontSize = 11.sp,
                         )
                     }
-                    IconButton(onClick = onClose, modifier = Modifier.testTag("market_close_button")) {
+                    IconButton(onClick = onClose, modifier = Modifier.size(48.dp).testTag("market_close_button")) {
                         Icon(Icons.Default.Close, contentDescription = "Close Market", tint = t.textSecondary)
                     }
                 }

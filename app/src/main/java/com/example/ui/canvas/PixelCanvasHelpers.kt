@@ -12,6 +12,9 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import com.example.game.data.TRIM_STYLES
+import com.example.game.model.CampStyle
+import com.example.game.model.HouseMaterial
+import com.example.game.model.Season
 import com.example.game.model.TrimStyle
 import java.util.LinkedHashMap
 import kotlin.math.roundToInt
@@ -23,6 +26,15 @@ object PixelRenderState {
     var shadowFactor: Float = 1.0f
     var lightIntensity: Float = 1.0f
     var resolvedLoreShrines: List<String> = emptyList()
+    var currentSeason: Season = Season.SPRING
+    var homesteadTier: Int = 0
+    var campStyle: CampStyle = CampStyle.PAVILION
+    var houseMaterial: HouseMaterial = HouseMaterial.TIMBER_THATCH
+    var homesteadPrimaryColor: String = "#b45309"
+    var homesteadRoofColor: String = "#7c2d12"
+    var homesteadAccentColor: String = "#fbbf24"
+    val homesteadRenderKey: String
+        get() = "$homesteadTier:${campStyle.wire}:${houseMaterial.wire}:$homesteadPrimaryColor:$homesteadRoofColor:$homesteadAccentColor"
 }
 
 object PixelPaints {

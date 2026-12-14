@@ -10,7 +10,10 @@ import com.example.game.engine.worldToIsoRot
 import com.example.game.model.BiomeId
 import com.example.game.model.BuildingKind
 import com.example.game.model.BuildingPortal
+import com.example.game.model.CampStyle
+import com.example.game.model.HouseMaterial
 import com.example.game.model.NodeKind
+import com.example.game.model.Season
 import com.example.game.model.TileType
 import com.example.game.model.WorldMap
 import com.example.game.model.WorldNode
@@ -631,6 +634,27 @@ fun drawWorldNodeStatic(
             drawRectI(canvas, sx + 4f, sy - 14f, 2f, 14f, "#475569")
             drawRectI(canvas, sx - 2f, sy - 11f, 4f, 4f, "#cbd5e1")
         }
+        NodeKind.DICE_TABLE -> {
+            drawEllipseFill(canvas, sx, sy + 2f, 16f, 7f, Color.argb(90, 0, 0, 0))
+            // Sturdy tavern oak table legs & apron
+            drawRectI(canvas, sx - 13f, sy - 10f, 3f, 11f, "#452c1d")
+            drawRectI(canvas, sx + 10f, sy - 10f, 3f, 11f, "#452c1d")
+            drawRectI(canvas, sx - 15f, sy - 16f, 30f, 8f, "#6b4226")
+            drawRectI(canvas, sx - 14f, sy - 17f, 28f, 3f, "#8b5a2b")
+            // Emerald dice felt mat
+            drawRectI(canvas, sx - 10f, sy - 17f, 18f, 4f, "#166534")
+            drawRectI(canvas, sx - 9f, sy - 16f, 16f, 2f, "#22c55e")
+            // Two ivory dice
+            drawRectI(canvas, sx - 6f, sy - 20f, 4f, 4f, "#f8fafc")
+            drawRectI(canvas, sx - 5f, sy - 19f, 1.5f, 1.5f, "#0f172a")
+            drawRectI(canvas, sx + 0f, sy - 19f, 4f, 4f, "#fef3c7")
+            drawRectI(canvas, sx + 1f, sy - 18f, 1.5f, 1.5f, "#0f172a")
+            // Brass dice cup & tallow candle holder
+            drawRectI(canvas, sx + 7f, sy - 22f, 4f, 6f, "#b45309")
+            drawRectI(canvas, sx + 8f, sy - 22f, 2f, 2f, "#fbbf24")
+            drawRectI(canvas, sx - 12f, sy - 21f, 3f, 5f, "#e2e8f0")
+            drawRectI(canvas, sx - 13f, sy - 17f, 5f, 2f, "#d97706")
+        }
         NodeKind.DUNGEON_LEVER -> {
             drawEllipseFill(canvas, sx, sy + 2f, 10f, 5f, Color.argb(90, 0, 0, 0))
             // Carved stone pedestal
@@ -961,6 +985,111 @@ fun drawWorldNodeStatic(
             drawRectI(canvas, sx + 6f, sy - 10f, 9f, 10f, "#854d0e")
             drawRectI(canvas, sx + 7f, sy - 11f, 7f, 2f, "#ca8a04")
         }
+        NodeKind.RIFT_OBELISK -> {
+            drawEllipseFill(canvas, sx, sy + 3f, 18f, 8f, Color.argb(104, 15, 23, 42))
+            // Stepped dark basalt dais
+            drawRectI(canvas, sx - 15f, sy - 5f, 30f, 7f, "#1e293b")
+            drawRectI(canvas, sx - 13f, sy - 8f, 26f, 5f, "#334155")
+            drawRectI(canvas, sx - 10f, sy - 10f, 20f, 3f, "#475569")
+            // Tall obsidian monolith spire
+            drawRectI(canvas, sx - 7f, sy - 38f, 14f, 30f, "#0f172a")
+            drawRectI(canvas, sx - 6f, sy - 38f, 7f, 29f, "#1e1b4b")
+            drawRectI(canvas, sx - 5f, sy - 43f, 10f, 6f, "#312e81")
+            // Carved violet/cyan rune channels & silver cradle
+            drawRectI(canvas, sx - 2f, sy - 34f, 4f, 21f, "#581c87")
+            drawRectI(canvas, sx - 1f, sy - 32f, 2f, 17f, "#a855f7")
+            drawRectI(canvas, sx - 6f, sy - 45f, 3f, 4f, "#94a3b8")
+            drawRectI(canvas, sx + 3f, sy - 45f, 3f, 4f, "#94a3b8")
+        }
+        NodeKind.ARENA_TOTEM -> {
+            drawEllipseFill(canvas, sx, sy + 3f, 16f, 7f, Color.argb(95, 0, 0, 0))
+            // Sandstone & iron pedestal
+            drawRectI(canvas, sx - 13f, sy - 7f, 26f, 9f, "#57534e")
+            drawRectI(canvas, sx - 11f, sy - 10f, 22f, 5f, "#78716c")
+            drawRectI(canvas, sx - 9f, sy - 12f, 18f, 3f, "#a8a29e")
+            // Twin crossed steel halberd shafts
+            drawRectI(canvas, sx - 9f, sy - 41f, 3f, 32f, "#475569")
+            drawRectI(canvas, sx + 6f, sy - 41f, 3f, 32f, "#475569")
+            drawRectI(canvas, sx - 11f, sy - 44f, 5f, 6f, "#cbd5e1")
+            drawRectI(canvas, sx + 6f, sy - 44f, 5f, 6f, "#cbd5e1")
+            // Crimson & gold tournament pennant + central iron brazier
+            drawRectI(canvas, sx - 6f, sy - 36f, 12f, 15f, "#991b1b")
+            drawRectI(canvas, sx - 6f, sy - 36f, 12f, 2f, "#fbbf24")
+            drawRectI(canvas, sx - 2f, sy - 31f, 4f, 5f, "#fbbf24")
+            drawRectI(canvas, sx - 7f, sy - 23f, 14f, 6f, "#1e293b")
+            drawRectI(canvas, sx - 5f, sy - 25f, 10f, 3f, "#475569")
+        }
+        NodeKind.FESTIVAL_SHRINE -> {
+            val (canopyMain, canopyLight, trimHex) = when (PixelRenderState.currentSeason) {
+                Season.SPRING -> Triple("#db2777", "#f472b6", "#86efac")
+                Season.SUMMER -> Triple("#d97706", "#fbbf24", "#dc2626")
+                Season.AUTUMN -> Triple("#c2410c", "#fb923c", "#facc15")
+                Season.WINTER -> Triple("#0284c7", "#38bdf8", "#e2e8f0")
+            }
+            drawEllipseFill(canvas, sx, sy + 4f, 22f, 10f, Color.argb(95, 0, 0, 0))
+            // Timber festival stage & 4 carved pillars
+            drawRectI(canvas, sx - 18f, sy - 7f, 36f, 9f, "#5c3419")
+            drawRectI(canvas, sx - 16f, sy - 9f, 32f, 4f, "#854d0e")
+            drawRectI(canvas, sx - 14f, sy - 32f, 3f, 24f, "#6b3e1e")
+            drawRectI(canvas, sx + 11f, sy - 32f, 3f, 24f, "#6b3e1e")
+            drawRectI(canvas, sx - 7f, sy - 28f, 2f, 20f, "#452c1d")
+            drawRectI(canvas, sx + 5f, sy - 28f, 2f, 20f, "#452c1d")
+            // Central seasonal altar & offering bowl
+            drawRectI(canvas, sx - 6f, sy - 16f, 12f, 8f, "#475569")
+            drawRectI(canvas, sx - 4f, sy - 18f, 8f, 3f, trimHex)
+            // Draped canopy & seasonal garlands
+            drawRectI(canvas, sx - 19f, sy - 35f, 38f, 6f, canopyMain)
+            drawRectI(canvas, sx - 15f, sy - 40f, 30f, 6f, canopyLight)
+            drawRectI(canvas, sx - 9f, sy - 44f, 18f, 5f, canopyMain)
+            drawRectI(canvas, sx - 18f, sy - 30f, 36f, 3f, trimHex)
+            drawRectI(canvas, sx - 2f, sy - 47f, 4f, 4f, "#fbbf24")
+        }
+        NodeKind.HOMESTEAD_DEED_SIGN -> {
+            drawEllipseFill(canvas, sx, sy + 2f, 11f, 5f, Color.argb(82, 0, 0, 0))
+            drawRectI(canvas, sx - 5f, sy - 3f, 10f, 4f, "#57534e")
+            drawRectI(canvas, sx - 2f, sy - 26f, 4f, 24f, "#5c3419")
+            // Pinned blueprint board with oak shingle hood
+            drawRectI(canvas, sx - 11f, sy - 29f, 22f, 13f, "#7c4a24")
+            drawRectI(canvas, sx - 9f, sy - 27f, 18f, 9f, "#fef3c7")
+            drawRectI(canvas, sx - 7f, sy - 25f, 8f, 5f, "#2563eb")
+            drawRectI(canvas, sx + 2f, sy - 25f, 5f, 2f, "#92400e")
+            drawRectI(canvas, sx + 2f, sy - 21f, 5f, 2f, "#92400e")
+            drawRectI(canvas, sx - 12f, sy - 32f, 24f, 4f, "#452c1d")
+            drawRectI(canvas, sx + 10f, sy - 28f, 3f, 5f, "#c89b3c")
+        }
+        NodeKind.HOMESTEAD_TROPHY_RACK -> {
+            drawEllipseFill(canvas, sx, sy + 2f, 17f, 6.5f, Color.argb(90, 0, 0, 0))
+            // Carved oak display rack & crimson velvet backing
+            drawRectI(canvas, sx - 16f, sy - 32f, 32f, 32f, "#452c1d")
+            drawRectI(canvas, sx - 14f, sy - 30f, 28f, 26f, "#6b3e1e")
+            drawRectI(canvas, sx - 12f, sy - 28f, 24f, 20f, "#7f1d1d")
+            drawRectI(canvas, sx - 16f, sy - 33f, 32f, 3f, "#c89b3c")
+            // 3 mounted boss trophy plaques across rack
+            drawRectI(canvas, sx - 10f, sy - 24f, 5f, 6f, "#fde68a")
+            drawRectI(canvas, sx - 2f, sy - 25f, 5f, 7f, "#38bdf8")
+            drawRectI(canvas, sx + 6f, sy - 24f, 5f, 6f, "#f97316")
+            drawRectI(canvas, sx - 13f, sy - 11f, 26f, 3f, "#92400e")
+        }
+        NodeKind.CARAVAN_WAGON -> {
+            drawEllipseFill(canvas, sx, sy + 4f, 22f, 9f, Color.argb(98, 0, 0, 0))
+            // Rear & front spoked timber wheels
+            drawRectI(canvas, sx - 15f, sy - 9f, 9f, 10f, "#334155")
+            drawRectI(canvas, sx - 13f, sy - 7f, 5f, 6f, "#7c4a24")
+            drawRectI(canvas, sx + 6f, sy - 7f, 9f, 10f, "#334155")
+            drawRectI(canvas, sx + 8f, sy - 5f, 5f, 6f, "#7c4a24")
+            // Slatted wagon bed & tongue shaft
+            drawRectI(canvas, sx - 18f, sy - 16f, 34f, 9f, "#6b3e1e")
+            drawRectI(canvas, sx - 17f, sy - 15f, 32f, 3f, "#92400e")
+            drawRectI(canvas, sx + 15f, sy - 11f, 7f, 2f, "#5c3419")
+            // Curved cream-linen hooped canvas cover
+            drawRectI(canvas, sx - 16f, sy - 28f, 30f, 13f, "#d6ccb4")
+            drawRectI(canvas, sx - 14f, sy - 33f, 26f, 6f, "#e7dec8")
+            drawRectI(canvas, sx - 9f, sy - 35f, 16f, 3f, "#f5efe0")
+            drawRectI(canvas, sx - 8f, sy - 32f, 2f, 16f, "#a89c84")
+            drawRectI(canvas, sx + 4f, sy - 32f, 2f, 16f, "#a89c84")
+            // Hanging front lantern bracket
+            drawRectI(canvas, sx + 13f, sy - 24f, 3f, 3f, "#334155")
+        }
         else -> drawInteriorDecorStatic(canvas, node, sx, sy, nightLit)
     }
 }
@@ -1076,6 +1205,14 @@ fun drawWorldNodeDynamic(
         node.kind == NodeKind.SUPPLY_CHEST -> {
             if (sin(time * 3.5f + node.x.toFloat()) > 0.55f) {
                 drawRectI(canvas, sx + 3f, sy - 16f, 2f, 2f, "#e2e8f0")
+            }
+        }
+        node.kind == NodeKind.DICE_TABLE -> {
+            val flicker = sin(time * 12f + node.x.toFloat()) * 1.1f
+            drawRectI(canvas, sx - 12f, sy - 25f - flicker * 0.4f, 3f, 4f, "#f59e0b")
+            drawRectI(canvas, sx - 11.5f, sy - 26f - flicker * 0.6f, 2f, 2.5f, "#fef08a")
+            if (sin(time * 4.5f + node.y.toFloat()) > 0.55f) {
+                drawRectI(canvas, sx - 5f, sy - 21f, 2f, 2f, "#ffffff")
             }
         }
         node.kind == NodeKind.DUNGEON_LEVER -> {
@@ -1222,6 +1359,59 @@ fun drawWorldNodeDynamic(
                 drawRectI(canvas, fx, fy, 2f, 2f, "#fef08a")
             }
         }
+        node.kind == NodeKind.RIFT_OBELISK -> {
+            val pulse = 0.55f + 0.45f * sin(time * 4.5f + node.x.toFloat())
+            val hoverY = sin(time * 3.1f + node.y.toFloat()) * 3f
+            val violet = argbWithAlpha(parseHexColor("#c084fc"), pulse)
+            val cyan = argbWithAlpha(parseHexColor("#38bdf8"), 0.5f + 0.5f * cos(time * 3.8f))
+            // Glowing rune strip
+            drawRectColorI(canvas, sx - 1f, sy - 32f, 2f, 17f, violet)
+            // Levitating Astral Prism at apex
+            drawRectColorI(canvas, sx - 3f, sy - 54f + hoverY, 6f, 8f, cyan)
+            drawRectColorI(canvas, sx - 1f, sy - 56f + hoverY, 2f, 12f, argbWithAlpha(Color.WHITE, pulse))
+            val orbX = sx + cos(time * 3.4f) * 9f
+            val orbY = sy - 46f + sin(time * 3.4f) * 3f
+            drawRectColorI(canvas, orbX - 1.5f, orbY - 1.5f, 3f, 3f, violet)
+        }
+        node.kind == NodeKind.ARENA_TOTEM -> {
+            val flicker = sin(time * 13f + node.x.toFloat()) * 1.8f
+            drawRectI(canvas, sx - 5f, sy - 29f, 10f, 6f, "#dc2626")
+            drawRectI(canvas, sx - 4f, sy - 33f - flicker * 0.45f, 8f, 7f, "#f97316")
+            drawRectI(canvas, sx - 2f, sy - 34f - flicker * 0.7f, 4f, 5f, "#fde047")
+        }
+        node.kind == NodeKind.FESTIVAL_SHRINE -> {
+            val particleHex = when (PixelRenderState.currentSeason) {
+                Season.SPRING -> "#fbcfe8"
+                Season.SUMMER -> "#fef08a"
+                Season.AUTUMN -> "#fb923c"
+                Season.WINTER -> "#e0f2fe"
+            }
+            val glow = 0.55f + 0.45f * sin(time * 4.2f)
+            drawRectColorI(canvas, sx - 2f, sy - 22f, 4f, 4f, argbWithAlpha(parseHexColor(particleHex), glow))
+            // Swaying lanterns under eaves
+            val sway = sin(time * 2.8f) * 1.4f
+            drawRectI(canvas, sx - 13f + sway, sy - 29f, 3f, 4f, "#fbbf24")
+            drawRectI(canvas, sx + 10f + sway, sy - 29f, 3f, 4f, "#fbbf24")
+            val fall = (time * 9f) % 18f
+            drawRectColorI(canvas, sx - 8f + sin(time * 2f) * 4f, sy - 38f + fall, 2f, 2f, parseHexColor(particleHex))
+            drawRectColorI(canvas, sx + 7f + cos(time * 2.3f) * 4f, sy - 34f + ((fall + 9f) % 18f), 2f, 2f, parseHexColor(particleHex))
+        }
+        node.kind == NodeKind.HOMESTEAD_DEED_SIGN -> {
+            val flicker = 0.65f + 0.35f * sin(time * 8f)
+            drawRectColorI(canvas, sx + 10f, sy - 24f, 3f, 4f, argbWithAlpha(parseHexColor("#fbbf24"), flicker))
+            drawRectColorI(canvas, sx + 10.5f, sy - 23f, 2f, 2f, argbWithAlpha(parseHexColor("#fef08a"), flicker))
+        }
+        node.kind == NodeKind.HOMESTEAD_TROPHY_RACK -> {
+            if (sin(time * 3.8f + node.x.toFloat()) > 0.35f) {
+                drawRectI(canvas, sx - 1f, sy - 24f, 2f, 2f, "#fef08a")
+                drawRectI(canvas, sx + 7f, sy - 22f, 2f, 2f, "#ffffff")
+            }
+        }
+        node.kind == NodeKind.CARAVAN_WAGON -> {
+            val flicker = 0.65f + 0.35f * sin(time * 10f + node.x.toFloat())
+            drawRectColorI(canvas, sx + 13f, sy - 21f, 4f, 5f, argbWithAlpha(parseHexColor("#f59e0b"), flicker))
+            drawRectColorI(canvas, sx + 14f, sy - 20f, 2f, 3f, argbWithAlpha(parseHexColor("#fef08a"), flicker))
+        }
         else -> drawInteriorDecorDynamic(canvas, node, sx, sy, time)
     }
 
@@ -1299,7 +1489,16 @@ private val BUILDING_THEMES: Map<BuildingKind, BuildingTheme> = mapOf(
     BuildingKind.STONE_RUIN to BuildingTheme("#7d8278", "#5a5e56", "#363832", "#4d544c", "#5e665c", "#3b403a", "#282b27", "#84cc16", "#bef264"),
     BuildingKind.HERMIT_SHACK to BuildingTheme("#9c8870", "#736451", "#3d2817", "#5e4630", "#75583d", "#453322", "#2e2116", "#d97706", "#fbbf24"),
     BuildingKind.WOODLAND_HUT to BuildingTheme("#8c7d65", "#665a48", "#332517", "#2e4f38", "#3d6649", "#223b29", "#16261b", "#ca8a04", "#fde047"),
+    BuildingKind.MANOR to BuildingTheme("#d6ccba", "#a39885", "#472f1d", "#273b59", "#37527a", "#1e2e47", "#141f30", "#fbbf24", "#fef08a"),
 )
+
+private fun shadeHexColor(hex: String, factor: Float): String {
+    val c = parseHexColor(hex)
+    val r = (Color.red(c) * factor).roundToInt().coerceIn(0, 255)
+    val g = (Color.green(c) * factor).roundToInt().coerceIn(0, 255)
+    val b = (Color.blue(c) * factor).roundToInt().coerceIn(0, 255)
+    return String.format("#%02x%02x%02x", r, g, b)
+}
 
 enum class BuildingDrawMode { STATIC, OVERLAY, FULL }
 
@@ -1324,9 +1523,22 @@ fun drawOverworldBuilding(
         return pxVal to pyVal
     }
 
+    val isHomestead = b.id == "bldg_homestead"
+    val hTier = if (isHomestead) PixelRenderState.homesteadTier else 2
+
     if (mode == BuildingDrawMode.OVERLAY) {
-        val ridgeZ = 41f + 24f
-        if (b.kind == BuildingKind.SMITHY || b.kind == BuildingKind.APOTHECARY || b.kind == BuildingKind.CALDERA_HUT || b.kind == BuildingKind.TAVERN || b.kind == BuildingKind.COTTAGE || b.kind == BuildingKind.HERMIT_SHACK || b.kind == BuildingKind.WOODLAND_HUT) {
+        val ridgeZ = when {
+            isHomestead && hTier == 0 -> 14f
+            isHomestead && hTier == 1 -> 34f
+            isHomestead && hTier >= 3 -> 74f
+            else -> 41f + 24f
+        }
+        val showSmoke = if (isHomestead) {
+            hTier >= 2
+        } else {
+            b.kind == BuildingKind.SMITHY || b.kind == BuildingKind.APOTHECARY || b.kind == BuildingKind.CALDERA_HUT || b.kind == BuildingKind.TAVERN || b.kind == BuildingKind.COTTAGE || b.kind == BuildingKind.HERMIT_SHACK || b.kind == BuildingKind.WOODLAND_HUT || b.kind == BuildingKind.MANOR
+        }
+        if (showSmoke) {
             val chTopZ = ridgeZ + 12f
             val smokeRise = ((time * 12f) % 14f).roundToInt().toFloat()
             val smokeOrigin = isoPt(0.58, -0.35, chTopZ + 3f)
@@ -1340,10 +1552,88 @@ fun drawOverworldBuilding(
         return
     }
 
-    val shN = isoPt(-1.55, -1.55)
-    val shE = isoPt(1.65, -1.55)
-    val shS = isoPt(1.65, 1.65)
-    val shW = isoPt(-1.55, 1.65)
+    // Custom Tier 0 (Staked Plot) & Tier 1 (Customizable Camp) rendering for Player Homestead
+    if (isHomestead && hTier == 0) {
+        // Survey stakes marking the claimable camp corner plot
+        val corners = listOf(isoPt(-1.1, -1.1), isoPt(1.1, -1.1), isoPt(1.1, 1.1), isoPt(-1.1, 1.1))
+        PixelPaints.stroke.color = Color.argb(160, 217, 119, 6)
+        PixelPaints.stroke.strokeWidth = 1.5f
+        for (i in corners.indices) {
+            val a = corners[i]
+            val cPt = corners[(i + 1) % corners.size]
+            canvas.drawLine(a.first, a.second - 6f, cPt.first, cPt.second - 6f, PixelPaints.stroke)
+        }
+        for (pt in corners) {
+            drawRectI(canvas, pt.first - 2f, pt.second - 11f, 4f, 12f, "#7c4a24")
+            drawRectI(canvas, pt.first - 2f, pt.second - 12f, 4f, 3f, "#fbbf24")
+        }
+        // Rolled canvas & supply crate at plot center
+        drawEllipseFill(canvas, sx, sy + 2f, 14f, 6f, Color.argb(80, 0, 0, 0))
+        drawRectI(canvas, sx - 9f, sy - 6f, 14f, 7f, "#c7b28a")
+        drawRectI(canvas, sx - 7f, sy - 7f, 10f, 3f, "#e7dec8")
+        drawRectI(canvas, sx + 4f, sy - 8f, 8f, 8f, "#854d0e")
+        val labelPt = isoPt(0.0, 0.0, 22f)
+        drawCachedLabel(canvas, "Homestead Plot (60g / Craft)", labelPt.first, labelPt.second, "#fde68a", 10f, true, "#0f1115")
+        return
+    }
+
+    if (isHomestead && hTier == 1) {
+        val primary = PixelRenderState.homesteadPrimaryColor
+        val primaryMid = shadeHexColor(primary, 0.82f)
+        val primaryDark = shadeHexColor(primary, 0.62f)
+        val accent = PixelRenderState.homesteadAccentColor
+        drawEllipseFill(canvas, sx, sy + 4f, 27f, 12f, Color.argb(102, 0, 0, 0))
+        // Timber guy-stakes
+        drawRectI(canvas, sx - 26f, sy + 1f, 3f, 6f, "#5c3419")
+        drawRectI(canvas, sx + 23f, sy + 1f, 3f, 6f, "#5c3419")
+        when (PixelRenderState.campStyle) {
+            CampStyle.LEAN_TO -> {
+                // Wooden A-frame poles + angled waxed tarp shelter
+                drawRectI(canvas, sx - 20f, sy - 20f, 3f, 24f, "#5c3419")
+                drawRectI(canvas, sx + 17f, sy - 20f, 3f, 24f, "#5c3419")
+                drawRectI(canvas, sx - 21f, sy - 22f, 42f, 4f, "#7c4a24")
+                drawRectI(canvas, sx - 20f, sy - 18f, 40f, 10f, primary)
+                drawRectI(canvas, sx - 18f, sy - 10f, 36f, 10f, primaryMid)
+                drawRectI(canvas, sx - 20f, sy - 20f, 40f, 3f, accent)
+                drawRectI(canvas, sx - 11f, sy - 7f, 22f, 9f, "#1c1510")
+                drawRectI(canvas, sx - 8f, sy - 3f, 16f, 5f, "#d97706")
+            }
+            CampStyle.PAVILION -> {
+                // High peaked festive pavilion tent with decorative pennant & rolled door
+                drawRectI(canvas, sx - 22f, sy - 14f, 44f, 18f, primaryDark)
+                drawRectI(canvas, sx - 20f, sy - 22f, 40f, 11f, primaryMid)
+                drawRectI(canvas, sx - 15f, sy - 29f, 30f, 9f, primary)
+                drawRectI(canvas, sx - 8f, sy - 35f, 16f, 7f, primary)
+                drawRectI(canvas, sx - 22f, sy - 16f, 44f, 3f, accent)
+                drawRectI(canvas, sx - 1f, sy - 42f, 2f, 44f, "#7c4a24")
+                drawRectI(canvas, sx + 1f, sy - 41f, 8f, 5f, accent)
+                drawRectI(canvas, sx - 8f, sy - 16f, 16f, 20f, "#1c1510")
+                drawRectI(canvas, sx - 11f, sy - 15f, 4f, 18f, accent)
+                drawRectI(canvas, sx + 7f, sy - 15f, 4f, 18f, accent)
+            }
+            CampStyle.RIDGE_TENT -> {
+                // Reinforced ridgepole shelter with wide awning & striped trim
+                drawRectI(canvas, sx - 23f, sy - 13f, 46f, 17f, primaryDark)
+                drawRectI(canvas, sx - 20f, sy - 21f, 40f, 10f, primaryMid)
+                drawRectI(canvas, sx - 15f, sy - 27f, 30f, 7f, primary)
+                drawRectI(canvas, sx - 16f, sy - 29f, 32f, 3f, "#6b4423")
+                drawRectI(canvas, sx - 23f, sy + 1f, 46f, 3f, accent)
+                drawRectI(canvas, sx - 9f, sy - 16f, 18f, 20f, "#1c1510")
+                drawRectI(canvas, sx - 6f, sy - 21f, 12f, 6f, "#291f17")
+                drawRectI(canvas, sx - 7f, sy - 5f, 14f, 7f, "#92400e")
+                drawRectI(canvas, sx - 5f, sy - 5f, 10f, 3f, accent)
+            }
+        }
+        val labelPt = isoPt(0.0, 0.0, 44f)
+        drawCachedLabel(canvas, "Wayfarer Camp", labelPt.first, labelPt.second, "#f5e6c4", 10f, true, "#0f1115")
+        return
+    }
+
+    val shScale = if (isHomestead && hTier >= 3) 1.15 else 1.0
+    val shN = isoPt(-1.55 * shScale, -1.55 * shScale)
+    val shE = isoPt(1.65 * shScale, -1.55 * shScale)
+    val shS = isoPt(1.65 * shScale, 1.65 * shScale)
+    val shW = isoPt(-1.55 * shScale, 1.65 * shScale)
     val shAlpha = minOf(0.92f, 0.36f * PixelRenderState.shadowFactor)
     val pth = PixelPaints.path
     pth.reset()
@@ -1355,7 +1645,26 @@ fun drawOverworldBuilding(
     PixelPaints.fill.color = Color.argb((shAlpha * 255f).roundToInt().coerceIn(0, 255), 0, 0, 0)
     canvas.drawPath(pth, PixelPaints.fill)
 
-    val th = BUILDING_THEMES.getValue(b.kind)
+    val th = if (isHomestead) {
+        val mat = PixelRenderState.houseMaterial
+        val wallBase = PixelRenderState.homesteadPrimaryColor
+        val roofBase = PixelRenderState.homesteadRoofColor
+        val trimCol = PixelRenderState.homesteadAccentColor
+        val winGlow = if (mat == HouseMaterial.MITHRIL_OBSIDIAN) "#38bdf8" else "#fde047"
+        BuildingTheme(
+            wallL = shadeHexColor(wallBase, 1.0f),
+            wallR = shadeHexColor(wallBase, 0.76f),
+            timber = mat.timberTrimHex,
+            roofTop = shadeHexColor(roofBase, 0.92f),
+            roofHi = shadeHexColor(roofBase, 1.08f),
+            roofSide = shadeHexColor(roofBase, 0.78f),
+            roofDark = shadeHexColor(roofBase, 0.56f),
+            trim = trimCol,
+            win = winGlow,
+        )
+    } else {
+        BUILDING_THEMES.getValue(b.kind)
+    }
 
     fun fillQuad(
         a: Pair<Float, Float>,
@@ -1395,8 +1704,9 @@ fun drawOverworldBuilding(
     fillQuad(isoPt(-0.36, 1.42, 3f), isoPt(0.36, 1.42, 3f), isoPt(0.36, 1.78, 0f), isoPt(-0.36, 1.78, 0f), "#646b7a", "#2d313a")
 
     // Stone Foundation Plinth
-    val pH = 7f
-    val pExt = 1.42
+    val isManor = isHomestead && hTier >= 3
+    val pH = if (isManor) 9f else 7f
+    val pExt = if (isManor) 1.56 else 1.42
     val pTopMM = isoPt(-pExt, -pExt, pH)
     val pTopPM = isoPt(pExt, -pExt, pH)
     val pTopPP = isoPt(pExt, pExt, pH)
@@ -1415,9 +1725,9 @@ fun drawOverworldBuilding(
     }
 
     // Isometric Timber-Framed Walls
-    val wExt = 1.3
+    val wExt = if (isManor) 1.44 else 1.3
     val wallBaseZ = pH
-    val wallTopZ = pH + 34f
+    val wallTopZ = pH + if (isManor) 38f else 34f
     val winCol = if (darkness > 0.1f) th.win else "#28303d"
     val winAlpha = if (darkness > 0.1f) 0.78f + sin(time * 4f + b.overworldX.toFloat()) * 0.12f else 1f
 
@@ -1459,9 +1769,9 @@ fun drawOverworldBuilding(
     drawWallPanel(-1, 0, false)
 
     // Pitched Hipped Roof
-    val rExt = 1.46
+    val rExt = if (isManor) 1.62 else 1.46
     val eaveZ = wallTopZ - 1f
-    val ridgeZ = wallTopZ + 24f
+    val ridgeZ = wallTopZ + if (isManor) 28f else 24f
 
     val rMM = isoPt(-rExt, -rExt, eaveZ)
     val rPM = isoPt(rExt, -rExt, eaveZ)
@@ -1533,7 +1843,7 @@ fun drawOverworldBuilding(
     canvas.drawLine(ridgeW.first, ridgeW.second, ridgeE.first, ridgeE.second, PixelPaints.stroke)
 
     // Chimney / Spirelet
-    if (b.kind == BuildingKind.SMITHY || b.kind == BuildingKind.APOTHECARY || b.kind == BuildingKind.CALDERA_HUT || b.kind == BuildingKind.TAVERN || b.kind == BuildingKind.COTTAGE || b.kind == BuildingKind.HERMIT_SHACK || b.kind == BuildingKind.WOODLAND_HUT) {
+    if (b.kind == BuildingKind.SMITHY || b.kind == BuildingKind.APOTHECARY || b.kind == BuildingKind.CALDERA_HUT || b.kind == BuildingKind.TAVERN || b.kind == BuildingKind.COTTAGE || b.kind == BuildingKind.HERMIT_SHACK || b.kind == BuildingKind.WOODLAND_HUT || b.kind == BuildingKind.MANOR) {
         val chBaseZ = ridgeZ - 6f
         val chTopZ = ridgeZ + 12f
         val x0 = 0.42
@@ -1554,6 +1864,12 @@ fun drawOverworldBuilding(
         for ((n, tops, bots) in chFaces) {
             val vis = faceVis(n.first, n.second) ?: continue
             fillQuad(tops.first, tops.second, bots.first, bots.second, if (vis == "left") "#3d424d" else "#2d313a")
+        }
+        if (isManor) {
+            val spBase = isoPt(0.0, 0.0, ridgeZ)
+            PixelPaints.fill.color = parseHexColor(th.trim)
+            canvas.drawRect(spBase.first - 5f, spBase.second - 6f, spBase.first + 5f, spBase.second, PixelPaints.fill)
+            canvas.drawRect(spBase.first - 2f, spBase.second - 13f, spBase.first + 2f, spBase.second - 5f, PixelPaints.fill)
         }
         if (mode == BuildingDrawMode.FULL) {
             val smokeRise = ((time * 12f) % 14f).roundToInt().toFloat()
@@ -1827,6 +2143,8 @@ fun getChunkObjectsBitmap(
             if (b.discovered) sb.append('d').append(b.id)
         }
     }
+    sb.append("|s:").append(PixelRenderState.currentSeason.wire)
+        .append("|h:").append(PixelRenderState.homesteadRenderKey)
     val stateKey = sb.toString()
     if (chunk.objectsStateKey == stateKey) {
         return chunk.objectsBitmap
