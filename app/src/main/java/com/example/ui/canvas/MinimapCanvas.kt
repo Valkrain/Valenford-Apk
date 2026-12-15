@@ -128,6 +128,7 @@ fun MinimapCanvas(
                         npc.provoked -> "#ef4444"
                         getNpcAlignment(npc) == Alignment.EVIL -> "#fb923c"
                         npc.role == NpcRole.HEALER -> "#34d399"
+                        npc.role == NpcRole.FENCE -> "#a855f7"
                         else -> "#38bdf8"
                     }
                     PixelPaints.fill.color = parseHexColor(hex)
@@ -280,6 +281,7 @@ fun MinimapCanvas(
                             npc.provoked -> "#ef4444"
                             getNpcAlignment(npc) == Alignment.EVIL -> "#fb923c"
                             npc.role == NpcRole.HEALER -> "#34d399"
+                            npc.role == NpcRole.FENCE -> "#a855f7"
                             else -> "#38bdf8"
                         }
                         PixelPaints.fill.color = parseHexColor(hex)

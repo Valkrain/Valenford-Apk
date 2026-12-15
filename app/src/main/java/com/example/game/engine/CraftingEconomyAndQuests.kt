@@ -40,6 +40,9 @@ fun getEffectiveBuyPrice(session: GameWorldSession, item: GameItem, merchantId: 
     val miraDiscount = if (merchantId == "npc_mira" && miraQuest?.branch == "sold_to_mira") -0.15 else 0.0
     val mercDisc = min(0.24, mercantile * 0.0024)
     val mult = (sd + evtMod + repPerks.buyPriceModifier + miraDiscount - mercDisc - deedBonus.bonusTradeDiscountPct).coerceIn(0.45, 2.35)
+    if (item.templateId == HOMESTEAD_DEED_TEMPLATE_ID) {
+        return max(HOMESTEAD_DEED_MIN_GOLD_PRICE, (HOMESTEAD_DEED_BASE_CHARTER_GOLD * mult).roundToInt())
+    }
     return max(1, (item.baseValue * 1.4 * mult).roundToInt())
 }
 
@@ -55,8 +58,22 @@ fun getEffectiveSellPrice(session: GameWorldSession, item: GameItem, merchantId:
     val mercBonus = min(0.32, mercantile * 0.0032)
     val miraQuest = session.quests.firstOrNull { it.id == "mayors_ledger" }
     val miraBonus = if (merchantId == "npc_mira" && miraQuest?.branch == "sold_to_mira") 0.12 else 0.0
-    val mult = (sd + evtMod + repPerks.sellPriceModifier + mercBonus + miraBonus + deedBonus.bonusTradeDiscountPct).coerceIn(0.40, 2.25)
-    return max(1, (item.baseValue * 0.65 * mult).roundToInt())
+    val isFence = isFenceMerchantId(session, merchantId)
+    val fenceBonus = if (isFence) min(0.24, (p.skills[SkillId.SUBTERFUGE] ?: 0.0) * 0.0024) else 0.0
+    val mult = (sd + evtMod + repPerks.sellPriceModifier + mercBonus + miraBonus + fenceBonus + deedBonus.bonusTradeDiscountPct).coerceIn(0.40, 2.35)
+    if (item.templateId == HOMESTEAD_DEED_TEMPLATE_ID) {
+        return min(2_500, max(500, (item.baseValue * 0.65 * mult).roundToInt()))
+    }
+    val baseRate = if (isFence && item.isStolen) 0.58 else 0.65
+    return max(1, (item.baseValue * baseRate * mult).roundToInt())
+}
+
+fun isFenceMerchantId(session: GameWorldSession, merchantId: String?): Boolean {
+    if (merchantId == null) return false
+    if (merchantId == "npc_vex_fence" || merchantId == "npc_mirek_fence") return true
+    return session.world.values.any { z ->
+        z.npcs.any { it.id == merchantId && (it.role == NpcRole.FENCE || it.opensMarket == MarketKind.BLACK_MARKET_FENCE) }
+    }
 }
 
 fun handleSmelt(session: GameWorldSession, recipeId: String, nearAnvilOrBank: Boolean, callbacks: SimulationCallbacks? = null): Boolean {
@@ -391,6 +408,22 @@ fun handleUseItemFromPack(session: GameWorldSession, item: GameItem, callbacks: 
             if (performSurveySpyglass(session, isChartItem = true, callbacks = callbacks)) {
                 consumeInventoryQty(p, item.templateId, 1)
             }
+            return
+        }
+        HOMESTEAD_DEED_TEMPLATE_ID -> {
+            beginHomesteadPlacementMode(
+                session = session,
+                isRelocation = hasPlacedHomestead(p),
+                usesGoldRelocationFee = false,
+            )
+            return
+        }
+        SMOKE_PELLET_TEMPLATE_ID -> {
+            useSmokePellet(session, callbacks)
+            return
+        }
+        FORGED_WRIT_TEMPLATE_ID -> {
+            useForgedWatchWrit(session, callbacks)
             return
         }
         "sunken_crate", "sunken_lockbox", "sunken_sea_chest", "sunken_abyssal_coffer" -> {
@@ -752,6 +785,12 @@ fun handleSellMarket(
         setStatus(session, "Unlock ${item.name} before selling.")
         return false
     }
+    val isFence = isFenceMerchantId(session, merchantId)
+    if (item.isStolen && !isFence) {
+        sfx.click()
+        setStatus(session, "Lawful merchants refuse stolen ${item.name}! Sell or launder it through a Shadow Fence.")
+        return false
+    }
     val sellQty = min(qty, item.quantity)
     if (sellQty <= 0) return false
     val unitPrice = getEffectiveSellPrice(session, item, merchantId)
@@ -765,23 +804,28 @@ fun handleSellMarket(
     p.gold += total
     session.economy.supplyDemand[item.templateId] = ((session.economy.supplyDemand[item.templateId] ?: 1.0) - 0.025 * sellQty).coerceAtLeast(0.6)
     gainSkill(session, SkillId.MERCANTILE, 0.3 + sellQty * 0.05, null, callbacks)
+    if (isFence && item.isStolen) {
+        gainSkill(session, SkillId.SUBTERFUGE, 0.35 + sellQty * 0.08, null, callbacks)
+    }
     sfx.coin()
-    setStatus(session, "Sold ${sellQty}x ${item.name} for +${total}g.")
+    setStatus(session, if (isFence && item.isStolen) "Fenced ${sellQty}x ${item.name} for +${total}g." else "Sold ${sellQty}x ${item.name} for +${total}g.")
     return true
 }
 
 fun handleSellMarketBatch(
     session: GameWorldSession,
-    filter: String, // "fish" | "standard_gear" | "junk"
+    filter: String, // "fish" | "standard_gear" | "junk" | "stolen"
     merchantId: String?,
     callbacks: SimulationCallbacks? = null,
 ): Int {
     val p = session.player
+    val isFence = isFenceMerchantId(session, merchantId)
     val candidates = p.inventory.filter { it ->
-        !it.locked && !it.isUnidentified && when (filter) {
+        !it.locked && !it.isUnidentified && (isFence || !it.isStolen) && when (filter) {
             "fish" -> it.templateId.startsWith("fish_")
             "trash" -> isFishingTrash(it.templateId)
             "curios" -> isSunkenCurio(it.templateId)
+            "stolen" -> it.isStolen
             "standard_gear" -> it.category == ItemCategory.EQUIPMENT && (it.quality == QualityTier.STANDARD || it.quality == null)
             else -> false
         }

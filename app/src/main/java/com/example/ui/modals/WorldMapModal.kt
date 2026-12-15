@@ -186,6 +186,7 @@ fun WorldMapModal(
                         val sum = uiState.realmSummaries.firstOrNull { it.zoneId == bId }
                         val badgeStr = buildString {
                             if (bId == uiState.currentZone) append("HERE · ")
+                            if (bId == uiState.homesteadZone) append("HOME · ")
                             append("${sum?.completionPct ?: 0}%")
                         }
                         RpgTabPill(
@@ -422,7 +423,10 @@ fun WorldMapModal(
                                                 val isDisc = b.discovered || b.id in player.discoveredStructures
                                                 val isRumorLead = b.isMinorSite && !isDisc
                                                 val c = toPt(b.overworldX.toDouble(), b.overworldY.toDouble())
-                                                if (isRumorLead) {
+                                                if (b.id == "bldg_homestead") {
+                                                    drawCircle(RpgColors.EmeraldLight, radius = 8f, center = c, style = Stroke(2.2f))
+                                                    drawRect(RpgColors.Gold, topLeft = Offset(c.x - 4.5f, c.y - 4.5f), size = Size(9f, 9f))
+                                                } else if (isRumorLead) {
                                                     drawCircle(RpgColors.Orange, radius = 5.5f, center = c, style = Stroke(2f))
                                                     drawRect(RpgColors.Gold, topLeft = Offset(c.x - 2.5f, c.y - 2.5f), size = Size(5f, 5f))
                                                 } else {

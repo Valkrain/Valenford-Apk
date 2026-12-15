@@ -700,12 +700,28 @@ fun drawNPC(
         canvas.drawRect(bx, by, bx + (frac * bw).roundToInt(), by + 4f, PixelPaints.fill)
     }
 
-    if (npc.role == NpcRole.HEALER && !npc.provoked) {
+    if (npc.provoked) {
+        drawCachedLabel(
+            canvas,
+            "!",
+            sx,
+            sy - (if (showHpBar) 66f else 58f),
+            "#ef4444",
+            15f,
+            true,
+        )
+    } else if (npc.role == NpcRole.HEALER) {
         PixelPaints.fill.color = parseHexColor("#34d399")
         val off = if (showHpBar) 70f else 62f
         canvas.drawRect((sx - 1f).roundToInt().toFloat(), (sy - off).roundToInt().toFloat(), (sx + 1f).roundToInt().toFloat(), (sy - off + 8f).roundToInt().toFloat(), PixelPaints.fill)
         canvas.drawRect((sx - 4f).roundToInt().toFloat(), (sy - (off - 3f)).roundToInt().toFloat(), (sx + 4f).roundToInt().toFloat(), (sy - (off - 5f)).roundToInt().toFloat(), PixelPaints.fill)
-    } else if (hasQuestMarker && !npc.provoked) {
+    } else if (npc.role == NpcRole.FENCE) {
+        val off = if (showHpBar) 66f else 58f
+        PixelPaints.fill.color = parseHexColor("#a855f7")
+        canvas.drawRect((sx - 3f).roundToInt().toFloat(), (sy - off).roundToInt().toFloat(), (sx + 3f).roundToInt().toFloat(), (sy - off + 6f).roundToInt().toFloat(), PixelPaints.fill)
+        PixelPaints.fill.color = parseHexColor("#e9d5ff")
+        canvas.drawRect((sx - 1f).roundToInt().toFloat(), (sy - off + 2f).roundToInt().toFloat(), (sx + 1f).roundToInt().toFloat(), (sy - off + 4f).roundToInt().toFloat(), PixelPaints.fill)
+    } else if (hasQuestMarker) {
         drawCachedLabel(
             canvas,
             "!",

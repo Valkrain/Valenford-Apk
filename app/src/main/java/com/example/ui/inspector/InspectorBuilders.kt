@@ -37,6 +37,9 @@ fun buildItemDetail(
     item.slot?.let { s ->
         badges += DetailBadge("Slot: ${s.wire.uppercase()}", "#E5B94C")
     }
+    if (item.isStolen) {
+        badges += DetailBadge("STOLEN", "#EF4444")
+    }
     if (item.locked) {
         badges += DetailBadge("Locked", "#E5B94C")
     }
@@ -90,6 +93,9 @@ fun buildItemDetail(
         val durStr = item.buffDurationSec?.let { " (${it}s)" } ?: ""
         val descStr = item.buffSummary?.takeIf { it.isNotBlank() }?.let { " — $it" } ?: ""
         statRows += DetailRow("Timed Buff", "${item.buffLabel}$durStr$descStr", DetailTone.MAGIC)
+    }
+    if (item.isStolen) {
+        statRows += DetailRow("Ownership", "STOLEN — refused by lawful shops; sell or launder at a Black-Market Fence", DetailTone.DANGER)
     }
     statRows += extraRows
 
@@ -647,18 +653,35 @@ fun buildSkillDetail(
             if (isTracked) add(DetailBadge("Tracked on HUD", "#34D399"))
         },
         paragraphs = listOf(skill.description),
-        sections = listOf(
-            DetailSection(
-                heading = "Current Mastery Bonuses",
-                rows = buildList {
-                    add(DetailRow("Active Bonuses", mastery, DetailTone.ACCENT))
-                    rank.next?.let { nxt ->
-                        add(DetailRow("Next Rank", "${nxt.title} at Lv ${nxt.min} (+${nxt.fameReward} Fame)", DetailTone.GOLD))
-                    } ?: add(DetailRow("Mastery Status", "Grandmaster Pinnacle Achieved", DetailTone.GOLD))
-                },
-            ),
-            DetailSection("Rank Progression Milestones", rows = rankRows),
-        ),
+        sections = buildList {
+            add(
+                DetailSection(
+                    heading = "Current Mastery Bonuses",
+                    rows = buildList {
+                        add(DetailRow("Active Bonuses", mastery, DetailTone.ACCENT))
+                        rank.next?.let { nxt ->
+                            add(DetailRow("Next Rank", "${nxt.title} at Lv ${nxt.min} (+${nxt.fameReward} Fame)", DetailTone.GOLD))
+                        } ?: add(DetailRow("Mastery Status", "Grandmaster Pinnacle Achieved", DetailTone.GOLD))
+                    },
+                ),
+            )
+            if (skill.id == SkillId.SUBTERFUGE) {
+                add(
+                    DetailSection(
+                        heading = "Subterfuge Abilities & Unlocks",
+                        rows = SUBTERFUGE_ABILITY_UNLOCKS.map { u ->
+                            val unlocked = level >= u.minSkill
+                            DetailRow(
+                                label = "Lv ${u.minSkill} · ${u.name}",
+                                value = u.summary,
+                                tone = if (unlocked) DetailTone.POSITIVE else DetailTone.NEUTRAL,
+                            )
+                        },
+                    ),
+                )
+            }
+            add(DetailSection("Rank Progression Milestones", rows = rankRows))
+        },
         actions = actions,
     )
 }

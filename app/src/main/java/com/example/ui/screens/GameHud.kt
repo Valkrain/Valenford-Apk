@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,6 +36,7 @@ import com.example.game.GameUiSnapshot
 import com.example.game.GameViewModel
 import com.example.game.data.*
 import com.example.game.engine.DungeonDelveHudInfo
+import com.example.game.engine.biomeName
 import com.example.game.engine.getDayPhaseInfo
 import com.example.game.model.*
 import com.example.game.world.BIOME_META
@@ -509,7 +511,50 @@ fun GameHudScreen(
                     )
                 }
 
-                // 9. Top-Center Dungeon Delve Strip, Boss / Elite Health & Phase Bar, Exposure & Gathering Streak Strip
+                // 8b. Live 2.5D Homestead Land Deed Survey & Placement Overlay
+                uiState.activeHomesteadPlacement?.let { placement ->
+                    HomesteadPlacementOverlay(
+                        placement = placement,
+                        onConfirm = { viewModel.confirmHomesteadPlacementAction() },
+                        onCancel = { viewModel.cancelHomesteadPlacementAction() },
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 4.dp, start = 8.dp, end = 8.dp),
+                    )
+                }
+
+                // 8c. Interactive Cutpurse Timing Minigame Overlay (Rich Pickpocket Targets)
+                uiState.activePickpocket?.let { ppSession ->
+                    CutpurseTimingOverlay(
+                        session = ppSession,
+                        onStrike = { viewModel.strikePickpocketAction() },
+                        onCancel = { viewModel.cancelPickpocketAction() },
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 4.dp, start = 8.dp, end = 8.dp),
+                    )
+                }
+
+                // 8d. Valenford Watch Guard Confrontation Overlay (Wanted Bounty Arrest)
+                uiState.activeWatchConfrontation?.let { conf ->
+                    WatchConfrontationOverlay(
+                        confrontation = conf,
+                        playerGold = uiState.gold,
+                        stolenItemCount = uiState.stolenItemCount,
+                        forgedWritCount = uiState.forgedWritCount,
+                        smokePelletCount = uiState.smokePelletCount,
+                        onPayAndSurrender = { viewModel.resolveWatchPayAction() },
+                        onUseForgedWrit = { viewModel.resolveWatchWritAction() },
+                        onSmokeVanish = { viewModel.resolveWatchFleeAction(useSmoke = true) },
+                        onFlee = { viewModel.resolveWatchFleeAction(useSmoke = false) },
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(horizontal = 10.dp),
+                    )
+                }
+
+                // 9. Top-Center Dungeon Delve Strip, Boss / Elite Health & Phase Bar, Stealth & Bounty Strip, Exposure & Gathering Streak Strip
+                val showStealthOrBounty = uiState.isSneaking || uiState.bountyGold > 0
                 val showExposureOrStreak = uiState.exposureWet >= 35.0 ||
                     uiState.exposureCold >= 35.0 ||
                     uiState.exposureHeat >= 35.0 ||
@@ -518,7 +563,7 @@ fun GameHudScreen(
                 val hasEndgameOrRoadside = uiState.activeArenaSession != null ||
                     uiState.activeRiftTrial != null ||
                     uiState.activeRoadsideEvent != null
-                if (uiState.dungeonDelve != null || uiState.activeBoss != null || hasEndgameOrRoadside || uiState.playerStatuses.isNotEmpty() || uiState.riposteReadySec > 0.0 || hasArtificeActive || showExposureOrStreak) {
+                if (showStealthOrBounty || uiState.dungeonDelve != null || uiState.activeBoss != null || hasEndgameOrRoadside || uiState.playerStatuses.isNotEmpty() || uiState.riposteReadySec > 0.0 || hasArtificeActive || showExposureOrStreak) {
                     Column(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
@@ -527,6 +572,18 @@ fun GameHudScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
+                        if (showStealthOrBounty) {
+                            StealthAndBountyStatusStrip(
+                                isSneaking = uiState.isSneaking,
+                                stealthVisibility = uiState.stealthVisibility,
+                                stealthEyeState = uiState.stealthEyeState,
+                                stealthSmokeTimerSec = uiState.stealthSmokeTimerSec,
+                                subterfugeLevel = viewModel.session.player.skills[SkillId.SUBTERFUGE] ?: 0.0,
+                                bountyGold = uiState.bountyGold,
+                                crimeHeat = uiState.crimeHeat,
+                                stolenItemCount = uiState.stolenItemCount,
+                            )
+                        }
                         uiState.activeArenaSession?.let { arena ->
                             val aliveCount = viewModel.session.world[BiomeId.VALENFORD]?.enemies
                                 ?.count { it.id in arena.waveEnemyIds && it.hp > 0.0 } ?: 0
@@ -634,7 +691,11 @@ fun GameHudScreen(
                         bowDrawing = uiState.bowDrawing,
                         bowDrawSec = uiState.bowDrawSec,
                         crossbowReloadSec = uiState.crossbowReloadSec,
+                        isSneaking = uiState.isSneaking,
+                        stealthEyeState = uiState.stealthEyeState,
+                        stealthSmokeTimerSec = uiState.stealthSmokeTimerSec,
                         onToggleBelt = { layoutController.toggleCombatBelt() },
+                        onToggleSneak = { viewModel.toggleSneakAction() },
                         onHoldAttack = { viewModel.setHoldingAttack(it) },
                         onUseTechnique = { viewModel.useWeaponTechnique() },
                         onCycleStance = { viewModel.cycleStance() },
@@ -707,7 +768,10 @@ private fun ContextualActionRow(
     val interactLabel = uiState.proximity.primaryInteractLabel
     val showFish = uiState.proximity.canFishHere && !uiState.isDead
     val showShrine = uiState.proximity.nearShrine != null && uiState.proximity.nearShrine.id.contains("grove", ignoreCase = true)
-    if (interactLabel.isNullOrBlank() && !showFish && !showShrine) return
+    val ppName = uiState.pickpocketCandidateName
+    val showPickpocket = !ppName.isNullOrBlank() && !uiState.isDead && uiState.activePickpocket == null
+    val showSmokePellet = uiState.smokePelletCount > 0 && !uiState.isDead && (uiState.isSneaking || uiState.bountyGold > 0 || uiState.activeBoss != null)
+    if (interactLabel.isNullOrBlank() && !showFish && !showShrine && !showPickpocket && !showSmokePellet) return
 
     Row(
         modifier = Modifier
@@ -723,6 +787,32 @@ private fun ContextualActionRow(
                 compact = true,
                 modifier = Modifier.testTag("hud_interact_button"),
                 leadingIcon = { Icon(Icons.Default.TouchApp, contentDescription = null, modifier = Modifier.size(17.dp)) },
+            )
+        }
+        if (showPickpocket && ppName != null) {
+            val shortName = ppName.split(" ").firstOrNull() ?: ppName
+            val ppLabel = if (uiState.pickpocketCandidateIsRich) {
+                "Cutpurse $shortName (${uiState.pickpocketSuccessOdds}%)"
+            } else {
+                "Pickpocket $shortName (${uiState.pickpocketSuccessOdds}%)"
+            }
+            RpgPrimaryButton(
+                text = ppLabel,
+                onClick = { viewModel.attemptPickpocketAction() },
+                compact = true,
+                accentColor = if (uiState.pickpocketCandidateIsRich) RpgColors.Gold else Color(0xFF6366F1),
+                modifier = Modifier.testTag("hud_pickpocket_button"),
+                leadingIcon = { Icon(Icons.Default.PanTool, contentDescription = null, modifier = Modifier.size(16.dp)) },
+            )
+        }
+        if (showSmokePellet) {
+            RpgOutlineButton(
+                text = "Smoke (${uiState.smokePelletCount})",
+                onClick = { viewModel.useSmokePelletAction() },
+                compact = true,
+                textColor = Color(0xFFA5B4FC),
+                borderColor = Color(0xFF6366F1).copy(alpha = 0.85f),
+                modifier = Modifier.testTag("hud_smoke_pellet_button"),
             )
         }
         if (showFish) {
@@ -2260,4 +2350,112 @@ private fun RoadsideEventHudStrip(
         }
     }
 }
+
+@Composable
+private fun HomesteadPlacementOverlay(
+    placement: HomesteadPlacementState,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    BackHandler { onCancel() }
+    val t = LocalUiTokens.current
+    val statusColor = if (placement.valid) RpgColors.EmeraldLight else RpgColors.HpBright
+    val borderColor = if (placement.valid) RpgColors.Gold else RpgColors.HpBright.copy(alpha = 0.85f)
+    val titleText = if (placement.isRelocation) "Relocate Homestead Plot" else "Survey Homestead Plot"
+    val confirmLabel = if (placement.isRelocation) "Relocate Here" else "Claim Plot"
+    val costLabel = if (placement.usesGoldRelocationFee) {
+        "Charter Fee: ${HOMESTEAD_RELOCATION_GOLD_FEE}g"
+    } else {
+        "Consumes 1 Homestead Deed"
+    }
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .widthIn(max = 420.dp)
+            .testTag("homestead_placement_overlay"),
+        shape = RoundedCornerShape(t.radiusLg),
+        color = t.modalBg.copy(alpha = 0.94f),
+        border = BorderStroke(1.5.dp, borderColor),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Home,
+                    contentDescription = titleText,
+                    tint = RpgColors.Gold,
+                    modifier = Modifier.size(18.dp),
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = t.formatTitle(titleText),
+                        color = t.textTitle,
+                        fontFamily = t.displayFontFamily(),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "${biomeName(placement.zoneId)} (${placement.centerX}, ${placement.centerY}) · $costLabel",
+                        color = t.textSecondary,
+                        fontFamily = JetBrainsMonoFamily,
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                RpgChipBadge(
+                    text = "${placement.clearTileCount}/${placement.requiredTileCount}",
+                    color = if (placement.clearTileCount >= placement.requiredTileCount) RpgColors.EmeraldLight else RpgColors.Orange,
+                )
+            }
+
+            Text(
+                text = placement.statusReason,
+                color = statusColor,
+                fontFamily = JakartaFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 11.5.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                RpgOutlineButton(
+                    text = "Cancel",
+                    compact = true,
+                    onClick = onCancel,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .testTag("homestead_place_cancel_button"),
+                )
+                RpgPrimaryButton(
+                    text = confirmLabel,
+                    compact = true,
+                    enabled = placement.valid,
+                    accentColor = RpgColors.Emerald,
+                    onClick = onConfirm,
+                    modifier = Modifier
+                        .weight(1.4f)
+                        .heightIn(min = 48.dp)
+                        .testTag("homestead_place_confirm_button"),
+                )
+            }
+        }
+    }
+}
+
 

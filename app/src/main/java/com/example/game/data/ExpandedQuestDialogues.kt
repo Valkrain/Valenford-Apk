@@ -623,6 +623,60 @@ private fun buildNewValenfordNpcTree(
                 ),
             )
         }
+
+        "npc_vex_fence" -> {
+            return mapOf(
+                "root" to DialogueNode(
+                    id = "root",
+                    speaker = "Vex \"Silkhand\" Corvus",
+                    text = "${atmos}Keep your voice low, $charName. Honest merchants won't touch hot goods marked STOLEN—but my shadow ledger buys every lifted pouch, scrubs ownership marks clean, and keeps Watch clerks looking the other way.",
+                    choices = listOf(
+                        DialogueChoice("How do stolen goods, laundering & Watch bribes work?", nextNodeId = "vex_rules"),
+                        DialogueChoice("Any pointers for training Subterfuge & Ambush strikes?", nextNodeId = "vex_tips"),
+                        DialogueChoice("I'll keep to the shadows."),
+                    ),
+                ),
+                "vex_rules" to DialogueNode(
+                    id = "vex_rules",
+                    speaker = "Vex \"Silkhand\" Corvus",
+                    text = "Open my Shadow Market tab to sell STOLEN goods outright, or pay a small laundering fee to wipe the stolen mark clean so you can keep or resell them anywhere. If Watchman Merrick has a bounty on your head, use my Bribe Watch Ledger button—cheaper than paying the Watch, and you keep every stolen treasure in your pack.",
+                    choices = listOf(DialogueChoice("Back.", nextNodeId = "root"), DialogueChoice("Good to know, Vex.")),
+                ),
+                "vex_tips" to DialogueNode(
+                    id = "vex_tips",
+                    speaker = "Vex \"Silkhand\" Corvus",
+                    text = "Toggle Sneak before approaching a mark—dusk, night, and light shadow-cloth keep your Stealth Eye closed while heavy plate clanks loud. Strike from stealth for a guaranteed Ambush Crit, lift rich targets via the Cutpurse timing sweep, and always keep Shadow Smoke Pellets on hand to vanish mid-fight!",
+                    choices = listOf(DialogueChoice("Back.", nextNodeId = "root"), DialogueChoice("See you in the dark.")),
+                ),
+            )
+        }
+
+        "npc_mirek_fence" -> {
+            return mapOf(
+                "root" to DialogueNode(
+                    id = "root",
+                    speaker = "Quartermaster Mirek",
+                    text = "Salt air hides a multitude of sins, $charName. Out here in Smuggler's Cove, no Valenford Watchman checks our manifests—bring me your hot cargo, buy fresh Smoke Pellets or Forged Writs, or let me square your Watch bounty off the books.",
+                    choices = listOf(
+                        DialogueChoice("What makes a Forged Watch Writ worth carrying?", nextNodeId = "mirek_writ"),
+                        DialogueChoice("How does Subterfuge mastery improve my cut?", nextNodeId = "mirek_mastery"),
+                        DialogueChoice("Fair tides, Mirek."),
+                    ),
+                ),
+                "mirek_writ" to DialogueNode(
+                    id = "mirek_writ",
+                    speaker = "Quartermaster Mirek",
+                    text = "Wave a Forged Watch Writ straight into a Guard's lantern when they try to collar you—or use it from your Pack—and it erases up to 250g of bounty heat on the spot without handing over a single stolen trinket!",
+                    choices = listOf(DialogueChoice("Back.", nextNodeId = "root"), DialogueChoice("Smart insurance.")),
+                ),
+                "mirek_mastery" to DialogueNode(
+                    id = "mirek_mastery",
+                    speaker = "Quartermaster Mirek",
+                    text = "Every level of Subterfuge sharpens Ambush crits, slows down the Cutpurse timing needle, and improves the price I pay for hot goods. Reach Master (Lv 90) and I'll halve my laundering fee and shave down Watch clerk bribes too!",
+                    choices = listOf(DialogueChoice("Back.", nextNodeId = "root"), DialogueChoice("I'll earn that cut.")),
+                ),
+            )
+        }
     }
     return null
 }

@@ -459,4 +459,4 @@ val FIELD_CRAFT_RECIPES: List<FieldCraftRecipeDef> = listOf(
         listOf(Triple("fey_dust", "Luminous Fey-Pollen", 1), Triple("spring_waterskin", "Spring Waterskin", 1), Triple("arcane_herb", "Moonleaf Herb", 1)),
         "Luminous archivist draught granting +55 MP, 65 Water & 8m Astral Clarity (+20% Spell DMG & +50% MP Regen).",
     ),
-) + SURVIVAL_CAMP_CRAFT_RECIPES + CRAFTING_SYNERGY_RECIPES + CARTOGRAPHY_FIELD_CRAFT_RECIPES
+) + SURVIVAL_CAMP_CRAFT_RECIPES + CRAFTING_SYNERGY_RECIPES + CARTOGRAPHY_FIELD_CRAFT_RECIPES + HOMESTEAD_FIELD_CRAFT_RECIPES + SUBTERFUGE_FIELD_CRAFT_RECIPES

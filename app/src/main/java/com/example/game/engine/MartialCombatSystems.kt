@@ -627,9 +627,18 @@ fun fireRangedShot(
         drawMult *
         riposteBonus
 
+    val wasHidden = isPlayerHiddenInStealth(session)
+    val subLv = (p.skills[SkillId.SUBTERFUGE] ?: 0.0).coerceIn(0.0, 100.0)
+    val stealthMult = if (wasHidden) computeAmbushMultiplier(subLv, false) else 1.0
     val critChance = 0.08 + (wep.critBonus ?: 0.0) + ammo.critBonus + stanceMods.critBonus + archSkill * 0.0025 + buffs.critBonus + augTotals.critBonus
-    val isCrit = isSweetSpot || riposteBonus > 1.0 || Random.nextDouble() < critChance
-    val finalDmg = if (isCrit) rawDmg * (if (isSweetSpot) 1.68 else 1.55) else rawDmg
+    val isCrit = wasHidden || isSweetSpot || riposteBonus > 1.0 || Random.nextDouble() < critChance
+    val finalDmg = (if (isCrit) rawDmg * (if (isSweetSpot) 1.68 else 1.55) else rawDmg) * (if (wasHidden) (stealthMult / 1.55).coerceAtLeast(1.12) else 1.0)
+    if (wasHidden) {
+        breakStealth(session)
+        gainSkill(session, SkillId.SUBTERFUGE, 0.95, null, callbacks)
+        spawnFloatingText(session, p.x, p.y - 1.45, "SHADOW SHOT!", "#c084fc", 1.45)
+        spawnParticles(session, p.x, p.y, "#a855f7", 10, 2.2)
+    }
 
     val (dirX, dirY) = resolveCombatAimVector(session, 12.0)
     val baseAngle = atan2(dirY, dirX)

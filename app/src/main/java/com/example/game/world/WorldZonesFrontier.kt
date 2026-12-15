@@ -175,7 +175,9 @@ internal fun generateCoastZone(rng: SeededRng): ZoneData {
         NPC("npc_mirella_coast", "Tide-Watch Mirella", role = NpcRole.SCOUT, x = 7.5, y = 6.5, homeX = 7.5, homeY = 6.5, patrolRadius = 1.3, facing = Direction.S, shirtColor = "#244b73", hairColor = "#3b2416", skinColor = "#e2b594", interiorId = "interior_coast_tower", zoneId = BiomeId.COAST),
         NPC("npc_healer_wandering_4", "Wandering Healer Bram", role = NpcRole.HEALER, x = 172.0, y = 168.0, homeX = 172.0, homeY = 168.0, patrolRadius = 5.0, facing = Direction.S, shirtColor = "#cbd5e1", hairColor = "#5c5552", skinColor = "#dfb08c", zoneId = BiomeId.COAST),
         NPC("npc_maris_fisher", "Fisherwoman Maris", role = NpcRole.ANGLER, x = 6.5, y = 4.5, homeX = 6.5, homeY = 4.5, patrolRadius = 1.1, facing = Direction.S, shirtColor = "#0284c7", hairColor = "#7c4722", skinColor = "#d9a47e", questId = "driftwood_tide_nets", interiorId = "interior_coast_fisher_hut", zoneId = BiomeId.COAST),
+        NPC("npc_mirek_fence", "Quartermaster Mirek", role = NpcRole.FENCE, x = 51.0, y = 253.0, homeX = 51.0, homeY = 253.0, patrolRadius = 1.1, facing = Direction.SE, shirtColor = "#1e1b4b", hairColor = "#475569", skinColor = "#c98e68", opensMarket = MarketKind.BLACK_MARKET_FENCE, zoneId = BiomeId.COAST),
     )
+    z.markOcc(51, 253)
 
     z.landmarks += listOf(
         Landmark("lm_harbor", "Sunlit Harbor Pier", 190, 274, 16, BiomeId.COAST),

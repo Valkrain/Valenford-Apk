@@ -102,13 +102,6 @@ internal fun generateValenfordZone(rng: SeededRng): ZoneData {
         interiorMap = createInteriorMap(13, 13, TileType.WOOD_FLOOR, null, BiomeId.VALENFORD),
         spawnX = 6.0, spawnY = 10.2, exitDoorX = 6.0, exitDoorY = 12.0, ambientRgb = Triple(144, 158, 166),
     ))
-    z.addBuilding(BuildingPortal(
-        id = "bldg_homestead", name = "Homestead Plot", subtitle = "Southeast Valenford Plot", kind = BuildingKind.COTTAGE,
-        interiorId = "interior_homestead", zoneId = BiomeId.VALENFORD, overworldX = 198, overworldY = 211, doorX = 198, doorY = 213,
-        interiorMap = createInteriorMap(13, 13, TileType.WOOD_FLOOR, TileType.CARPET, BiomeId.VALENFORD),
-        spawnX = 6.0, spawnY = 10.2, exitDoorX = 6.0, exitDoorY = 12.0, ambientRgb = Triple(168, 146, 120),
-        discovered = false,
-    ))
 
     z.addBuilding(BuildingPortal(
         id = "bldg_val_mill_ruin", name = "Silverwind Old Millhouse Ruins", subtitle = "Weathered Flour Mill",
@@ -135,10 +128,8 @@ internal fun generateValenfordZone(rng: SeededRng): ZoneData {
         isMinorSite = true, discoveryChronicleId = "chronicle_minor_val_leanto",
     ))
 
-    // Yards & path connections for Tavern, Homestead Plot, East Gate Proving Grounds, Tannery, Angler Shack & Minor Sites
+    // Yards & path connections for Tavern, East Gate Proving Grounds, Tannery, Angler Shack & Minor Sites
     for (y in 209..216) for (x in 179..188) if (tiles[y][x] != TileType.WALL) tiles[y][x] = TileType.COBBLE
-    for (y in 208..216) for (x in 194..202) if (tiles[y][x] != TileType.WALL) tiles[y][x] = TileType.GRASS
-    for (y in 212..214) for (x in 192..198) if (tiles[y][x] != TileType.WALL) { tiles[y][x] = TileType.COBBLE; z.markRoadTile(x, y) }
     for (y in 176..188) for (x in 222..236) {
         val isRim = y == 176 || y == 188 || x == 222 || x == 236
         tiles[y][x] = if (isRim) TileType.COBBLE else TileType.SAND
@@ -151,7 +142,6 @@ internal fun generateValenfordZone(rng: SeededRng): ZoneData {
     }
     carveWindingRoad(tiles, 189, 220, 162, 260, 1.7, roadMask = roadMask)
     for (y in 209..216) for (x in 178..187) z.markOcc(x, y)
-    for (y in 208..216) for (x in 194..202) z.markOcc(x, y)
     for (y in 180..188) for (x in 162..170) z.markOcc(x, y)
     for (y in 255..263) for (x in 158..166) z.markOcc(x, y)
     for ((mx, my) in listOf(116 to 246, 64 to 216, 284 to 274)) {
@@ -279,12 +269,14 @@ internal fun generateValenfordZone(rng: SeededRng): ZoneData {
         NPC("npc_aurelia_festival", "Steward Aurelia", role = NpcRole.FESTIVAL_STEWARD, x = 193.0, y = 194.0, homeX = 193.0, homeY = 194.0, patrolRadius = 1.1, facing = Direction.SW, shirtColor = "#be185d", hairColor = "#6b4226", skinColor = "#f2cbb0", opensMarket = MarketKind.FESTIVAL_STALL, zoneId = BiomeId.VALENFORD, nightInteriorId = "interior_tavern", nightX = 6.5, nightY = 8.0),
         NPC("npc_gareth_arena", "Arena Master Gareth", role = NpcRole.ARENA_MASTER, x = 221.0, y = 189.0, homeX = 221.0, homeY = 189.0, patrolRadius = 1.0, facing = Direction.S, shirtColor = "#7f1d1d", hairColor = "#3b2416", skinColor = "#dfb08c", zoneId = BiomeId.VALENFORD),
         NPC("npc_tomas_shepherd", "Old Shepherd Tomas", role = NpcRole.HERMIT, x = 6.5, y = 4.5, homeX = 6.5, homeY = 4.5, patrolRadius = 1.1, facing = Direction.S, shirtColor = "#78716c", hairColor = "#cbd5e1", skinColor = "#dfb08c", questId = "westfield_wolf_scare", interiorId = "interior_val_shepherd_shack", zoneId = BiomeId.VALENFORD),
+        NPC("npc_vex_fence", "Vex \"Silkhand\" Corvus", role = NpcRole.FENCE, x = 177.5, y = 212.5, homeX = 177.5, homeY = 212.5, patrolRadius = 1.0, facing = Direction.E, shirtColor = "#1e1b4b", hairColor = "#1f2937", skinColor = "#d9a47e", opensMarket = MarketKind.BLACK_MARKET_FENCE, zoneId = BiomeId.VALENFORD, nightInteriorId = "interior_tavern", nightX = 10.2, nightY = 8.8),
     )
     z.markOcc(189, 176)
     z.markOcc(192, 188)
     z.markOcc(193, 194)
     z.markOcc(191, 204)
     z.markOcc(221, 189)
+    z.markOcc(177, 212)
     z.markOcc(PLAYER_SPAWN.first, PLAYER_SPAWN.second)
     z.markOcc(52, 186)
 

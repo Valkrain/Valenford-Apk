@@ -642,6 +642,9 @@ object SaveRepository {
         put("tavernDiceLifetimeWins", p.tavernDiceLifetimeWins)
         put("lastFestivalRibbonDay", p.lastFestivalRibbonDay)
         put("homesteadTier", p.homesteadTier)
+        p.homesteadZone?.let { put("homesteadZone", it.wire) }
+        p.homesteadX?.let { put("homesteadX", it) }
+        p.homesteadY?.let { put("homesteadY", it) }
         put("campStyle", p.campStyle.wire)
         put("houseMaterial", p.houseMaterial.wire)
         put("homesteadPrimaryColor", p.homesteadPrimaryColor)
@@ -658,6 +661,14 @@ object SaveRepository {
         put("festivalsAttended", JSONArray().apply { p.festivalsAttended.forEach { put(it) } })
         put("caravansRescued", p.caravansRescued)
         put("claimedDeeds", JSONArray().apply { p.claimedDeeds.forEach { put(it) } })
+        put("bountyGold", p.bountyGold)
+        put("crimeHeat", p.crimeHeat)
+        put("totalPickpockets", p.totalPickpockets)
+        put("totalHeists", p.totalHeists)
+        put("lifetimeStolenValue", p.lifetimeStolenValue)
+        put("pickpocketCooldowns", JSONObject().apply {
+            for ((k, v) in p.pickpocketCooldowns) put(k, v)
+        })
     }
 
     private fun buildSlotMetaJson(
@@ -1085,6 +1096,14 @@ object SaveRepository {
                 if (id.isNotEmpty() && id !in claimedDeeds) claimedDeeds += id
             }
         }
+        val pickpocketCooldowns = mutableMapOf<String, Int>()
+        o.optJSONObject("pickpocketCooldowns")?.let { ppObj ->
+            val keys = ppObj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                pickpocketCooldowns[k] = ppObj.optInt(k, 0)
+            }
+        }
 
         val tacticsStam = 100.0 + ((skills[SkillId.TACTICS] ?: 0.0) * 0.6).toInt()
         val maxStam = max(o.optDouble("maxStamina", 100.0), tacticsStam)
@@ -1166,6 +1185,9 @@ object SaveRepository {
             lastFestivalRibbonDay = o.optInt("lastFestivalRibbonDay", 0),
             difficulty = DifficultyMode.fromWire(o.optString("difficulty", "classic")),
             homesteadTier = o.optInt("homesteadTier", 0).coerceIn(0, 3),
+            homesteadZone = o.optString("homesteadZone", "").takeIf { it.isNotBlank() }?.let { BiomeId.fromWire(it) },
+            homesteadX = if (o.has("homesteadX") && !o.isNull("homesteadX")) o.optInt("homesteadX") else null,
+            homesteadY = if (o.has("homesteadY") && !o.isNull("homesteadY")) o.optInt("homesteadY") else null,
             campStyle = CampStyle.fromWire(o.optString("campStyle", "pavilion")),
             houseMaterial = HouseMaterial.fromWire(o.optString("houseMaterial", "timber_thatch")),
             homesteadPrimaryColor = o.optString("homesteadPrimaryColor", "#b45309"),
@@ -1182,6 +1204,12 @@ object SaveRepository {
             festivalsAttended = festivalsAttended,
             caravansRescued = o.optInt("caravansRescued", 0).coerceAtLeast(0),
             claimedDeeds = claimedDeeds,
+            bountyGold = o.optInt("bountyGold", 0).coerceAtLeast(0),
+            crimeHeat = o.optDouble("crimeHeat", 0.0).coerceIn(0.0, 100.0),
+            totalPickpockets = o.optInt("totalPickpockets", 0).coerceAtLeast(0),
+            totalHeists = o.optInt("totalHeists", 0).coerceAtLeast(0),
+            lifetimeStolenValue = o.optInt("lifetimeStolenValue", 0).coerceAtLeast(0),
+            pickpocketCooldowns = pickpocketCooldowns,
         )
         normalizePlayerEquipment(player)
         return player
@@ -1307,6 +1335,7 @@ object SaveRepository {
         it.buffColor?.let { put("buffColor", it) }
         it.setId?.let { put("setId", it) }
         if (it.locked) put("locked", true)
+        if (it.isStolen) put("isStolen", true)
         if (it.sockets > 0) put("sockets", it.sockets)
         if (it.embeddedGems.isNotEmpty()) {
             put("embeddedGems", JSONArray().apply { it.embeddedGems.forEach { gem -> put(gem) } })
@@ -1412,6 +1441,7 @@ object SaveRepository {
             buffColor = if (o.has("buffColor") && !o.isNull("buffColor")) o.optString("buffColor") else null,
             setId = if (o.has("setId") && !o.isNull("setId")) o.optString("setId") else null,
             locked = o.optBoolean("locked", false),
+            isStolen = o.optBoolean("isStolen", false),
         )
     }
 

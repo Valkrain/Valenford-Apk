@@ -4,6 +4,75 @@ import com.example.game.engine.GameWorldSession
 import com.example.game.model.*
 import kotlin.math.min
 
+const val HOMESTEAD_DEED_TEMPLATE_ID = "homestead_deed"
+const val HOMESTEAD_DEED_MIN_GOLD_PRICE = 100_000
+const val HOMESTEAD_DEED_BASE_CHARTER_GOLD = 120_000
+const val HOMESTEAD_RELOCATION_GOLD_FEE = 25_000
+const val HOMESTEAD_PLOT_RADIUS = 4 // 9x9 ground plot footprint (81 clear natural ground tiles)
+const val HOMESTEAD_LANDMARK_EXCLUSION_RADIUS = 14.0
+
+data class SettlementExclusionZone(
+    val biome: BiomeId,
+    val name: String,
+    val x: Double,
+    val y: Double,
+    val radius: Double,
+)
+
+val FORMAL_SETTLEMENT_EXCLUSIONS: List<SettlementExclusionZone> = listOf(
+    SettlementExclusionZone(BiomeId.VALENFORD, "Valenford Settlement", 190.0, 196.0, 52.0),
+    SettlementExclusionZone(BiomeId.VALENFORD, "Silverwind Brookside", 162.0, 258.0, 18.0),
+    SettlementExclusionZone(BiomeId.WOODS, "Timberwatch Outpost", 296.0, 108.0, 30.0),
+    SettlementExclusionZone(BiomeId.WOODS, "Trapper's Glade Camp", 186.0, 174.0, 20.0),
+    SettlementExclusionZone(BiomeId.IRONCRAG, "Ironcrag Garrison Watchtower", 336.0, 194.0, 30.0),
+    SettlementExclusionZone(BiomeId.IRONCRAG, "Highland Prospector Camp", 194.0, 183.0, 20.0),
+    SettlementExclusionZone(BiomeId.COAST, "Sunlit Harbor Settlement", 183.0, 264.0, 32.0),
+    SettlementExclusionZone(BiomeId.CALDERA, "Caldera Frontier Outpost", 190.0, 180.0, 30.0),
+    SettlementExclusionZone(BiomeId.RUINS, "Pale Ruins Scriptorium Outpost", 92.0, 280.0, 30.0),
+)
+
+val HOMESTEAD_ITEM_TEMPLATES: Map<String, GameItem> = mapOf(
+    HOMESTEAD_DEED_TEMPLATE_ID to GameItem(
+        id = "tpl_homestead_deed",
+        templateId = HOMESTEAD_DEED_TEMPLATE_ID,
+        name = "Homestead Land Deed",
+        category = ItemCategory.CONSUMABLE,
+        stackable = false,
+        quantity = 1,
+        baseValue = 2_400,
+        quality = QualityTier.MASTERWORK,
+        isSuperior = true,
+        description = "Sealed Realm Charter granting ownership of a 9x9 wilderness plot in any of the Six Realms (outside formal settlement zones). Use from Pack outdoors to survey and claim your homestead, or to relocate an existing estate.",
+    ),
+)
+
+val HOMESTEAD_ITEM_WEIGHTS: Map<String, Double> = mapOf(
+    HOMESTEAD_DEED_TEMPLATE_ID to 0.4,
+)
+
+val HOMESTEAD_FIELD_CRAFT_RECIPES: List<FieldCraftRecipeDef> = listOf(
+    FieldCraftRecipeDef(
+        id = "craft_homestead_deed",
+        name = "Homestead Land Deed",
+        categoryLabel = "Homestead",
+        outputId = HOMESTEAD_DEED_TEMPLATE_ID,
+        outputQty = 1,
+        skillUsed = SkillId.TINKERING,
+        minSkill = 25.0,
+        xpGain = 3.5,
+        inputs = listOf(
+            Triple("oak_timber", "Oak Timber", 80),
+            Triple("yew_timber", "Yew Heartwood", 45),
+            Triple("iron_ingot", "Iron Ingot", 60),
+            Triple("steel_ingot", "Tempered Steel Ingot", 35),
+            Triple("cured_hide", "Cured Hide", 45),
+            Triple("coal", "Forge Coal", 30),
+            Triple("gem_jade", "Jade Gem", 8),
+        ),
+        description = "Draft and seal a private Homestead Land Deed from a vast reserve of refined mid-tier timber, steel, hides, and jade. Use outdoors in any biome to claim a 9x9 plot.",
+    ),
+)
+
 data class HomesteadColorSwatch(
     val hex: String,
     val label: String,
@@ -35,16 +104,20 @@ val HOMESTEAD_TIER_COSTS: Map<Int, HomesteadTierUpgradeCost> = mapOf(
     1 to HomesteadTierUpgradeCost(
         targetTier = 1,
         title = "Claim Wayfarer Camp",
-        subtitle = "Tier 1 · Southeast Valenford Plot",
-        goldCost = 60,
+        subtitle = "Tier 1 · Claimed via Homestead Land Deed",
+        goldCost = HOMESTEAD_DEED_MIN_GOLD_PRICE,
         craftMaterials = listOf(
-            ItemQuantity("oak_timber", 6),
-            ItemQuantity("cured_hide", 4),
-            ItemQuantity("copper_ingot", 2),
+            ItemQuantity("oak_timber", 80),
+            ItemQuantity("yew_timber", 45),
+            ItemQuantity("iron_ingot", 60),
+            ItemQuantity("steel_ingot", 35),
+            ItemQuantity("cured_hide", 45),
+            ItemQuantity("coal", 30),
+            ItemQuantity("gem_jade", 8),
         ),
-        requiredSkill = SkillId.SURVIVAL,
-        minSkill = 0.0,
-        summary = "Pitch a permanent customizable camp with bedroll, campfire & yard decor in Valenford.",
+        requiredSkill = SkillId.TINKERING,
+        minSkill = 25.0,
+        summary = "Acquire a Homestead Land Deed (100,000g+ from Mayor Aldric or crafted via Field Craft) and use it outdoors in any biome to stake a permanent 9x9 plot.",
     ),
     2 to HomesteadTierUpgradeCost(
         targetTier = 2,
@@ -204,12 +277,16 @@ val HEROIC_DEEDS: List<HeroicDeedDef> = listOf(
     HeroicDeedDef("deed_caravan_guardian", "Road Warden", HeroicDeedCategory.CRAFT_ECONOMY, "Rescue 2 beleaguered caravans on frontier roads.", 2, 170, 70, 20, "+3 Armor & +8 Max Stamina", "#f59e0b"),
     HeroicDeedDef("deed_tavern_high_roller", "Crown & Bones Shark", HeroicDeedCategory.CRAFT_ECONOMY, "Win 3 games of Crown & Bones at the Hearthstone Tavern.", 3, 120, 45, 10, "+2% Trade Price Bonus", "#f472b6"),
     // Homestead & Mastery (6)
-    HeroicDeedDef("deed_first_camp", "Pitch the First Tent", HeroicDeedCategory.HOMESTEAD_COLLECTION, "Claim your permanent Wayfarer Camp in Southeast Valenford.", 1, 60, 30, 10, "+8 Max HP", "#fb923c"),
-    HeroicDeedDef("deed_cottage_owner", "Homeowner of Valenford", HeroicDeedCategory.HOMESTEAD_COLLECTION, "Upgrade your camp into a Timber Cottage (Tier 2+).", 2, 150, 70, 18, "+8 Max Stamina & +3 Armor", "#a3e635"),
+    HeroicDeedDef("deed_first_camp", "Stake Your Claim", HeroicDeedCategory.HOMESTEAD_COLLECTION, "Acquire a Homestead Land Deed and claim your own plot anywhere in the Six Realms.", 1, 120, 45, 14, "+8 Max HP", "#fb923c"),
+    HeroicDeedDef("deed_cottage_owner", "Homeowner of the Realms", HeroicDeedCategory.HOMESTEAD_COLLECTION, "Upgrade your homestead into a Timber Cottage (Tier 2+).", 2, 150, 70, 18, "+8 Max Stamina & +3 Armor", "#a3e635"),
     HeroicDeedDef("deed_manor_lord", "Grand Manor Architect", HeroicDeedCategory.HOMESTEAD_COLLECTION, "Expand your homestead into a Grand Manor (Tier 3).", 3, 340, 150, 30, "+12 Max HP & +12 Max MP", "#c084fc"),
     HeroicDeedDef("deed_full_wings", "Master Estate", HeroicDeedCategory.HOMESTEAD_COLLECTION, "Build 3 specialized interior Homestead Wings.", 3, 210, 90, 20, "+6% Gather & Craft Bonus", "#2dd4bf"),
     HeroicDeedDef("deed_festival_soul", "Keeper of Seasons", HeroicDeedCategory.HOMESTEAD_COLLECTION, "Receive blessings at 2 different Seasonal Festivals.", 2, 140, 65, 16, "+8 Max Stamina & +2% Trade Bonus", "#f472b6"),
     HeroicDeedDef("deed_beast_tamer", "Beast-Speaker", HeroicDeedCategory.HOMESTEAD_COLLECTION, "Tame 2 wild companions across the realms.", 2, 145, 65, 12, "+8 Max HP & +8 Max Stamina", "#4ade80"),
+    // Subterfuge & Underworld (3)
+    HeroicDeedDef("deed_velvet_fingers", "Velvet Fingers", HeroicDeedCategory.CRAFT_ECONOMY, "Successfully pickpocket 10 targets without getting caught.", 10, 155, 60, 0, "+8 Max Stamina & +2% Trade Bonus", "#818cf8"),
+    HeroicDeedDef("deed_phantom_burglar", "Night Burglar", HeroicDeedCategory.EXPLORATION_LORE, "Crack 3 town-owned strongboxes unseen without triggering an alarm.", 3, 195, 85, 0, "+10 Max Stamina & +3% Damage", "#6366f1"),
+    HeroicDeedDef("deed_shadow_grandmaster", "Ghost of Valenford", HeroicDeedCategory.COMBAT_TRIALS, "Reach Subterfuge level 75 across stealth, ambushes, and heists.", 75, 280, 120, 0, "+12 Max Stamina & +4% Damage", "#a855f7"),
 )
 
 fun evaluateHeroicDeeds(session: GameWorldSession): List<HeroicDeedProgressEntry> {
@@ -238,6 +315,9 @@ fun evaluateHeroicDeeds(session: GameWorldSession): List<HeroicDeedProgressEntry
             "deed_full_wings" -> p.homesteadUpgrades.size
             "deed_festival_soul" -> p.festivalsAttended.size
             "deed_beast_tamer" -> p.companions.size
+            "deed_velvet_fingers" -> p.totalPickpockets
+            "deed_phantom_burglar" -> p.totalHeists
+            "deed_shadow_grandmaster" -> (p.skills[SkillId.SUBTERFUGE] ?: 0.0).toInt()
             else -> 0
         }
         val capped = min(def.goal, raw.coerceAtLeast(0))
@@ -286,6 +366,9 @@ fun computeHeroicDeedMasteryBonuses(player: PlayerState): HeroicDeedMasteryBonus
             "deed_full_wings" -> { gatherPct += 0.06; craftPct += 0.04 }
             "deed_festival_soul" -> { stam += 8.0; tradePct += 0.02 }
             "deed_beast_tamer" -> { hp += 8.0; stam += 8.0 }
+            "deed_velvet_fingers" -> { stam += 8.0; tradePct += 0.02 }
+            "deed_phantom_burglar" -> { stam += 10.0; dmgPct += 0.03 }
+            "deed_shadow_grandmaster" -> { stam += 12.0; dmgPct += 0.04 }
         }
     }
 

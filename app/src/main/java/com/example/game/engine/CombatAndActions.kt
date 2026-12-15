@@ -67,10 +67,7 @@ fun gainSkill(
         else -> 1.0
     }
     val restXpMult = getEffectiveBuffModifiers(p.activeBuffs).xpBonusMult
-    val homesteadXpMult = if (
-        session.currentInterior == "interior_homestead" ||
-        (session.currentZone == BiomeId.VALENFORD && p.homesteadTier >= 1 && hypot(p.x - 198.0, p.y - 212.0) <= 6.5)
-    ) 1.20 else 1.0
+    val homesteadXpMult = if (isPlayerNearOwnHomestead(session, 7.5)) 1.20 else 1.0
     effXp = max(0.015, effXp * tierDrag * restXpMult * homesteadXpMult * p.difficulty.xpMult)
 
     var newVal = min(100.0, prevVal + effXp)
@@ -173,7 +170,9 @@ fun addInventoryItem(session: GameWorldSession, item: GameItem) {
     val p = session.player
     val withWeight = if (item.weight == null) item.copy(weight = getItemUnitWeight(item)) else item
     if (withWeight.stackable) {
-        val existing = p.inventory.firstOrNull { it.templateId == withWeight.templateId }
+        val existing = p.inventory.firstOrNull {
+            it.templateId == withWeight.templateId && it.isStolen == withWeight.isStolen
+        }
         if (existing != null) {
             existing.quantity += withWeight.quantity
         } else {
@@ -1300,7 +1299,9 @@ fun lootTreasureChestNode(
         2 -> listOf("iron_ingot", "steel_ingot", "yew_timber", "lure_fey", "rune_tether", "healing_potion")
         else -> listOf("copper_ingot", "oak_timber", "taming_treat", "lure_copper", "healing_potion", "lockpick")
     }
-    val lootItem = createItemFromTemplate(lootCandidates.random(), if (tier >= 2) 2 else 1)
+    val lootItem = createItemFromTemplate(lootCandidates.random(), if (tier >= 2) 2 else 1).apply {
+        if (node.isTownOwned) isStolen = true
+    }
     addInventoryItem(session, lootItem)
 
     var extraSummary = ""
@@ -1360,8 +1361,25 @@ fun lootTreasureChestNode(
     }
 
     if (node.isTownOwned) {
-        p.reputation -= 6
-        extraSummary += " (Pilfered town strongbox: -6 Reputation)"
+        p.lifetimeStolenValue += goldDrop + lootItem.baseValue
+        val witnesses = findCrimeWitnesses(session, radius = 8.0)
+        val subLv = p.skills[SkillId.SUBTERFUGE] ?: 0.0
+        if (witnesses.isNotEmpty() || (!session.isSneaking && subLv < 30.0 && session.getActiveNpcs().any { !it.dead && it.role != NpcRole.FENCE })) {
+            val witness = witnesses.firstOrNull() ?: session.getActiveNpcs().firstOrNull { !it.dead && it.role != NpcRole.FENCE }
+            recordWitnessedCrime(
+                session = session,
+                crimeLabel = "Town Burglary",
+                bountyAdd = 45 + tier * 25,
+                repLoss = 8,
+                witness = witness,
+                provokeWitness = witness?.role == NpcRole.GUARD || witness?.role == NpcRole.RANGER,
+            )
+            extraSummary += " (Spotted breaking town strongbox!)"
+        } else {
+            p.totalHeists += 1
+            gainSkill(session, SkillId.SUBTERFUGE, 1.65 + tier * 0.45, tier * 18.0, callbacks)
+            extraSummary += " (Silent Heist · Unseen! Loot marked STOLEN)"
+        }
     }
 
     sfx.chest()
@@ -1488,19 +1506,36 @@ fun performMeleeAttack(
     if (targetEnemy != null) {
         p.facing = computeFacingToward(p.x, p.y, targetEnemy.x, targetEnemy.y)
         session.lockedEnemyId = targetEnemy.id
-        val finalDmg = computeMartialHitDamage(session, targetEnemy, rawBase, isCrit, armorBreak)
+        val wasHidden = isPlayerHiddenInStealth(session)
+        val fromBehind = wasHidden && isPositionBehindEntity(targetEnemy.x, targetEnemy.y, targetEnemy.facing, p.x, p.y)
+        val subLv = (p.skills[SkillId.SUBTERFUGE] ?: 0.0).coerceIn(0.0, 100.0)
+        val ambushMult = if (wasHidden) computeAmbushMultiplier(subLv, fromBehind) else 1.0
+        val effectiveCrit = isCrit || wasHidden
+        val finalDmg = computeMartialHitDamage(session, targetEnemy, rawBase * ambushMult, effectiveCrit, armorBreak || wasHidden)
         val knockback = isRiposte || arch == ItemArchetype.WARHAMMER || (p.combatStance == CombatStance.AGGRESSIVE && Random.nextDouble() < 0.35)
-        if (isRiposte) {
+        if (wasHidden) {
+            breakStealth(session)
+            gainSkill(session, SkillId.SUBTERFUGE, if (fromBehind) 1.35 else 0.95, null, callbacks)
+            val label = if (fromBehind) "AMBUSH BACKSTAB!" else "STEALTH AMBUSH!"
+            spawnFloatingText(session, targetEnemy.x, targetEnemy.y - 1.55, label, "#c084fc", 1.55)
+            spawnParticles(session, targetEnemy.x, targetEnemy.y, "#a855f7", 16, 3.0)
+        } else if (isRiposte) {
             spawnFloatingText(session, targetEnemy.x, targetEnemy.y - 1.45, "COUNTER-RIPOSTE!", "#fde047", 1.35)
             spawnParticles(session, targetEnemy.x, targetEnemy.y, "#fde047", 14, 2.8)
         }
-        damageEnemy(session, targetEnemy, finalDmg, isCrit, knockback, buffs.venomSlow, callbacks)
-        triggerOnHitRuneAndSetProcs(session, targetEnemy, finalDmg, isCrit, isSpell = false, callbacks = callbacks)
+        damageEnemy(session, targetEnemy, finalDmg, effectiveCrit, knockback, buffs.venomSlow, callbacks)
+        triggerOnHitRuneAndSetProcs(session, targetEnemy, finalDmg, effectiveCrit, isSpell = false, callbacks = callbacks)
         if (!targetEnemy.dead) {
             applyActiveBladeOilOnHit(session, targetEnemy, rawBase)
+            if (wasHidden && subLv >= 35.0) {
+                applyCombatStatusToEnemy(session, targetEnemy, CombatStatusKind.BLEED, 5.0, max(3.5, rawBase * 0.18), "Ambush")
+            }
+            if (wasHidden && subLv >= 60.0) {
+                applyCombatStatusToEnemy(session, targetEnemy, CombatStatusKind.STAGGER, 2.6, 0.0, "Ambush")
+            }
             if (arch == ItemArchetype.WARHAMMER && Random.nextDouble() < 0.32) {
                 applyCombatStatusToEnemy(session, targetEnemy, CombatStatusKind.SUNDER, 5.5, 0.0, "Warhammer")
-            } else if (arch == ItemArchetype.DAGGER && isCrit) {
+            } else if (arch == ItemArchetype.DAGGER && effectiveCrit) {
                 applyCombatStatusToEnemy(session, targetEnemy, CombatStatusKind.BLEED, 4.5, max(2.5, rawBase * 0.14), "Dagger")
             }
             if (isRiposte) {
@@ -1510,8 +1545,10 @@ fun performMeleeAttack(
         consumeWeaponDurability(session)
     } else if (targetNpc != null) {
         p.facing = computeFacingToward(p.x, p.y, targetNpc.x, targetNpc.y)
-        val npcDmg = max(2.0, if (isCrit) rawBase * 1.55 else rawBase)
-        damageNpc(session, targetNpc, npcDmg, isCrit, callbacks)
+        val wasHidden = isPlayerHiddenInStealth(session)
+        if (wasHidden) breakStealth(session)
+        val npcDmg = max(2.0, if (isCrit || wasHidden) rawBase * 1.55 else rawBase)
+        damageNpc(session, targetNpc, npcDmg, isCrit || wasHidden, callbacks)
         consumeWeaponDurability(session)
     } else {
         tryDamageCrackedWallsInArc(session, p.x, p.y, atkRange + 0.35, rawBase)
@@ -1616,11 +1653,23 @@ fun damageNpc(
     callbacks: SimulationCallbacks? = null,
 ) {
     ensureNpcCombatStats(npc)
+    val wasAlreadyProvoked = npc.provoked
     npc.provoked = true
     session.combatMusicTimer = max(session.combatMusicTimer, 7.5)
     npc.aiState = AiState.CHASE
     npc.hp = (npc.hp ?: 80.0) - dmg
     npc.hitFlash = 0.22
+    if (!wasAlreadyProvoked && npc.role != NpcRole.FENCE) {
+        val witness = findCrimeWitnesses(session, radius = 9.0, excludeNpcId = npc.id).firstOrNull() ?: npc
+        recordWitnessedCrime(
+            session = session,
+            crimeLabel = "Assault on ${npc.name}",
+            bountyAdd = 65,
+            repLoss = 10,
+            witness = witness,
+            provokeWitness = true,
+        )
+    }
     sfx.hit(isCrit, calcAudioPan(npc.x, session.player.x))
     spawnFloatingText(session, npc.x, npc.y - 1.0, "${dmg.roundToInt()}", "#f87171", 0.95)
     spawnParticles(session, npc.x, npc.y, "#ef4444", 6, 1.9)
@@ -2370,7 +2419,7 @@ fun enterBuilding(
         callbacks?.onOpenHomesteadBuilder()
         setStatus(
             session,
-            if (p.homesteadTier == 0) "Homestead Plot unowned — claim your Wayfarer Camp (Tier 1) first!"
+            if (p.homesteadTier == 0) "No homestead claimed — acquire and use a Homestead Land Deed outdoors first!"
             else "Wayfarer Camp pitched outdoors! Upgrade to Timber Cottage (Tier 2) in the Homestead Builder to step inside.",
         )
         return
@@ -2385,6 +2434,7 @@ fun enterBuilding(
     p.targetY = null
     session.fishingPhase = "idle"
     session.activeTaming = null
+    session.activeHomesteadPlacement = null
     session.lockedEnemyId = null
     applyPersistedDungeonStates(session)
     session.rebuildPartition(session.currentZone)

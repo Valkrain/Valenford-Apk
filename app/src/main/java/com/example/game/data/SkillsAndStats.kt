@@ -26,6 +26,7 @@ val SKILLS: List<SkillInfo> = listOf(
     SkillInfo(SkillId.CARTOGRAPHY, "Cartography", SkillCategory.EXPLORATION, "Passively levels by clearing Fog of War and finding landmarks, dungeons, and secret areas. Expands reveal range, senses hidden entrances, and boosts Treasure Map & event finds."),
     SkillInfo(SkillId.ATHLETICS, "Athletics", SkillCategory.FIELDCRAFT, "Passively levels by dodging, blocking, and traveling under load. Boosts max carry weight (+0.5 lb/lv), softens encumbrance, and cuts dodge stamina cost."),
     SkillInfo(SkillId.SURVIVAL, "Survival", SkillCategory.FIELDCRAFT, "Levels from foraging, wild water, camping, weather endurance & skinning. Slows hunger/thirst decay, yields bonus hides/meat, and reveals nearby creature tracks."),
+    SkillInfo(SkillId.SUBTERFUGE, "Subterfuge", SkillCategory.FIELDCRAFT, "Mastery of stealth, pickpocketing, silent burglary, and ambush backstabs. Unlocks Shadow Step, Ambush Strike (15), Silent Burglar (30), Master Cutpurse (50), Shadow Vanish (70), and Ghost of Valenford (90)."),
 )
 
 data class SkillRankTier(
@@ -168,6 +169,7 @@ fun getSkillMasterySummary(skillId: SkillId, level: Double): String {
             val lootPct = (lv * 0.45).roundToInt()
             "-$decaySave% Needs Decay · +$lootPct% Skinning Yield · Track ${trackRange}t"
         }
+        SkillId.SUBTERFUGE -> computeSubterfugeMasterySummary(lv)
     }
 }
 
@@ -621,6 +623,12 @@ fun ensureNpcCombatStats(npc: NPC) {
             npc.aggroRange = 9.0; npc.attackRange = 1.7
             npc.goldDrop = 32 to 60
             npc.lootTable = listOf("steel_ingot", "healing_potion", "repair_kit")
+        }
+        NpcRole.FENCE -> {
+            npc.maxHp = 115.0; npc.damage = 15.0; npc.speed = 2.75
+            npc.aggroRange = 8.0; npc.attackRange = 1.6
+            npc.goldDrop = 40 to 85
+            npc.lootTable = listOf(SMOKE_PELLET_TEMPLATE_ID, "lockpick", "gem_jade")
         }
     }
     npc.hp = npc.maxHp

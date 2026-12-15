@@ -300,17 +300,20 @@ fun commissionMinstrelBallad(
 
 fun settleCivicRestitutionFine(session: GameWorldSession): Boolean {
     val p = session.player
-    if (p.reputation >= 0) {
+    val fine = computeCivicRestitutionFine(p.reputation) + p.bountyGold
+    if (p.reputation >= 0 && p.bountyGold <= 0) {
         setStatus(session, "Your standing with Valenford's Watch is already clear.")
         return false
     }
-    val fine = computeCivicRestitutionFine(p.reputation)
     if (p.gold < fine) {
-        setStatus(session, "Settling your civic fine requires ${fine}g (you have ${p.gold}g).")
+        setStatus(session, "Settling your Watch fine & bounty requires ${fine}g (you have ${p.gold}g).")
         return false
     }
     p.gold -= fine
-    p.reputation = 0
+    p.bountyGold = 0
+    p.crimeHeat = 0.0
+    if (p.reputation < 0) p.reputation = 0
+    session.activeWatchConfrontation = null
     for (zone in session.world.values) {
         for (npc in zone.npcs) {
             if (npc.role == NpcRole.GUARD || npc.role == NpcRole.RANGER) {
@@ -321,7 +324,7 @@ fun settleCivicRestitutionFine(session: GameWorldSession): Boolean {
     sfx.coin()
     sfx.resurrect()
     spawnParticles(session, p.x, p.y, "#34d399", 16, 2.4)
-    spawnFloatingText(session, p.x, p.y - 1.35, "Civic Record Cleared!", "#34d399", 1.75)
-    setStatus(session, "Paid ${fine}g restitution to Valenford's Watch — your civic reputation is restored to Neutral (0)!")
+    spawnFloatingText(session, p.x, p.y - 1.35, "Watch Record Cleared!", "#34d399", 1.75)
+    setStatus(session, "Paid ${fine}g restitution to Valenford's Watch — bounty erased and civic standing restored to Neutral (0)!")
     return true
 }

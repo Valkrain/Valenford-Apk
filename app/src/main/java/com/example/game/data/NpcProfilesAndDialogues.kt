@@ -795,7 +795,16 @@ fun getNpcRenderSpec(npc: NPC): NpcRenderSpec {
             dyeColor = profile.headDye ?: npc.shirtColor,
             trim = profile.headTrim ?: TrimStyle.BRASS,
         )
-    }
+    } ?: if (npc.role == NpcRole.FENCE) {
+        equip[EquipSlot.HEAD] = makeVisualItem(
+            slot = EquipSlot.HEAD,
+            archetype = ItemArchetype.HOOD,
+            material = MaterialId.LEATHER,
+            dyeColor = "#1e1b4b",
+            trim = TrimStyle.AZURE,
+            style = VisualStyle.RUNED,
+        )
+    } else Unit
     profile?.cloakColor?.let { cloakCol ->
         equip[EquipSlot.CLOAK] = makeVisualItem(
             slot = EquipSlot.CLOAK,
@@ -804,7 +813,15 @@ fun getNpcRenderSpec(npc: NPC): NpcRenderSpec {
             dyeColor = cloakCol,
             trim = profile.chestTrim,
         )
-    }
+    } ?: if (npc.role == NpcRole.FENCE) {
+        equip[EquipSlot.CLOAK] = makeVisualItem(
+            slot = EquipSlot.CLOAK,
+            archetype = ItemArchetype.CLOAK,
+            material = MaterialId.LEATHER,
+            dyeColor = "#312e81",
+            trim = TrimStyle.AZURE,
+        )
+    } else Unit
     profile?.weaponArchetype?.let { wepArch ->
         equip[EquipSlot.WEAPON] = makeVisualItem(
             slot = EquipSlot.WEAPON,

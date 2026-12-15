@@ -162,7 +162,7 @@ fun LockpickModal(
                                                 DetailRow("Pins Unlocked", "${state.chambersUnlocked} / ${state.chambersTotal}", DetailTone.POSITIVE),
                                                 DetailRow("Force Pry Odds", "${state.forcePryOddsPct}% (Costs 18 Stamina)", DetailTone.WARNING),
                                                 DetailRow("Lockpicks Owned", "${state.lockpicksOwned}", if (state.lockpicksOwned > 0) DetailTone.GOLD else DetailTone.DANGER),
-                                                if (state.isTownOwned) DetailRow("Civic Ownership", "Town-owned coffer (-6 Reputation on break-in)", DetailTone.DANGER)
+                                                if (state.isTownOwned) DetailRow("Civic Ownership", "Town-owned coffer (Unseen = Silent Heist & STOLEN loot; Spotted = Bounty & -8 Rep)", DetailTone.DANGER)
                                                 else DetailRow("Ownership", "Wild / Dungeon Chest (No reputation penalty)", DetailTone.POSITIVE),
                                             ),
                                         ),
@@ -227,7 +227,7 @@ fun LockpickModal(
 
                 if (state.isTownOwned) {
                     Text(
-                        text = "Town-owned strongbox — opening it costs -6 Reputation if pilfered.",
+                        text = "Town-owned coffer — Sneak unseen for a Silent Heist (STOLEN loot). Being spotted triggers Bounty & -8 Rep!",
                         color = Color(0xFFFBBF24),
                         fontFamily = JakartaFamily,
                         fontSize = 11.sp,

@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
+import com.example.game.data.HOMESTEAD_PLOT_RADIUS
 import com.example.game.data.getSeasonForDay
 import com.example.game.engine.TrapPhase
 import com.example.game.engine.getDayPhaseInfo
@@ -54,6 +55,7 @@ import com.example.game.model.PlayerCorpse
 import com.example.game.model.Season
 import com.example.game.model.SkillId
 import com.example.game.model.SpecialAmmoKind
+import com.example.game.model.StealthEyeState
 import com.example.game.model.TamedCompanion
 import com.example.game.model.TelegraphShape
 import com.example.game.model.TileType
@@ -790,6 +792,105 @@ fun WorldSceneCanvas(
                 }
             }
 
+            // Live 2.5D Homestead Deed Placement Footprint Survey Grid (9x9 plot, 3x3 foundation core, doorway marker)
+            session.activeHomesteadPlacement?.takeIf {
+                session.currentInterior == null && it.zoneId == session.currentZone
+            }?.let { hp ->
+                val fillPaint = PixelPaints.fill
+                val strokePaint = PixelPaints.stroke
+                val pth = PixelPaints.path
+                val r = HOMESTEAD_PLOT_RADIUS
+                val side = r * 2 + 1
+                val pulse = 0.72f + 0.28f * sin(time * 6.5f)
+                val emeraldCol = 0xFF10B981.toInt()
+                val crimsonCol = 0xFFEF4444.toInt()
+                val goldCol = 0xFFFBBF24.toInt()
+                val cyanCol = 0xFF22D3EE.toInt()
+
+                // 1. Per-tile isometric diamond fill & thin grid stroke
+                var idx = 0
+                for (dy in -r..r) {
+                    for (dx in -r..r) {
+                        val tx = (hp.centerX + dx).toDouble()
+                        val ty = (hp.centerY + dy).toDouble()
+                        val tileOk = hp.tileValidity.getOrElse(idx) { false }
+                        idx++
+                        val (c0x, c0y) = entityIsoF(tx - 0.48, ty - 0.48)
+                        val (c1x, c1y) = entityIsoF(tx + 0.48, ty - 0.48)
+                        val (c2x, c2y) = entityIsoF(tx + 0.48, ty + 0.48)
+                        val (c3x, c3y) = entityIsoF(tx - 0.48, ty + 0.48)
+                        pth.reset()
+                        pth.moveTo(c0x, c0y + 2f)
+                        pth.lineTo(c1x, c1y + 2f)
+                        pth.lineTo(c2x, c2y + 2f)
+                        pth.lineTo(c3x, c3y + 2f)
+                        pth.close()
+                        val tileCol = if (tileOk) emeraldCol else crimsonCol
+                        val fillAlpha = if (tileOk) 0.22f else 0.34f
+                        fillPaint.color = argbWithAlpha(tileCol, fillAlpha)
+                        canvas.drawPath(pth, fillPaint)
+                        strokePaint.color = argbWithAlpha(tileCol, if (tileOk) 0.45f else 0.65f)
+                        strokePaint.strokeWidth = 1.0f
+                        canvas.drawPath(pth, strokePaint)
+                    }
+                }
+
+                // 2. Inner 3x3 Foundation Core outline (where tent/cottage/manor rises)
+                val (f0x, f0y) = entityIsoF(hp.centerX - 1.5, hp.centerY - 1.5)
+                val (f1x, f1y) = entityIsoF(hp.centerX + 1.5, hp.centerY - 1.5)
+                val (f2x, f2y) = entityIsoF(hp.centerX + 1.5, hp.centerY + 1.5)
+                val (f3x, f3y) = entityIsoF(hp.centerX - 1.5, hp.centerY + 1.5)
+                pth.reset()
+                pth.moveTo(f0x, f0y + 2f)
+                pth.lineTo(f1x, f1y + 2f)
+                pth.lineTo(f2x, f2y + 2f)
+                pth.lineTo(f3x, f3y + 2f)
+                pth.close()
+                val coreCol = if (hp.valid) goldCol else crimsonCol
+                fillPaint.color = argbWithAlpha(coreCol, 0.14f)
+                canvas.drawPath(pth, fillPaint)
+                strokePaint.color = argbWithAlpha(coreCol, 0.85f)
+                strokePaint.strokeWidth = 2.0f
+                canvas.drawPath(pth, strokePaint)
+
+                // 3. Pulsing 9x9 outer perimeter frame
+                val half = r + 0.5
+                val (p0x, p0y) = entityIsoF(hp.centerX - half, hp.centerY - half)
+                val (p1x, p1y) = entityIsoF(hp.centerX + half, hp.centerY - half)
+                val (p2x, p2y) = entityIsoF(hp.centerX + half, hp.centerY + half)
+                val (p3x, p3y) = entityIsoF(hp.centerX - half, hp.centerY + half)
+                pth.reset()
+                pth.moveTo(p0x, p0y + 2f)
+                pth.lineTo(p1x, p1y + 2f)
+                pth.lineTo(p2x, p2y + 2f)
+                pth.lineTo(p3x, p3y + 2f)
+                pth.close()
+                strokePaint.color = argbWithAlpha(if (hp.valid) goldCol else crimsonCol, pulse)
+                strokePaint.strokeWidth = 2.8f
+                canvas.drawPath(pth, strokePaint)
+
+                // 4. Front Door / Entry Mat marker at (centerX, centerY + 2)
+                val doorX = hp.centerX.toDouble()
+                val doorY = (hp.centerY + 2).toDouble()
+                val (d0x, d0y) = entityIsoF(doorX - 0.45, doorY - 0.45)
+                val (d1x, d1y) = entityIsoF(doorX + 0.45, doorY - 0.45)
+                val (d2x, d2y) = entityIsoF(doorX + 0.45, doorY + 0.45)
+                val (d3x, d3y) = entityIsoF(doorX - 0.45, doorY + 0.45)
+                pth.reset()
+                pth.moveTo(d0x, d0y + 2f)
+                pth.lineTo(d1x, d1y + 2f)
+                pth.lineTo(d2x, d2y + 2f)
+                pth.lineTo(d3x, d3y + 2f)
+                pth.close()
+                fillPaint.color = argbWithAlpha(cyanCol, 0.38f)
+                canvas.drawPath(pth, fillPaint)
+                strokePaint.color = argbWithAlpha(cyanCol, pulse)
+                strokePaint.strokeWidth = 2.2f
+                canvas.drawPath(pth, strokePaint)
+                // Keep side referenced for clarity
+                if (side <= 0) Unit
+            }
+
             // Target Lock Ring
             if (!p.isDead && session.lockedEnemyId != null) {
                 val lockedTarget = enemies.firstOrNull { it.id == session.lockedEnemyId && !it.dead }
@@ -888,10 +989,48 @@ fun WorldSceneCanvas(
                                     canvas.drawRect(wx - 1.5f, wy - 1.5f, wx + 1.5f, wy + 1.5f, PixelPaints.fill)
                                 }
                             }
+                            // Stealth shadow aura ring & crouched alpha silhouette
+                            val isPlayerSneaking = session.isSneaking
+                            if (isPlayerSneaking) {
+                                val ringCol = when (session.stealthEyeState) {
+                                    StealthEyeState.HIDDEN -> Color.argb(190, 129, 140, 248)
+                                    StealthEyeState.SUSPICIOUS -> Color.argb(220, 251, 191, 36)
+                                    StealthEyeState.SPOTTED -> Color.argb(235, 239, 68, 68)
+                                }
+                                val fillCol = when (session.stealthEyeState) {
+                                    StealthEyeState.HIDDEN -> Color.argb(56, 49, 46, 129)
+                                    StealthEyeState.SUSPICIOUS -> Color.argb(48, 180, 83, 9)
+                                    StealthEyeState.SPOTTED -> Color.argb(56, 153, 27, 27)
+                                }
+                                val spulse = 1f + sin(time * 4.2f) * 0.04f
+                                PixelPaints.rectF.set(
+                                    r.sx - 21f * spulse,
+                                    r.sy + 3f - 10.5f * spulse,
+                                    r.sx + 21f * spulse,
+                                    r.sy + 3f + 10.5f * spulse,
+                                )
+                                PixelPaints.fill.color = fillCol
+                                canvas.drawOval(PixelPaints.rectF, PixelPaints.fill)
+                                val st = PixelPaints.stroke
+                                st.color = ringCol
+                                st.strokeWidth = 1.9f
+                                canvas.drawOval(PixelPaints.rectF, st)
+                            }
+
+                            val sneakAlpha = when {
+                                session.stealthSmokeTimerSec > 0.0 -> 0.52f
+                                isPlayerSneaking && session.stealthEyeState == StealthEyeState.HIDDEN -> 0.72f
+                                isPlayerSneaking && session.stealthEyeState == StealthEyeState.SUSPICIOUS -> 0.86f
+                                else -> 1.0f
+                            }
+                            val crouchOffsetY = if (isPlayerSneaking) 2.5f else 0f
+                            if (sneakAlpha < 0.99f) {
+                                canvas.saveLayerAlpha(null, (sneakAlpha * 255f).roundToInt().coerceIn(0, 255))
+                            }
                             drawPixelCharacter(
                                 canvas,
                                 r.sx,
-                                r.sy,
+                                r.sy + crouchOffsetY,
                                 2.4f,
                                 p.appearance,
                                 p.equipment,
@@ -907,6 +1046,62 @@ fun WorldSceneCanvas(
                                     hitFlash = p.hitFlash > 0.0,
                                 ),
                             )
+                            if (sneakAlpha < 0.99f) {
+                                canvas.restore()
+                            }
+
+                            // Swirling Shadow Smoke Pellet puffs when vanished
+                            if (session.stealthSmokeTimerSec > 0.0) {
+                                for (k in 0..5) {
+                                    val ang = time * 3.1f + k * (PI.toFloat() / 3f)
+                                    val rad = 11f + (k % 3) * 5.5f
+                                    val px = r.sx + cos(ang) * rad
+                                    val py = r.sy - 8f - (k % 3) * 6f + sin(ang * 1.4f) * 4f
+                                    PixelPaints.fill.color = if (k % 2 == 0) {
+                                        Color.argb(145, 49, 46, 129)
+                                    } else {
+                                        Color.argb(125, 100, 116, 139)
+                                    }
+                                    canvas.drawCircle(px, py, 6.5f + (k % 2) * 2.5f, PixelPaints.fill)
+                                }
+                            }
+
+                            // Crisp overhead pixel-art Stealth Eye glyph when sneaking
+                            if (isPlayerSneaking) {
+                                val ex = r.sx
+                                val ey = r.sy - 56f
+                                when (session.stealthEyeState) {
+                                    StealthEyeState.HIDDEN -> {
+                                        // Closed indigo stealth slit
+                                        PixelPaints.fill.color = Color.argb(230, 15, 23, 42)
+                                        canvas.drawRect(ex - 9f, ey - 3f, ex + 9f, ey + 3f, PixelPaints.fill)
+                                        PixelPaints.fill.color = Color.argb(255, 129, 140, 248)
+                                        canvas.drawRect(ex - 7f, ey - 1f, ex + 7f, ey + 1f, PixelPaints.fill)
+                                        PixelPaints.fill.color = Color.argb(255, 199, 210, 254)
+                                        canvas.drawRect(ex - 2f, ey - 1f, ex + 2f, ey + 1f, PixelPaints.fill)
+                                    }
+                                    StealthEyeState.SUSPICIOUS -> {
+                                        // Half-open amber eye
+                                        PixelPaints.fill.color = Color.argb(235, 28, 25, 23)
+                                        canvas.drawRect(ex - 9f, ey - 4f, ex + 9f, ey + 4f, PixelPaints.fill)
+                                        PixelPaints.fill.color = Color.argb(255, 251, 191, 36)
+                                        canvas.drawRect(ex - 7f, ey - 2f, ex + 7f, ey + 2f, PixelPaints.fill)
+                                        PixelPaints.fill.color = Color.argb(255, 30, 27, 75)
+                                        canvas.drawRect(ex - 2f, ey - 2f, ex + 2f, ey + 2f, PixelPaints.fill)
+                                    }
+                                    StealthEyeState.SPOTTED -> {
+                                        // Wide-open crimson eye
+                                        PixelPaints.fill.color = Color.argb(240, 42, 12, 12)
+                                        canvas.drawRect(ex - 10f, ey - 5f, ex + 10f, ey + 5f, PixelPaints.fill)
+                                        PixelPaints.fill.color = Color.argb(255, 248, 113, 113)
+                                        canvas.drawRect(ex - 8f, ey - 3f, ex + 8f, ey + 3f, PixelPaints.fill)
+                                        PixelPaints.fill.color = Color.argb(255, 254, 242, 242)
+                                        canvas.drawRect(ex - 4f, ey - 2f, ex + 4f, ey + 2f, PixelPaints.fill)
+                                        PixelPaints.fill.color = Color.argb(255, 127, 29, 29)
+                                        canvas.drawRect(ex - 1.5f, ey - 2f, ex + 1.5f, ey + 2f, PixelPaints.fill)
+                                    }
+                                }
+                            }
                             // Clockwork Sentinel hovering brass drone construct
                             if (session.activeConstructTimer > 0.0) {
                                 val orbit = time * 1.9f

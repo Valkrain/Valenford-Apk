@@ -33,7 +33,9 @@ import androidx.compose.ui.unit.sp
 import com.example.game.GameUiSnapshot
 import com.example.game.GameViewModel
 import com.example.game.data.*
+import com.example.game.engine.biomeName
 import com.example.game.engine.getAvailableResourceQty
+import com.example.game.engine.hasPlacedHomestead
 import com.example.game.model.*
 import com.example.ui.inspector.*
 import com.example.ui.theme.*
@@ -54,16 +56,27 @@ fun HomesteadBuilderModal(
     var subTab by remember { mutableStateOf("plot") }
     var useCraftMode by remember { mutableStateOf(false) }
 
-    val tierTitle = when (uiState.homesteadTier) {
-        0 -> "Unclaimed Valenford Plot"
-        1 -> "Wayfarer Camp"
-        2 -> "Valenford Timber Cottage"
-        else -> "Valenford Grand Manor"
+    val isPlaced = hasPlacedHomestead(player)
+    val deedQty = player.inventory.filter { it.templateId == HOMESTEAD_DEED_TEMPLATE_ID }.sumOf { it.quantity }
+    val plotBiomeName = uiState.homesteadZone?.let { biomeName(it) }
+    val tierTitle = when {
+        !isPlaced && uiState.homesteadTier == 0 -> "Unclaimed Homestead"
+        !isPlaced && uiState.homesteadTier >= 1 -> "Packed Tier ${uiState.homesteadTier} Estate"
+        uiState.homesteadTier == 1 -> "${plotBiomeName ?: "Wilderness"} Wayfarer Camp"
+        uiState.homesteadTier == 2 -> "${plotBiomeName ?: "Wilderness"} Timber Cottage"
+        else -> "${plotBiomeName ?: "Wilderness"} Grand Manor"
     }
-    val tierBadgeColor = when (uiState.homesteadTier) {
-        0 -> t.textMuted
-        1 -> RpgColors.Orange
-        2 -> RpgColors.EmeraldLight
+    val locationSubtitle = if (isPlaced && plotBiomeName != null && uiState.homesteadX != null && uiState.homesteadY != null) {
+        "$plotBiomeName (${uiState.homesteadX}, ${uiState.homesteadY}) · Purse: ${uiState.gold}g · Tier ${uiState.homesteadTier}/3"
+    } else if (uiState.homesteadTier >= 1) {
+        "Unplaced Legacy Estate · Use Deed Outdoors · Purse: ${uiState.gold}g"
+    } else {
+        "No Active Plot · Acquire Homestead Deed · Purse: ${uiState.gold}g"
+    }
+    val tierBadgeColor = when {
+        !isPlaced -> t.textMuted
+        uiState.homesteadTier == 1 -> RpgColors.Orange
+        uiState.homesteadTier == 2 -> RpgColors.EmeraldLight
         else -> RpgColors.Violet
     }
 
@@ -109,7 +122,7 @@ fun HomesteadBuilderModal(
                             fontSize = 17.sp,
                         )
                         Text(
-                            text = "Southeast Valenford Estate · Purse: ${uiState.gold}g · Tier ${uiState.homesteadTier}/3",
+                            text = locationSubtitle,
                             color = t.textSecondary,
                             fontFamily = JakartaFamily,
                             fontSize = 11.5.sp,
@@ -119,23 +132,23 @@ fun HomesteadBuilderModal(
                         onClick = {
                             inspector.show(
                                 buildGenericInfoDetail(
-                                    title = "Player Camp & Homestead Guide",
-                                    subtitle = "From Wayfarer Camp to Grand Manor",
+                                    title = "Homestead Deed & Estate Guide",
+                                    subtitle = "Claim Any Clear Wilderness Plot Across All 6 Biomes",
                                     accentHex = "#E5B94C",
                                     monogram = "⌂",
                                     badges = listOf(
                                         DetailBadge("Tier ${uiState.homesteadTier} / 3", "#34D399"),
-                                        DetailBadge("Gold or Skill Crafting", "#FDE047"),
+                                        DetailBadge("9×9 Clear Ground", "#FDE047"),
                                     ),
                                     paragraphs = listOf(
-                                        "Claim your permanent Valenford plot cheaply with 60g or craft it directly from oak timber, cured hide, and copper ingots.",
-                                        "Customize your camp tent style, canvas and trim colors, and yard decor right away—then expand into a full walk-in Timber Cottage (Tier 2) and Grand Manor (Tier 3) with customizable building materials, roof colors, craft wings, and a Boss Trophy Vault.",
+                                        "Acquire a Homestead Land Deed by purchasing a Royal Charter (100,000g+ minimum) from Mayor Aldric at Valenford Town Hall, or by crafting one under Field Craft → Homestead with Tinkering 25 and mid-tier timber, ingots, hides, coal, and jade.",
+                                        "Activate the Deed from your Pack outdoors in any of the 6 biomes to survey a 9×9 clear natural ground footprint outside formal settlement exclusion zones. You may relocate your entire estate later with another Deed or a 25,000g Relocation Charter while keeping all upgrades, wings, and decor.",
                                     ),
                                     sections = listOf(
                                         DetailSection(
                                             heading = "Estate Progression",
                                             rows = listOf(
-                                                DetailRow("Tier 1 · Wayfarer Camp", "Customizable tent, yard decor, campfire & pack stash", DetailTone.POSITIVE),
+                                                DetailRow("Tier 1 · Wayfarer Camp", "Claimed by placing a Homestead Land Deed on an open 9×9 plot", DetailTone.POSITIVE),
                                                 DetailRow("Tier 2 · Timber Cottage", "Walk-in interior, 3 house materials, up to 4 craft wings", DetailTone.ACCENT),
                                                 DetailRow("Tier 3 · Grand Manor", "Ashlar & Mithril-Obsidian styles, Beast Paddock, +20% Mastery XP", DetailTone.GOLD),
                                             ),
@@ -191,7 +204,7 @@ fun HomesteadBuilderModal(
                             RpgChipBadge(uiState.houseMaterial.label, RpgColors.Cyan)
                         }
                     }
-                    if (uiState.homesteadTier >= 1) {
+                    if (isPlaced && uiState.homesteadTier >= 1) {
                         RpgOutlineButton(
                             text = "Rest",
                             compact = true,
@@ -254,7 +267,7 @@ fun HomesteadBuilderModal(
                             RpgPanelCard(
                                 modifier = Modifier.fillMaxWidth(),
                                 elevated = true,
-                                accentBorder = uiState.homesteadTier >= 1,
+                                accentBorder = isPlaced,
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -264,11 +277,17 @@ fun HomesteadBuilderModal(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(tierTitle, style = MaterialTheme.typography.titleSmall, color = t.textTitle)
                                         Text(
-                                            text = when (uiState.homesteadTier) {
-                                                0 -> "Stake your claim to pitch a permanent customizable Wayfarer Camp in Southeast Valenford."
-                                                1 -> "Your Wayfarer Camp provides campfire warmth, safe resting, yard decor, and custom tent styles."
-                                                2 -> "Walk through your cottage door to access private craft wings, indoor hearth rest, and trophy mounts."
-                                                else -> "Master Estate complete! Grants +20% Homestead Mastery XP, all materials, and Tamed Beast Paddock."
+                                            text = when {
+                                                !isPlaced && uiState.homesteadTier >= 1 ->
+                                                    "Your existing Tier ${uiState.homesteadTier} estate & upgrades are packed safely. Use your Homestead Land Deed outdoors in any of the 6 biomes to stake your new plot."
+                                                !isPlaced ->
+                                                    "Acquire a Homestead Land Deed (100,000g+ Charter from Mayor Aldric in Valenford Town Hall, or craft under Field Craft → Homestead) to claim an open 9×9 wilderness plot in any biome."
+                                                uiState.homesteadTier == 1 ->
+                                                    "Your Wayfarer Camp provides campfire warmth, safe resting, yard decor, and custom tent styles."
+                                                uiState.homesteadTier == 2 ->
+                                                    "Walk through your cottage door to access private craft wings, indoor hearth rest, and trophy mounts."
+                                                else ->
+                                                    "Master Estate complete! Grants +20% Homestead Mastery XP, all materials, and Tamed Beast Paddock."
                                             },
                                             style = MaterialTheme.typography.bodySmall,
                                             color = t.textSecondary,
@@ -276,7 +295,7 @@ fun HomesteadBuilderModal(
                                     }
                                     RpgChipBadge("Tier ${uiState.homesteadTier}/3", tierBadgeColor)
                                 }
-                                if (uiState.homesteadTier >= 1) {
+                                if (isPlaced && uiState.homesteadTier >= 1) {
                                     Spacer(Modifier.height(8.dp))
                                     RpgPrimaryButton(
                                         text = if (uiState.homesteadTier >= 2) "Rest in Homestead (Full Restore + Hearth Bonus)" else "Rest at Camp Bedroll (Restore Vitals)",
@@ -290,136 +309,223 @@ fun HomesteadBuilderModal(
                                 }
                             }
 
-                            // Next Tier Expansion Card
-                            val nextCost = HOMESTEAD_TIER_COSTS[uiState.homesteadTier + 1]
-                            if (nextCost != null) {
-                                val playerSkill = player.skills[nextCost.requiredSkill] ?: 0.0
-                                val skillMet = playerSkill >= nextCost.minSkill
-                                val allMaterialsMet = nextCost.craftMaterials.all { req ->
-                                    getAvailableResourceQty(player, req.templateId, true) >= req.quantity
-                                }
-                                val canGold = uiState.gold >= nextCost.goldCost
-                                val canCraft = skillMet && allMaterialsMet
-
+                            if (!isPlaced) {
+                                // Deed Acquisition & Direct Survey Card
                                 RpgPanelCard(
                                     modifier = Modifier.fillMaxWidth(),
                                     accentBorder = true,
                                 ) {
                                     Text(
-                                        text = t.formatTitle("Next Milestone: ${nextCost.title}"),
+                                        text = t.formatTitle("Homestead Land Deed"),
                                         style = MaterialTheme.typography.titleSmall,
                                         color = RpgColors.Gold,
                                     )
-                                    Text(nextCost.subtitle, style = MaterialTheme.typography.labelSmall, color = t.textMuted)
                                     Spacer(Modifier.height(4.dp))
-                                    Text(nextCost.summary, style = MaterialTheme.typography.bodySmall, color = t.textSecondary)
+                                    Text(
+                                        text = "• Purchase Charter: Mayor Aldric (Valenford Town Hall Armory) — 100,000g minimum.\n• Craft Deed: Field Craft → Homestead (Tinkering 25, 80 Oak Timber, 45 Yew Heartwood, 60 Iron Ingot, 35 Steel Ingot, 45 Cured Hide, 30 Forge Coal, 8 Jade Gem).\n• Placement: 9×9 (81 tiles) clear natural ground outside formal settlement exclusion zones in any of the 6 biomes.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = t.textSecondary,
+                                    )
                                     Spacer(Modifier.height(8.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Text("Deeds in Pack", style = MaterialTheme.typography.labelMedium, color = t.textSecondary)
+                                        Text(
+                                            text = "$deedQty owned",
+                                            fontFamily = JetBrainsMonoFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 12.sp,
+                                            color = if (deedQty > 0) RpgColors.EmeraldLight else RpgColors.Orange,
+                                        )
+                                    }
+                                    Spacer(Modifier.height(10.dp))
+                                    RpgPrimaryButton(
+                                        text = if (deedQty > 0) "Survey & Place Homestead Plot" else "Acquire a Homestead Deed First",
+                                        enabled = deedQty > 0,
+                                        accentColor = RpgColors.Gold,
+                                        onClick = { viewModel.startHomesteadDeedPlacementAction() },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .testTag("homestead_start_placement_button"),
+                                    )
+                                }
+                            } else {
+                                // Next Tier Expansion Card (Tier 2 & Tier 3)
+                                val nextCost = HOMESTEAD_TIER_COSTS[uiState.homesteadTier + 1]
+                                if (nextCost != null) {
+                                    val playerSkill = player.skills[nextCost.requiredSkill] ?: 0.0
+                                    val skillMet = playerSkill >= nextCost.minSkill
+                                    val allMaterialsMet = nextCost.craftMaterials.all { req ->
+                                        getAvailableResourceQty(player, req.templateId, true) >= req.quantity
+                                    }
+                                    val canGold = uiState.gold >= nextCost.goldCost
+                                    val canCraft = skillMet && allMaterialsMet
 
-                                    // Gold vs Craft Mode Selector
+                                    RpgPanelCard(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        accentBorder = true,
+                                    ) {
+                                        Text(
+                                            text = t.formatTitle("Next Milestone: ${nextCost.title}"),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = RpgColors.Gold,
+                                        )
+                                        Text(nextCost.subtitle, style = MaterialTheme.typography.labelSmall, color = t.textMuted)
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(nextCost.summary, style = MaterialTheme.typography.bodySmall, color = t.textSecondary)
+                                        Spacer(Modifier.height(8.dp))
+
+                                        // Gold vs Craft Mode Selector
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            RpgOutlineButton(
+                                                text = "Buy Charter (${nextCost.goldCost}g)",
+                                                selected = !useCraftMode,
+                                                onClick = { useCraftMode = false },
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .heightIn(min = 48.dp)
+                                                    .testTag("homestead_mode_gold"),
+                                            )
+                                            RpgOutlineButton(
+                                                text = "Build w/ Skills",
+                                                selected = useCraftMode,
+                                                onClick = { useCraftMode = true },
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .heightIn(min = 48.dp)
+                                                    .testTag("homestead_mode_craft"),
+                                            )
+                                        }
+
+                                        Spacer(Modifier.height(8.dp))
+                                        if (!useCraftMode) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                            ) {
+                                                Text("Charter Cost", style = MaterialTheme.typography.labelMedium, color = t.textSecondary)
+                                                Text(
+                                                    text = "${nextCost.goldCost}g (Purse: ${uiState.gold}g)",
+                                                    fontFamily = JetBrainsMonoFamily,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 12.sp,
+                                                    color = if (canGold) RpgColors.Gold else RpgColors.HpBright,
+                                                )
+                                            }
+                                        } else {
+                                            if (nextCost.minSkill > 0.0) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                ) {
+                                                    Text(
+                                                        text = "Required ${getSkillDisplayName(nextCost.requiredSkill)}",
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        color = t.textSecondary,
+                                                    )
+                                                    Text(
+                                                        text = "Lv ${playerSkill.roundToInt()} / ${nextCost.minSkill.roundToInt()}",
+                                                        fontFamily = JetBrainsMonoFamily,
+                                                        fontWeight = FontWeight.Bold,
+                                                        fontSize = 12.sp,
+                                                        color = if (skillMet) RpgColors.EmeraldLight else RpgColors.HpBright,
+                                                    )
+                                                }
+                                                Spacer(Modifier.height(4.dp))
+                                            }
+                                            nextCost.craftMaterials.forEach { req ->
+                                                val owned = getAvailableResourceQty(player, req.templateId, true)
+                                                val ok = owned >= req.quantity
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                ) {
+                                                    Text(
+                                                        text = getItemDisplayName(req.templateId),
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = t.textPrimary,
+                                                    )
+                                                    Text(
+                                                        text = "$owned / ${req.quantity}",
+                                                        fontFamily = JetBrainsMonoFamily,
+                                                        fontWeight = FontWeight.Bold,
+                                                        fontSize = 11.5.sp,
+                                                        color = if (ok) RpgColors.EmeraldLight else RpgColors.HpBright,
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        Spacer(Modifier.height(10.dp))
+                                        RpgPrimaryButton(
+                                            text = if (useCraftMode) "Craft ${nextCost.title}" else "${nextCost.title} (${nextCost.goldCost}g)",
+                                            enabled = if (useCraftMode) canCraft else canGold,
+                                            accentColor = RpgColors.Gold,
+                                            onClick = { viewModel.claimOrUpgradeHomesteadAction(useCraftMode) },
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 48.dp)
+                                                .testTag("homestead_upgrade_button"),
+                                        )
+                                    }
+                                } else {
+                                    RpgPanelCard(modifier = Modifier.fillMaxWidth(), accentBorder = true) {
+                                        Text("Grand Manor Complete", style = MaterialTheme.typography.titleSmall, color = RpgColors.Violet)
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(
+                                            text = "Your ${plotBiomeName ?: "frontier"} estate stands at Tier 3. Enjoy +20% Homestead Mastery XP, all five building materials, full color customization, yard decor, and all five interior wings.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = t.textSecondary,
+                                        )
+                                    }
+                                }
+
+                                // Relocate Estate Card (One active plot, relocatable via Deed or 25,000g Charter Fee)
+                                RpgPanelCard(modifier = Modifier.fillMaxWidth()) {
+                                    Text(
+                                        text = t.formatTitle("Relocate Estate"),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = t.textTitle,
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = "Move your entire Tier ${uiState.homesteadTier} estate, styles, yard decor, and interior wings to any clear 9×9 wilderness plot across all 6 biomes. Step outdoors before surveying.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = t.textSecondary,
+                                    )
+                                    Spacer(Modifier.height(8.dp))
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
                                         RpgOutlineButton(
-                                            text = "Buy Charter (${nextCost.goldCost}g)",
-                                            selected = !useCraftMode,
-                                            onClick = { useCraftMode = false },
+                                            text = if (deedQty > 0) "Use Deed ($deedQty)" else "Use Deed (0)",
+                                            compact = true,
+                                            enabled = deedQty > 0,
+                                            onClick = { viewModel.startHomesteadRelocationAction(useGoldFee = false) },
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .heightIn(min = 48.dp)
-                                                .testTag("homestead_mode_gold"),
+                                                .testTag("homestead_relocate_deed_button"),
                                         )
-                                        RpgOutlineButton(
-                                            text = "Build w/ Skills",
-                                            selected = useCraftMode,
-                                            onClick = { useCraftMode = true },
+                                        RpgPrimaryButton(
+                                            text = "Charter (${HOMESTEAD_RELOCATION_GOLD_FEE}g)",
+                                            compact = true,
+                                            enabled = uiState.gold >= HOMESTEAD_RELOCATION_GOLD_FEE,
+                                            accentColor = RpgColors.Cyan,
+                                            onClick = { viewModel.startHomesteadRelocationAction(useGoldFee = true) },
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .heightIn(min = 48.dp)
-                                                .testTag("homestead_mode_craft"),
+                                                .testTag("homestead_relocate_gold_button"),
                                         )
                                     }
-
-                                    Spacer(Modifier.height(8.dp))
-                                    if (!useCraftMode) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                        ) {
-                                            Text("Charter Cost", style = MaterialTheme.typography.labelMedium, color = t.textSecondary)
-                                            Text(
-                                                text = "${nextCost.goldCost}g (Purse: ${uiState.gold}g)",
-                                                fontFamily = JetBrainsMonoFamily,
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 12.sp,
-                                                color = if (canGold) RpgColors.Gold else RpgColors.HpBright,
-                                            )
-                                        }
-                                    } else {
-                                        if (nextCost.minSkill > 0.0) {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                            ) {
-                                                Text(
-                                                    text = "Required ${getSkillDisplayName(nextCost.requiredSkill)}",
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    color = t.textSecondary,
-                                                )
-                                                Text(
-                                                    text = "Lv ${playerSkill.roundToInt()} / ${nextCost.minSkill.roundToInt()}",
-                                                    fontFamily = JetBrainsMonoFamily,
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize = 12.sp,
-                                                    color = if (skillMet) RpgColors.EmeraldLight else RpgColors.HpBright,
-                                                )
-                                            }
-                                            Spacer(Modifier.height(4.dp))
-                                        }
-                                        nextCost.craftMaterials.forEach { req ->
-                                            val owned = getAvailableResourceQty(player, req.templateId, true)
-                                            val ok = owned >= req.quantity
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                            ) {
-                                                Text(
-                                                    text = getItemDisplayName(req.templateId),
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = t.textPrimary,
-                                                )
-                                                Text(
-                                                    text = "$owned / ${req.quantity}",
-                                                    fontFamily = JetBrainsMonoFamily,
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize = 11.5.sp,
-                                                    color = if (ok) RpgColors.EmeraldLight else RpgColors.HpBright,
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    Spacer(Modifier.height(10.dp))
-                                    RpgPrimaryButton(
-                                        text = if (useCraftMode) "Craft ${nextCost.title}" else "${nextCost.title} (${nextCost.goldCost}g)",
-                                        enabled = if (useCraftMode) canCraft else canGold,
-                                        accentColor = RpgColors.Gold,
-                                        onClick = { viewModel.claimOrUpgradeHomesteadAction(useCraftMode) },
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .heightIn(min = 48.dp)
-                                            .testTag("homestead_upgrade_button"),
-                                    )
-                                }
-                            } else {
-                                RpgPanelCard(modifier = Modifier.fillMaxWidth(), accentBorder = true) {
-                                    Text("Grand Manor Complete", style = MaterialTheme.typography.titleSmall, color = RpgColors.Violet)
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(
-                                        text = "Your Valenford estate stands at Tier 3. Enjoy +20% Homestead Mastery XP, all five building materials, full color customization, yard decor, and all five interior wings.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = t.textSecondary,
-                                    )
                                 }
                             }
                         }
@@ -428,7 +534,7 @@ fun HomesteadBuilderModal(
                             if (uiState.homesteadTier == 0) {
                                 RpgPanelCard(modifier = Modifier.fillMaxWidth()) {
                                     Text(
-                                        text = "Claim your Wayfarer Camp on the Plot & Expand tab first to customize tent styles, colors, and building materials.",
+                                        text = "Acquire and place a Homestead Land Deed first to customize tent styles, colors, and building materials.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = t.textMuted,
                                     )

@@ -92,6 +92,9 @@ fun stepSimulation(
         ensureLoreShrinesInSession(session)
         syncTravelingNpcsForActiveZone(session)
     }
+    if (session.activeHomesteadPlacement != null) {
+        updateHomesteadPlacementPreview(session)
+    }
     val dayInfo = getDayPhaseInfo(session.timeOfDay)
     val isDarkHours = dayInfo.darkness > 0.35
 
@@ -145,6 +148,7 @@ fun stepSimulation(
     tickDungeonMechanismsAndTraps(session, dt, buffs, callbacks)
     tickRiftTrialAffixes(session, dt, buffs, callbacks)
     tickArenaSession(session, dt)
+    stepStealthAndCrimeTick(session, dt, dayInfo, callbacks)
 
     // Fishing wait / bite loop
     if (session.fishingPhase == "waiting") {
@@ -219,9 +223,12 @@ fun stepSimulation(
     val spiritMult = if (p.isDead) 1.25 else 1.0
     val staggerSlow = if (hasCombatStatus(p.statusEffects, CombatStatusKind.STAGGER)) 0.65 else 1.0
     val drawSlow = if (p.bowDrawing) 0.72 else 1.0
+    val sneakMult = if (session.isSneaking && p.dodgeTimer <= 0.0) {
+        computeStealthSpeedMultiplier(p, session.stealthSmokeTimerSec > 0.0)
+    } else 1.0
     val setBonuses = getEffectiveSetBonuses(p)
     val augTotals = getPlayerEquippedAugmentTotals(p)
-    val speed = baseSpeed * buffs.speedMult * setBonuses.speedMult * (1.0 + augTotals.speedBonus) * encumbrance.moveMult * stormPenalty * dodgeMult * spiritMult * staggerSlow * drawSlow
+    val speed = baseSpeed * buffs.speedMult * setBonuses.speedMult * (1.0 + augTotals.speedBonus) * encumbrance.moveMult * stormPenalty * dodgeMult * spiritMult * staggerSlow * drawSlow * sneakMult
 
     val moving = mag > 0.04 || p.dodgeTimer > 0.0
     if (moving) {
@@ -456,17 +463,12 @@ fun stepSimulation(
         if ((npc.role == NpcRole.GUARD || npc.role == NpcRole.RANGER) &&
             !npc.provoked &&
             !p.isDead &&
-            p.reputation <= -10 &&
+            (p.bountyGold > 0 || p.reputation <= -10) &&
             distToP <= 5.5 &&
-            npc.warningCooldownSec <= 0.0
+            npc.warningCooldownSec <= 0.0 &&
+            !isPlayerHiddenInStealth(session)
         ) {
-            npc.warningCooldownSec = 24.0
-            npc.facing = computeFacingToward(npc.x, npc.y, p.x, p.y)
-            val fine = computeCivicRestitutionFine(p.reputation)
-            val name = p.appearance.name.ifBlank { "wanderer" }
-            spawnFloatingText(session, npc.x, npc.y - 1.45, "Watch Warning (${p.reputation} Rep · ${fine}g Fine)", "#fca5a5", 2.8)
-            setStatus(session, "${npc.name}: \"Steady there, $name—your Valenford standing is ${p.reputation}. Pay ${fine}g civic restitution to clear your record.\"")
-            sfx.humanVoice(sfx.getNpcVoiceProfile(npc.role.wire), VoiceEmotion.WARN, sfx.getNpcPitchBias(npc.id), calcAudioPan(npc.x, p.x))
+            triggerWatchConfrontationIfNeeded(session, npc)
         }
 
         val hasNightPatrol = npc.nightPatrolWaypoints.isNotEmpty() &&
@@ -800,12 +802,13 @@ fun stepSimulation(
         val slowMult = if (en.slowTimer > 0.0) 0.55 else 1.0
         val effSpeed = en.speed * slowMult * (if (en.bossPhase >= 3) 1.18 else if (en.bossPhase == 2) 1.08 else 1.0)
 
-        if (aggressive && dist <= en.aggroRange + (if (en.provoked) 4.0 else 0.0)) {
+        val effAggroRange = computeEffectiveEnemyAggroRange(session, en, en.aggroRange, dayInfo.phase)
+        if (aggressive && dist <= effAggroRange + (if (en.provoked) 4.0 else 0.0)) {
             anyHostileEngaged = true
             if (en.isBoss || en.isElite) {
                 highestBossPhase = max(highestBossPhase, en.bossPhase.coerceIn(1, 3))
             }
-            if (en.aiState != AiState.CHASE && dist <= en.aggroRange) {
+            if (en.aiState != AiState.CHASE && dist <= effAggroRange) {
                 en.aiState = AiState.CHASE
                 sfx.creatureSound(en.kind, CreatureAudioEvent.AGGRO, calcAudioPan(en.x, p.x))
             }
@@ -1280,7 +1283,7 @@ fun stepSimulation(
         nearCorpse != null && !p.isDead -> "Loot Corpse"
         atExit -> if (session.activeRiftTrial != null) "Exit Rift Trial" else "Exit Building"
         nearBldg != null -> if (nearBldg.id == "bldg_homestead" && p.homesteadTier < 2) {
-            if (p.homesteadTier == 0) "Claim Camp Plot" else "Manage Wayfarer Camp"
+            "Manage Wayfarer Camp"
         } else {
             "Enter ${nearBldg.name}"
         }
@@ -1289,7 +1292,7 @@ fun stepSimulation(
         nearRiftObelisk != null -> "Open Astral Rift"
         nearArenaTotem != null -> "Proving Grounds"
         nearFestivalShrine != null -> "Festival Shrine"
-        nearHomesteadSign != null -> if (p.homesteadTier == 0) "Claim Camp Plot" else "Camp & Homestead"
+        nearHomesteadSign != null -> "Camp & Homestead"
         nearCaravanWagon != null -> "Inspect Caravan"
         nearDungeonMech != null -> when (nearDungeonMech.kind) {
             NodeKind.DUNGEON_LEVER -> "Pull ${nearDungeonMech.name}"

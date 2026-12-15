@@ -57,6 +57,9 @@ private val CARTOGRAPHY_CHART_TEMPLATES = setOf(
     "expedition_chain_ledger",
     "dungeon_vault_chart",
     "guild_survey_chart",
+    "homestead_deed",
+    "smoke_pellet",
+    "forged_watch_writ",
 )
 
 fun hasCustomMagicSprite(templateId: String?): Boolean {
@@ -97,6 +100,57 @@ fun drawCartographyChartSprite(
             mpx(canvas, ox, oy, p, 8.8f, 4.8f, 3.0f, 2.6f, "#334155")
             mpx(canvas, ox, oy, p, 6.8f, 6.2f, 2.4f, 4.2f, "#334155")
             mpx(canvas, ox, oy, p, 9.4f, 9.2f, 2.2f, 2.2f, "#fbbf24")
+        }
+        "homestead_deed" -> {
+            // Royal Homestead Land Deed: gilded rollers, warm vellum parchment, house emblem & crimson wax seal
+            mpx(canvas, ox, oy, p, 1.8f, 2.0f, 12.4f, 1.8f, "#b45309")
+            mpx(canvas, ox, oy, p, 2.4f, 2.0f, 11.2f, 1.0f, "#fbbf24")
+            mpx(canvas, ox, oy, p, 1.8f, 12.2f, 12.4f, 1.8f, "#b45309")
+            mpx(canvas, ox, oy, p, 2.4f, 12.2f, 11.2f, 1.0f, "#fbbf24")
+            mpx(canvas, ox, oy, p, 2.8f, 3.8f, 10.4f, 8.4f, "#fef3c7")
+            mpx(canvas, ox, oy, p, 2.8f, 3.8f, 1.2f, 8.4f, "#e7d3a3")
+            // Small inked cottage roof & walls motif
+            mpx(canvas, ox, oy, p, 5.4f, 5.2f, 4.4f, 1.0f, "#78350f")
+            mpx(canvas, ox, oy, p, 6.2f, 4.4f, 2.8f, 0.9f, "#92400e")
+            mpx(canvas, ox, oy, p, 6.0f, 6.2f, 3.2f, 2.4f, "#92400e")
+            mpx(canvas, ox, oy, p, 7.2f, 7.2f, 0.9f, 1.4f, "#fef3c7")
+            // Charter script lines
+            mpx(canvas, ox, oy, p, 4.6f, 9.5f, 4.2f, 0.8f, "#a16207")
+            mpx(canvas, ox, oy, p, 4.6f, 10.8f, 3.2f, 0.8f, "#a16207")
+            // Crimson & gold royal wax seal
+            mpx(canvas, ox, oy, p, 9.4f, 8.6f, 3.0f, 3.0f, "#b91c1c")
+            mpx(canvas, ox, oy, p, 10.0f, 9.2f, 1.8f, 1.8f, "#ef4444")
+            mpx(canvas, ox, oy, p, 10.4f, 9.6f, 1.0f, 1.0f, "#fde047")
+        }
+        "smoke_pellet" -> {
+            // Shadow Smoke Pellet: soot-wrapped dark sphere with indigo & violet smoke wisps
+            mpx(canvas, ox, oy, p, 3.0f, 5.2f, 10.0f, 8.2f, "#312e81", alpha = 0.28f)
+            mpx(canvas, ox, oy, p, 4.4f, 6.0f, 7.2f, 7.2f, "#1e1b4b")
+            mpx(canvas, ox, oy, p, 5.2f, 6.8f, 5.6f, 5.6f, "#312e81")
+            mpx(canvas, ox, oy, p, 5.6f, 7.2f, 2.2f, 2.0f, "#818cf8")
+            mpx(canvas, ox, oy, p, 6.0f, 7.6f, 1.0f, 1.0f, "#e0e7ff")
+            // Twine wrap band
+            mpx(canvas, ox, oy, p, 4.4f, 9.2f, 7.2f, 1.1f, "#64748b")
+            // Rising curl of silver-violet smoke
+            mpx(canvas, ox, oy, p, 7.0f, 4.4f, 2.2f, 1.8f, "#94a3b8")
+            mpx(canvas, ox, oy, p, 8.4f, 2.8f, 2.6f, 1.8f, "#a5b4fc", alpha = 0.85f)
+            mpx(canvas, ox, oy, p, 5.8f, 2.0f, 2.6f, 1.4f, "#cbd5e1", alpha = 0.72f)
+        }
+        "forged_watch_writ" -> {
+            // Forged Watch Writ: official cream parchment with royal indigo ribbon & gold Watch emblem
+            mpx(canvas, ox, oy, p, 2.4f, 2.2f, 11.2f, 11.6f, "#475569")
+            mpx(canvas, ox, oy, p, 3.2f, 3.0f, 9.6f, 10.0f, "#fef3c7")
+            mpx(canvas, ox, oy, p, 3.2f, 3.0f, 1.0f, 10.0f, "#e2c896")
+            // Counterfeit Watch calligraphy lines
+            mpx(canvas, ox, oy, p, 4.8f, 4.4f, 6.4f, 0.9f, "#334155")
+            mpx(canvas, ox, oy, p, 4.8f, 6.0f, 5.4f, 0.9f, "#475569")
+            mpx(canvas, ox, oy, p, 4.8f, 7.6f, 4.0f, 0.9f, "#475569")
+            // Indigo silk ribbon & gilded Watch wax stamp
+            mpx(canvas, ox, oy, p, 8.6f, 8.2f, 3.2f, 3.2f, "#4338ca")
+            mpx(canvas, ox, oy, p, 9.2f, 8.8f, 2.0f, 2.0f, "#818cf8")
+            mpx(canvas, ox, oy, p, 9.7f, 9.3f, 1.0f, 1.0f, "#fde047")
+            mpx(canvas, ox, oy, p, 9.2f, 11.4f, 0.9f, 1.8f, "#312e81")
+            mpx(canvas, ox, oy, p, 10.5f, 11.4f, 0.9f, 1.8f, "#312e81")
         }
         else -> {
             // guild_survey_chart

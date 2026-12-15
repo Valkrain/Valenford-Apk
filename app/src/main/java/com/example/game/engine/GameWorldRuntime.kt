@@ -115,10 +115,19 @@ class GameWorldSession(
     var gatherStreakTimer: Double = 0.0,
     var activeLockpick: LockpickSessionState? = null,
     var activeTavernDice: TavernDiceSessionState? = null,
-    // Pass 2 endgame trials & roadside event session state
+    // Pass 2 endgame trials, roadside event & dynamic homestead placement session state
     var activeArenaSession: ArenaSessionState? = null,
     var activeRiftTrial: RiftTrialSessionState? = null,
     var activeRoadsideEvent: RoadsideEventState? = null,
+    var activeHomesteadPlacement: HomesteadPlacementState? = null,
+    // Subterfuge, Stealth, Pickpocketing & Watch Confrontation session state
+    var isSneaking: Boolean = false,
+    var stealthVisibility: Double = 0.0,
+    var stealthEyeState: StealthEyeState = StealthEyeState.HIDDEN,
+    var stealthSmokeTimerSec: Double = 0.0,
+    var stealthXpTickSec: Double = 0.0,
+    var activePickpocket: PickpocketSessionState? = null,
+    var activeWatchConfrontation: WatchConfrontationState? = null,
     var lastRoadsideEventDay: Int = 0,
     var lastFestivalSeasonAnnounced: Season? = null,
     // Cartography active ambushes & Spyglass visual pulse rings
@@ -150,6 +159,7 @@ class GameWorldSession(
             world = generateWorld().toMutableMap()
             world.values.forEach { rollPristineNodesForZone(it) }
             ensureLoreShrinesInSession(this)
+            migrateLegacyHomesteadIfNeeded(this)
             syncHomesteadPlotAndInterior(this)
             syncTravelingNpcsForActiveZone(this)
         }

@@ -47,6 +47,7 @@ import com.example.game.model.ItemArchetype
 import com.example.game.model.PlayerState
 import com.example.game.model.SpecialAmmoKind
 import com.example.game.model.SpellId
+import com.example.game.model.StealthEyeState
 import com.example.game.model.TamedCompanion
 import com.example.ui.canvas.BestiaryPixelIllustrationCanvas
 import com.example.ui.canvas.SpellSigilCanvas
@@ -184,7 +185,11 @@ fun CombatActionCluster(
     bowDrawing: Boolean,
     bowDrawSec: Double,
     crossbowReloadSec: Double,
+    isSneaking: Boolean,
+    stealthEyeState: StealthEyeState,
+    stealthSmokeTimerSec: Double,
     onToggleBelt: () -> Unit,
+    onToggleSneak: () -> Unit,
     onHoldAttack: (Boolean) -> Unit,
     onUseTechnique: () -> Unit,
     onCycleStance: () -> Unit,
@@ -469,6 +474,27 @@ fun CombatActionCluster(
                 size = 50.dp,
                 testTag = "combat_block_button",
                 onHoldChanged = onHoldBlock,
+            )
+            val sneakAccent = when {
+                stealthSmokeTimerSec > 0.0 -> Color(0xFFA5B4FC)
+                isSneaking && stealthEyeState == StealthEyeState.HIDDEN -> Color(0xFF818CF8)
+                isSneaking && stealthEyeState == StealthEyeState.SUSPICIOUS -> RpgColors.Gold
+                isSneaking -> RpgColors.HpBright
+                else -> t.textSecondary
+            }
+            val sneakLabel = when {
+                stealthSmokeTimerSec > 0.0 -> "Smoke"
+                isSneaking && stealthEyeState == StealthEyeState.HIDDEN -> "Hidden"
+                isSneaking -> "Sneak"
+                else -> "Sneak"
+            }
+            TapCircleButton(
+                label = sneakLabel,
+                icon = if (isSneaking) Icons.Default.VisibilityOff else Icons.Default.RemoveRedEye,
+                accent = sneakAccent,
+                size = 50.dp,
+                testTag = "hud_sneak_toggle_button",
+                onClick = onToggleSneak,
             )
             val dodgeReady = dodgeCooldown <= 0.05
             TapCircleButton(

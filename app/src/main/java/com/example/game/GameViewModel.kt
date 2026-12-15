@@ -208,6 +208,10 @@ data class GameUiSnapshot(
     val arenaBestWaveTier: Int = 0,
     val mythicRiftClears: Int = 0,
     val homesteadTier: Int = 0,
+    val homesteadZone: BiomeId? = null,
+    val homesteadX: Int? = null,
+    val homesteadY: Int? = null,
+    val activeHomesteadPlacement: HomesteadPlacementState? = null,
     val campStyle: CampStyle = CampStyle.PAVILION,
     val houseMaterial: HouseMaterial = HouseMaterial.TIMBER_THATCH,
     val homesteadPrimaryColor: String = "#b45309",
@@ -221,6 +225,21 @@ data class GameUiSnapshot(
     val activeRiftTrial: RiftTrialSessionState? = null,
     val unlockedRiftBossIds: Set<String> = emptySet(),
     val activeRoadsideEvent: RoadsideEventState? = null,
+    // Subterfuge, Stealth, Pickpocketing & Crime System state
+    val isSneaking: Boolean = false,
+    val stealthVisibility: Double = 0.0,
+    val stealthEyeState: StealthEyeState = StealthEyeState.HIDDEN,
+    val stealthSmokeTimerSec: Double = 0.0,
+    val bountyGold: Int = 0,
+    val crimeHeat: Double = 0.0,
+    val stolenItemCount: Int = 0,
+    val smokePelletCount: Int = 0,
+    val forgedWritCount: Int = 0,
+    val pickpocketCandidateName: String? = null,
+    val pickpocketCandidateIsRich: Boolean = false,
+    val pickpocketSuccessOdds: Int = 0,
+    val activePickpocket: PickpocketSessionState? = null,
+    val activeWatchConfrontation: WatchConfrontationState? = null,
 )
 
 data class ActiveBossHudInfo(
@@ -466,6 +485,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         session.activeLockpick = null
         session.activeTavernDice = null
         session.activeTaming = null
+        session.activeHomesteadPlacement = null
+        session.isSneaking = false
+        session.stealthVisibility = 0.0
+        session.stealthEyeState = StealthEyeState.HIDDEN
+        session.stealthSmokeTimerSec = 0.0
+        session.activePickpocket = null
+        session.activeWatchConfrontation = null
         session.player = createFreshPlayer(appearance, difficulty)
         session.currentZone = BiomeId.VALENFORD
         session.currentInterior = null
@@ -1338,6 +1364,62 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun usePackItem(item: GameItem) {
         handleUseItemFromPack(session, item, simCallbacks)
+        if (session.activeHomesteadPlacement != null ||
+            item.templateId == SMOKE_PELLET_TEMPLATE_ID ||
+            item.templateId == FORGED_WRIT_TEMPLATE_ID
+        ) {
+            activeModal = ActiveModal.NONE
+        }
+        emitUiNow()
+    }
+
+    fun toggleSneakAction() {
+        togglePlayerSneak(session)
+        emitUiNow()
+    }
+
+    fun attemptPickpocketAction() {
+        attemptPickpocketTarget(session, simCallbacks)
+        emitUiNow()
+    }
+
+    fun strikePickpocketAction() {
+        strikePickpocketTiming(session, simCallbacks)
+        emitUiNow()
+    }
+
+    fun cancelPickpocketAction() {
+        cancelPickpocketSession(session)
+        emitUiNow()
+    }
+
+    fun useSmokePelletAction() {
+        useSmokePellet(session, simCallbacks)
+        emitUiNow()
+    }
+
+    fun resolveWatchPayAction() {
+        resolveWatchPayAndSurrender(session)
+        emitUiNow()
+    }
+
+    fun resolveWatchWritAction() {
+        useForgedWatchWrit(session, simCallbacks)
+        emitUiNow()
+    }
+
+    fun resolveWatchFleeAction(useSmoke: Boolean) {
+        resolveWatchFlee(session, useSmoke, simCallbacks)
+        emitUiNow()
+    }
+
+    fun launderStolenItemAction(item: GameItem) {
+        handleLaunderStolenItem(session, item, simCallbacks)
+        emitUiNow()
+    }
+
+    fun fenceBribeBountyAction() {
+        handleFenceBribeBounty(session)
         emitUiNow()
     }
 
@@ -1598,6 +1680,44 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         return ok
     }
 
+    fun startHomesteadDeedPlacementAction(): Boolean {
+        val ok = beginHomesteadPlacementMode(
+            session = session,
+            isRelocation = hasPlacedHomestead(session.player),
+            usesGoldRelocationFee = false,
+        )
+        if (ok) {
+            activeModal = ActiveModal.NONE
+        }
+        emitUiNow()
+        return ok
+    }
+
+    fun startHomesteadRelocationAction(useGoldFee: Boolean): Boolean {
+        val ok = beginHomesteadPlacementMode(
+            session = session,
+            isRelocation = true,
+            usesGoldRelocationFee = useGoldFee,
+        )
+        if (ok) {
+            activeModal = ActiveModal.NONE
+        }
+        emitUiNow()
+        return ok
+    }
+
+    fun confirmHomesteadPlacementAction(): Boolean {
+        val ok = confirmHomesteadPlacement(session, simCallbacks)
+        if (ok) saveGame(silent = true)
+        emitUiNow()
+        return ok
+    }
+
+    fun cancelHomesteadPlacementAction() {
+        cancelHomesteadPlacementMode(session)
+        emitUiNow()
+    }
+
     fun customizeHomesteadAction(
         campStyle: CampStyle? = null,
         houseMaterial: HouseMaterial? = null,
@@ -1838,6 +1958,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         session.player.targetX = null
         session.player.targetY = null
         session.activeTaming = null
+        session.activeHomesteadPlacement = null
+        session.isSneaking = false
+        session.stealthVisibility = 0.0
+        session.stealthEyeState = StealthEyeState.HIDDEN
+        session.stealthSmokeTimerSec = 0.0
+        session.activePickpocket = null
+        session.activeWatchConfrontation = null
         getActiveCompanions(session.player).forEachIndexed { idx, comp ->
             comp.x = tx + if (idx == 0) 1.0 else -1.0
             comp.y = ty + 0.6
@@ -1961,6 +2088,20 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
         } else null
+        val ppCandidate = if (
+            session.world.isNotEmpty() &&
+            !p.isDead &&
+            session.activePickpocket == null &&
+            session.activeWatchConfrontation == null
+        ) {
+            findNearbyPickpocketCandidate(session)
+        } else null
+        val ppOdds = ppCandidate?.let {
+            computePickpocketSuccessChance(session, it)
+        } ?: 0
+        val stolenCount = p.inventory.sumOf { if (it.isStolen) it.quantity else 0 }
+        val smokeCount = getInventoryResourceQty(p, SMOKE_PELLET_TEMPLATE_ID)
+        val writCount = getInventoryResourceQty(p, FORGED_WRIT_TEMPLATE_ID)
         return GameUiSnapshot(
             revision = ++revisionCounter,
             screen = screen,
@@ -2083,6 +2224,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             arenaBestWaveTier = p.arenaBestWaveTier,
             mythicRiftClears = p.mythicRiftClears,
             homesteadTier = p.homesteadTier,
+            homesteadZone = p.homesteadZone,
+            homesteadX = p.homesteadX,
+            homesteadY = p.homesteadY,
+            activeHomesteadPlacement = session.activeHomesteadPlacement?.let { hp ->
+                hp.copy(tileValidity = hp.tileValidity.toList())
+            },
             campStyle = p.campStyle,
             houseMaterial = p.houseMaterial,
             homesteadPrimaryColor = p.homesteadPrimaryColor,
@@ -2100,6 +2247,20 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             activeRoadsideEvent = session.activeRoadsideEvent?.copy(
                 raiderIds = session.activeRoadsideEvent?.raiderIds?.toMutableList() ?: mutableListOf(),
             ),
+            isSneaking = session.isSneaking,
+            stealthVisibility = session.stealthVisibility,
+            stealthEyeState = session.stealthEyeState,
+            stealthSmokeTimerSec = session.stealthSmokeTimerSec,
+            bountyGold = p.bountyGold,
+            crimeHeat = p.crimeHeat,
+            stolenItemCount = stolenCount,
+            smokePelletCount = smokeCount,
+            forgedWritCount = writCount,
+            pickpocketCandidateName = ppCandidate?.name,
+            pickpocketCandidateIsRich = ppCandidate?.profile?.isRichTarget == true,
+            pickpocketSuccessOdds = ppOdds,
+            activePickpocket = session.activePickpocket?.copy(),
+            activeWatchConfrontation = session.activeWatchConfrontation?.copy(),
         )
     }
 

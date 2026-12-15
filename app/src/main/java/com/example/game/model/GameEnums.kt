@@ -30,7 +30,8 @@ enum class SkillId(val wire: String) {
     CARTOGRAPHY("cartography"),
     FISHING("fishing"),
     ATHLETICS("athletics"),
-    SURVIVAL("survival");
+    SURVIVAL("survival"),
+    SUBTERFUGE("subterfuge");
 
     companion object {
         fun fromWire(v: String?): SkillId? =
@@ -728,7 +729,8 @@ enum class NpcRole(val wire: String) {
     GUARD("Guard"),
     MINSTREL("Minstrel"),
     FESTIVAL_STEWARD("FestivalSteward"),
-    ARENA_MASTER("ArenaMaster");
+    ARENA_MASTER("ArenaMaster"),
+    FENCE("Fence");
 
     companion object {
         fun fromWire(v: String?): NpcRole =
@@ -744,7 +746,8 @@ enum class MarketKind(val wire: String) {
     TANNERY_GOODS("tannery_goods"),
     ANGLER_TACKLE("angler_tackle"),
     CARAVAN_EXCHANGE("caravan_exchange"),
-    FESTIVAL_STALL("festival_stall");
+    FESTIVAL_STALL("festival_stall"),
+    BLACK_MARKET_FENCE("black_market_fence");
 
     companion object {
         fun fromWire(v: String?): MarketKind? =

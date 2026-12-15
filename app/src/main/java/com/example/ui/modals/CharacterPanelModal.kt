@@ -181,7 +181,8 @@ private fun StatsAndSkillsTab(
                                         DetailRow("Mainhand Weapon Damage", "${wepRange.first} – ${wepRange.second}", DetailTone.WARNING),
                                         DetailRow("Total Armor Defense", "$totalArmor", DetailTone.POSITIVE),
                                         DetailRow("Arcane Focus Bonus", "+$totalMagic", DetailTone.MAGIC),
-                                        DetailRow("Career Tallies", "${player.kills} Foes Slain · ${player.itemsForged} Items Forged", DetailTone.GOLD),
+                                        DetailRow("Career Tallies", "${player.kills} Foes Slain · ${player.itemsForged} Items Forged · ${player.totalPickpockets} Pickpockets · ${player.totalHeists} Heists", DetailTone.GOLD),
+                                        DetailRow("Watch Bounty", if (uiState.bountyGold > 0) "${uiState.bountyGold}g Active Bounty (${uiState.stolenItemCount} Stolen in Pack)" else "No Active Watch Bounty", if (uiState.bountyGold > 0) DetailTone.DANGER else DetailTone.POSITIVE),
                                         DetailRow("Next Fame Rank", fameInfo.nextTierLabel?.let { "$it at ${fameInfo.nextTierMin} Fame" } ?: "Highest Renown Tier Reached", DetailTone.ACCENT),
                                     ),
                                 ),
@@ -209,10 +210,18 @@ private fun StatsAndSkillsTab(
                     Text(fameInfo.label, style = MaterialTheme.typography.titleSmall, color = parseComposeColor(fameInfo.colorHex))
                     Text("Fame ${uiState.fame} · ${fameInfo.nextTierLabel?.let { "Next: $it (${fameInfo.nextTierMin})" } ?: "Max Tier"}", style = MaterialTheme.typography.bodySmall, color = t.textMuted)
                 }
-                RpgChipBadge(
-                    text = "${repInfo.label} (${if (uiState.reputation > 0) "+" else ""}${uiState.reputation})",
-                    color = parseComposeColor(repInfo.colorHex),
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (uiState.bountyGold > 0) {
+                        RpgChipBadge(
+                            text = "Bounty ${uiState.bountyGold}g",
+                            color = RpgColors.HpBright,
+                        )
+                    }
+                    RpgChipBadge(
+                        text = "${repInfo.label} (${if (uiState.reputation > 0) "+" else ""}${uiState.reputation})",
+                        color = parseComposeColor(repInfo.colorHex),
+                    )
+                }
             }
             Spacer(Modifier.height(4.dp))
             Text(
@@ -248,11 +257,12 @@ private fun StatsAndSkillsTab(
                 StatTile("Slain / Forged", "${player.kills} / ${player.itemsForged}", RpgColors.Gold, Modifier.weight(1f))
             }
             Spacer(Modifier.height(6.dp))
-            val homesteadLabel = when (uiState.homesteadTier) {
-                0 -> "Unclaimed"
-                1 -> "Camp"
-                2 -> "Cottage"
-                else -> "Grand Manor"
+            val homesteadLabel = when {
+                uiState.homesteadTier == 0 -> "Unclaimed"
+                uiState.homesteadZone == null -> "Unplaced (Deed)"
+                uiState.homesteadTier == 1 -> "Camp (${com.example.game.world.BIOME_META[uiState.homesteadZone]?.shortName ?: "Wild"})"
+                uiState.homesteadTier == 2 -> "Cottage (${com.example.game.world.BIOME_META[uiState.homesteadZone]?.shortName ?: "Wild"})"
+                else -> "Manor (${com.example.game.world.BIOME_META[uiState.homesteadZone]?.shortName ?: "Wild"})"
             }
             val arenaTitle = getArenaRankTitle(uiState.arenaBestWaveTier) ?: "Unranked"
             Row(
@@ -264,19 +274,17 @@ private fun StatsAndSkillsTab(
                 StatTile("Rifts (${uiState.mythicRiftClears})", "${uiState.mythicSigils} Sigils", RpgColors.Violet, Modifier.weight(1f))
                 StatTile("Festival", "${uiState.festivalRibbons} Ribbons", RpgColors.Cyan, Modifier.weight(1f))
             }
-            if (uiState.homesteadTier >= 1) {
-                Spacer(Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                ) {
-                    RpgOutlineButton(
-                        text = "Open Homestead Ledger",
-                        compact = true,
-                        onClick = { viewModel.openModal(ActiveModal.HOMESTEAD_BUILDER) },
-                        modifier = Modifier.testTag("stats_open_homestead_button"),
-                    )
-                }
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                RpgOutlineButton(
+                    text = if (uiState.homesteadZone != null) "Open Homestead Ledger" else "Homestead Deed & Ledger",
+                    compact = true,
+                    onClick = { viewModel.openModal(ActiveModal.HOMESTEAD_BUILDER) },
+                    modifier = Modifier.testTag("stats_open_homestead_button"),
+                )
             }
         }
 

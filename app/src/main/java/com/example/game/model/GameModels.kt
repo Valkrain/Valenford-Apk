@@ -159,6 +159,7 @@ data class GameItem(
     val buffColor: String? = null,
     val setId: String? = null,
     var locked: Boolean = false,
+    var isStolen: Boolean = false,
 )
 
 data class ActiveSetBonusInfo(
@@ -393,6 +394,9 @@ data class PlayerState(
     var lastFestivalRibbonDay: Int = 0,
     // Camp-to-Homestead progression & customization
     var homesteadTier: Int = 0, // 0 = unowned, 1 = Wayfarer Camp, 2 = Timber Cottage, 3 = Grand Manor
+    var homesteadZone: BiomeId? = null,
+    var homesteadX: Int? = null,
+    var homesteadY: Int? = null,
     var campStyle: CampStyle = CampStyle.PAVILION,
     var houseMaterial: HouseMaterial = HouseMaterial.TIMBER_THATCH,
     var homesteadPrimaryColor: String = "#b45309",
@@ -410,6 +414,65 @@ data class PlayerState(
     val festivalsAttended: MutableList<String> = mutableListOf(),
     var caravansRescued: Int = 0,
     val claimedDeeds: MutableList<String> = mutableListOf(),
+    // Subterfuge, Crime, Witness & Bounty tracking
+    var bountyGold: Int = 0,
+    var crimeHeat: Double = 0.0,
+    var totalPickpockets: Int = 0,
+    var totalHeists: Int = 0,
+    var lifetimeStolenValue: Int = 0,
+    val pickpocketCooldowns: MutableMap<String, Int> = mutableMapOf(),
+)
+
+enum class StealthEyeState(val label: String) {
+    HIDDEN("Hidden"),
+    SUSPICIOUS("Suspicious"),
+    SPOTTED("Spotted"),
+}
+
+data class PickpocketSessionState(
+    val targetId: String,
+    val targetName: String,
+    val isEnemyTarget: Boolean = false,
+    val wealthLabel: String,
+    val cursorPos: Double = 0.0, // 0.0..1.0 oscillating needle
+    val cursorDir: Int = 1,
+    val cursorSpeed: Double = 0.72,
+    val sweetStart: Double = 0.34,
+    val sweetEnd: Double = 0.66,
+    val jackpotStart: Double = 0.45,
+    val jackpotEnd: Double = 0.55,
+    val attemptsLeft: Int = 2,
+    val successOddsPct: Int = 55,
+    val behindBonus: Boolean = false,
+    val nightBonus: Boolean = false,
+    val witnessRiskCount: Int = 0,
+    val statusNote: String = "Tap Lift Pouch when the needle enters the gold/emerald zone!",
+)
+
+data class WatchConfrontationState(
+    val guardNpcId: String,
+    val guardName: String,
+    val bountyGold: Int,
+    val stolenItemCount: Int,
+    val hasForgedWrit: Boolean,
+    val reputation: Int,
+    val summary: String,
+)
+
+data class HomesteadPlacementState(
+    val isRelocation: Boolean = false,
+    val usesGoldRelocationFee: Boolean = false,
+    val zoneId: BiomeId = BiomeId.VALENFORD,
+    val centerX: Int = 0,
+    val centerY: Int = 0,
+    val valid: Boolean = false,
+    val clearTileCount: Int = 0,
+    val requiredTileCount: Int = 81,
+    val statusReason: String = "",
+    val nearestSettlementName: String? = null,
+    val nearestSettlementDist: Int = 999,
+    val nearestSettlementReq: Int = 0,
+    val tileValidity: List<Boolean> = emptyList(),
 )
 
 data class SaveSlotSummary(

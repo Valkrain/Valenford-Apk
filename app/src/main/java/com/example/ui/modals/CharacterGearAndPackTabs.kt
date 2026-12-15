@@ -612,11 +612,20 @@ fun InventoryPackTab(
                                                 }
                                                 item.category == ItemCategory.CONSUMABLE -> {
                                                     val isScroll = isSpellScrollTemplate(item.templateId)
+                                                    val isHomesteadDeed = item.templateId == HOMESTEAD_DEED_TEMPLATE_ID
                                                     add(
                                                         DetailAction(
-                                                            label = if (isScroll) "Read Scroll" else "Use Item",
+                                                            label = when {
+                                                                isHomesteadDeed -> "Survey & Place Plot"
+                                                                isScroll -> "Read Scroll"
+                                                                else -> "Use Item"
+                                                            },
                                                             isPrimary = true,
-                                                            accentColorHex = if (isScroll) "#A855F7" else "#10B981",
+                                                            accentColorHex = when {
+                                                                isHomesteadDeed -> "#E5B94C"
+                                                                isScroll -> "#A855F7"
+                                                                else -> "#10B981"
+                                                            },
                                                         ) { viewModel.usePackItem(item) },
                                                     )
                                                 }
@@ -681,6 +690,9 @@ fun InventoryPackTab(
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f, fill = false),
                                     )
+                                    if (item.isStolen) {
+                                        RpgChipBadge("STOLEN", RpgColors.HpBright, fontSize = 9.5.sp)
+                                    }
                                     Text("${totalWeight} lb", style = MaterialTheme.typography.labelSmall, color = t.textDim)
                                 }
 
@@ -739,10 +751,24 @@ fun InventoryPackTab(
                                         }
                                         item.category == ItemCategory.CONSUMABLE -> {
                                             val isScroll = isSpellScrollTemplate(item.templateId)
+                                            val isHomesteadDeed = item.templateId == HOMESTEAD_DEED_TEMPLATE_ID
+                                            val isSmoke = item.templateId == SMOKE_PELLET_TEMPLATE_ID
+                                            val isWrit = item.templateId == FORGED_WRIT_TEMPLATE_ID
                                             RpgPrimaryButton(
-                                                text = if (isScroll) "Read Scroll" else "Use",
+                                                text = when {
+                                                    isHomesteadDeed -> "Place Plot"
+                                                    isSmoke -> "Smoke Vanish"
+                                                    isWrit -> "Use Writ"
+                                                    isScroll -> "Read Scroll"
+                                                    else -> "Use"
+                                                },
                                                 compact = true,
-                                                accentColor = if (isScroll) RpgColors.Violet else RpgColors.Emerald,
+                                                accentColor = when {
+                                                    isHomesteadDeed -> RpgColors.Gold
+                                                    isSmoke || isWrit -> Color(0xFF6366F1)
+                                                    isScroll -> RpgColors.Violet
+                                                    else -> RpgColors.Emerald
+                                                },
                                                 onClick = { viewModel.usePackItem(item) },
                                             )
                                         }
