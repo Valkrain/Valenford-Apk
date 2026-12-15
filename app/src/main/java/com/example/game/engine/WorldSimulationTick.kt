@@ -749,6 +749,9 @@ fun stepSimulation(
     for (en in allActiveEnemies.toList()) {
         if (session.currentZone != enemyLoopZone || session.currentInterior != enemyLoopInterior) break
         if (en.dead) {
+            if (en.arenaWaveTag != null || en.mythicTier > 0 || en.id.startsWith("boss_skel_")) {
+                continue
+            }
             en.respawnTimer -= dt
             if (en.respawnTimer <= 0.0) {
                 en.dead = false
@@ -1192,6 +1195,9 @@ fun stepSimulation(
             }
             for (en in oz.enemies) {
                 if (en.dead) {
+                    if (en.arenaWaveTag != null || en.mythicTier > 0 || en.id.startsWith("boss_skel_")) {
+                        continue
+                    }
                     en.respawnTimer = max(0.0, en.respawnTimer - elapsed)
                     if (en.respawnTimer <= 0.0) {
                         en.dead = false

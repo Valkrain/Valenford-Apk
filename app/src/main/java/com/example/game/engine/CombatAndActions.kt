@@ -1796,12 +1796,17 @@ fun performArcaneBolt(
             for (en in session.getActiveEnemies()) {
                 if (!en.dead && en.disposition != CreatureDisposition.FRIENDLY && hypot(en.x - p.x, en.y - p.y) <= rad) {
                     damageEnemy(session, en, power.toDouble(), isSpellCrit, (spell.knockbackPower ?: 0.0) > 0.0, spell.slowDuration ?: 0.0, callbacks)
-                    if ((spell.knockbackPower ?: 0.0) > 0.0) {
+                    if (!en.dead && (spell.knockbackPower ?: 0.0) > 0.0) {
+                        val kbMult = when {
+                            en.mythicTier > 0 -> 0.25
+                            en.isBoss -> 0.45
+                            else -> 1.0
+                        }
                         val dx = en.x - p.x
                         val dy = en.y - p.y
                         val len = max(0.1, hypot(dx, dy))
-                        en.knockbackVx = (dx / len) * (spell.knockbackPower ?: 6.5)
-                        en.knockbackVy = (dy / len) * (spell.knockbackPower ?: 6.5)
+                        en.knockbackVx = (dx / len) * (spell.knockbackPower ?: 6.5) * kbMult
+                        en.knockbackVy = (dy / len) * (spell.knockbackPower ?: 6.5) * kbMult
                     }
                 }
             }
@@ -1825,11 +1830,18 @@ fun performArcaneBolt(
                     if (spell.aoeRadius != null) {
                         damageEnemy(session, en, power * 0.78, isSpellCrit, true, 0.0, callbacks)
                     }
-                    val dx = en.x - p.x
-                    val dy = en.y - p.y
-                    val len = max(0.1, hypot(dx, dy))
-                    en.knockbackVx = (dx / len) * kb
-                    en.knockbackVy = (dy / len) * kb
+                    if (!en.dead) {
+                        val kbMult = when {
+                            en.mythicTier > 0 -> 0.25
+                            en.isBoss -> 0.45
+                            else -> 1.0
+                        }
+                        val dx = en.x - p.x
+                        val dy = en.y - p.y
+                        val len = max(0.1, hypot(dx, dy))
+                        en.knockbackVx = (dx / len) * kb * kbMult
+                        en.knockbackVy = (dy / len) * kb * kbMult
+                    }
                 }
             }
             applySpellBuffIfPresent()

@@ -1246,6 +1246,7 @@ data class RiftTrialSessionState(
     val returnY: Double,
     var affixPulseTimer: Double = 4.5,
     var bossDefeated: Boolean = false,
+    val suppressedNormalBossIds: List<String> = emptyList(),
 )
 
 data class RoadsideEventState(

@@ -1,6 +1,7 @@
 package com.example.game
 
 import android.app.Application
+import android.view.Choreographer
 import androidx.compose.runtime.MutableLongState
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.lifecycle.AndroidViewModel
@@ -270,9 +271,26 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private var freezeTime: Boolean = false
     private var lastUiEmitMs: Long = 0L
     private var lastAutoSaveMs: Long = 0L
+    private var lastHeavyHudStatsMs: Long = 0L
+    private var cachedRealmSummaries: List<RealmExplorationSummary> = emptyList()
+    private var cachedActiveZoneCompletionPct: Int = 0
+    private var cachedClaimableMilestonesCount: Int = 0
+    private var cachedClaimableDeedsCount: Int = 0
     private var revisionCounter: Long = 0L
     private var simJob: Job? = null
+    private var simRunning: Boolean = false
+    private var lastFrameNs: Long = 0L
     private var pendingIntroOnStart: Boolean = false
+
+    private val frameCallback = object : Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            if (!simRunning) return
+            stepFrame(frameTimeNanos)
+            if (simRunning) {
+                Choreographer.getInstance().postFrameCallback(this)
+            }
+        }
+    }
 
     private val _uiState = MutableStateFlow(buildSnapshot())
     val uiState: StateFlow<GameUiSnapshot> = _uiState.asStateFlow()
@@ -561,8 +579,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun enterCutsceneMode(returnToPlaying: Boolean = false) {
-        simJob?.cancel()
-        simJob = null
+        stopSimulationLoop()
         cutsceneReturnToPlaying = returnToPlaying
         screen = ScreenMode.CUTSCENE
         session.activeTavernDice = null
@@ -613,8 +630,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun returnToTitle() {
         saveGame(silent = true)
         refreshSlotMetadata()
-        simJob?.cancel()
-        simJob = null
+        stopSimulationLoop()
         screen = ScreenMode.TITLE
         activeModal = ActiveModal.NONE
         session.activeTavernDice = null
@@ -632,44 +648,61 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         emitUiNow()
     }
 
-    private fun startSimulationLoop() {
+    private fun stopSimulationLoop() {
+        simRunning = false
         simJob?.cancel()
-        simJob = viewModelScope.launch {
-            var lastNs = System.nanoTime()
-            while (isActive) {
-                delay(16L)
-                val nowNs = System.nanoTime()
-                val dt = ((nowNs - lastNs) / 1_000_000_000.0).coerceIn(0.001, 0.05)
-                lastNs = nowNs
+        simJob = null
+        runCatching { Choreographer.getInstance().removeFrameCallback(frameCallback) }
+    }
 
-                if (screen == ScreenMode.PLAYING && activeModal == ActiveModal.NONE) {
-                    val savedTod = session.timeOfDay
-                    lastProximity = stepSimulation(
-                        session = session,
-                        dt = dt,
-                        nowMs = System.currentTimeMillis(),
-                        inputVec = PlayerInputVector(inputDx, inputDy),
-                        nightSightSetting = false,
-                        callbacks = simCallbacks,
-                    )
-                    if (freezeTime) {
-                        session.timeOfDay = savedTod
-                    }
-                    renderTick.longValue += 1L
-
-                    val nowMs = System.currentTimeMillis()
-                    if (nowMs - lastUiEmitMs >= 33L) {
-                        lastUiEmitMs = nowMs
-                        _uiState.value = buildSnapshot()
-                    }
-                    if (nowMs - lastAutoSaveMs >= 30_000L) {
-                        lastAutoSaveMs = nowMs
-                        saveGame(silent = true)
-                    }
-                } else {
-                    renderTick.longValue += 1L
+    private fun startSimulationLoop() {
+        stopSimulationLoop()
+        simRunning = true
+        lastFrameNs = System.nanoTime()
+        val choreographerStarted = runCatching {
+            Choreographer.getInstance().postFrameCallback(frameCallback)
+            true
+        }.getOrDefault(false)
+        if (!choreographerStarted) {
+            simJob = viewModelScope.launch {
+                while (isActive && simRunning) {
+                    delay(16L)
+                    stepFrame(System.nanoTime())
                 }
             }
+        }
+    }
+
+    private fun stepFrame(nowNs: Long) {
+        val dt = ((nowNs - lastFrameNs) / 1_000_000_000.0).coerceIn(0.001, 0.05)
+        lastFrameNs = nowNs
+
+        if (screen == ScreenMode.PLAYING && activeModal == ActiveModal.NONE) {
+            val savedTod = session.timeOfDay
+            val nowMs = System.currentTimeMillis()
+            lastProximity = stepSimulation(
+                session = session,
+                dt = dt,
+                nowMs = nowMs,
+                inputVec = PlayerInputVector(inputDx, inputDy),
+                nightSightSetting = false,
+                callbacks = simCallbacks,
+            )
+            if (freezeTime) {
+                session.timeOfDay = savedTod
+            }
+            renderTick.longValue += 1L
+
+            if (nowMs - lastUiEmitMs >= 50L) {
+                lastUiEmitMs = nowMs
+                _uiState.value = buildSnapshot(forceHeavyStats = false)
+            }
+            if (nowMs - lastAutoSaveMs >= 30_000L) {
+                lastAutoSaveMs = nowMs
+                saveGame(silent = true)
+            }
+        } else {
+            renderTick.longValue += 1L
         }
     }
 
@@ -731,6 +764,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun onAppPause() {
         sfx.onAppPause()
+        stopSimulationLoop()
         if (screen == ScreenMode.PLAYING) {
             saveGame(silent = true)
         }
@@ -738,6 +772,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun onAppResume() {
         sfx.onAppResume(resumeMusic = screen != ScreenMode.CUTSCENE)
+        if (screen == ScreenMode.PLAYING) {
+            startSimulationLoop()
+        }
     }
 
     // --- Modal & Tab Routing ---
@@ -1874,11 +1911,35 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun emitUiNow() {
-        _uiState.value = buildSnapshot()
+        lastUiEmitMs = System.currentTimeMillis()
+        _uiState.value = buildSnapshot(forceHeavyStats = true)
         renderTick.longValue += 1L
     }
 
-    private fun buildSnapshot(): GameUiSnapshot {
+    private fun refreshHeavyHudStatsIfNeeded(force: Boolean) {
+        if (session.world.isEmpty()) {
+            cachedRealmSummaries = emptyList()
+            cachedActiveZoneCompletionPct = 0
+            cachedClaimableMilestonesCount = 0
+            cachedClaimableDeedsCount = 0
+            return
+        }
+        val nowMs = System.currentTimeMillis()
+        if (!force && cachedRealmSummaries.isNotEmpty() && nowMs - lastHeavyHudStatsMs < 1_500L) {
+            return
+        }
+        lastHeavyHudStatsMs = nowMs
+        val summaries = getAllRealmSummaries(session)
+        cachedRealmSummaries = summaries
+        cachedActiveZoneCompletionPct = summaries.firstOrNull { it.zoneId == session.currentZone }?.completionPct ?: 0
+        cachedClaimableMilestonesCount = summaries.sumOf { s ->
+            REALM_MILESTONE_TIERS.count { t -> s.completionPct >= t && t !in s.claimedTiers }
+        }
+        cachedClaimableDeedsCount = evaluateHeroicDeeds(session).count { it.completed && !it.claimed }
+    }
+
+    private fun buildSnapshot(forceHeavyStats: Boolean = true): GameUiSnapshot {
+        refreshHeavyHudStatsIfNeeded(force = forceHeavyStats)
         val p = session.player
         val weight = getInventoryWeight(p.inventory)
         val maxCarry = getPlayerMaxCarryWeight(p)
@@ -2004,13 +2065,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             spyglassCooldownSec = p.spyglassCooldownSec,
             treasureClueCount = p.treasureClues.size,
             treasureHuntsCompleted = p.treasureHuntsCompleted,
-            activeZoneCompletionPct = if (session.world.isNotEmpty()) computeRealmExplorationSummary(session, session.currentZone).completionPct else 0,
-            claimableMilestonesCount = if (session.world.isNotEmpty()) {
-                getAllRealmSummaries(session).sumOf { s ->
-                    REALM_MILESTONE_TIERS.count { t -> s.completionPct >= t && t !in s.claimedTiers }
-                }
-            } else 0,
-            realmSummaries = if (session.world.isNotEmpty()) getAllRealmSummaries(session) else emptyList(),
+            activeZoneCompletionPct = cachedActiveZoneCompletionPct,
+            claimableMilestonesCount = cachedClaimableMilestonesCount,
+            realmSummaries = cachedRealmSummaries,
             season = getSeasonForDay(session.dayCount),
             activeAetherWardShield = session.activeAetherWardShield,
             activeAetherWardMax = session.activeAetherWardMax,
@@ -2034,9 +2091,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             campDecorUnlocked = p.campDecorUnlocked.toList(),
             homesteadUpgrades = p.homesteadUpgrades.toList(),
             claimedDeeds = p.claimedDeeds.toList(),
-            claimableDeedsCount = if (session.world.isNotEmpty()) {
-                evaluateHeroicDeeds(session).count { it.completed && !it.claimed }
-            } else 0,
+            claimableDeedsCount = cachedClaimableDeedsCount,
             activeArenaSession = session.activeArenaSession?.copy(
                 waveEnemyIds = session.activeArenaSession?.waveEnemyIds?.toMutableList() ?: mutableListOf(),
             ),
@@ -2050,7 +2105,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         super.onCleared()
-        simJob?.cancel()
+        stopSimulationLoop()
         sfx.stopMusic()
         sfx.stopAmbience()
     }

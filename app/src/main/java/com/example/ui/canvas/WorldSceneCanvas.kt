@@ -107,6 +107,9 @@ private val renderQueue = ArrayList<RenderItem>(128)
 private val visibleChunksScratch = ArrayList<StaticWorldChunk>(24)
 private val dynamicEntitiesScratch = ArrayList<DynEntityPos>(64)
 private val occluderKeysScratch = HashSet<Int>(128)
+private val questMapScratch = HashMap<String, com.example.game.model.QuestProgress>(32)
+private val questMarkersScratch = HashMap<String, Boolean>(24)
+private val activeCluesScratch = ArrayList<com.example.game.model.TreasureMapClue>(8)
 private var cachedLightBitmap: Bitmap? = null
 
 private fun getLightBitmap(w: Int, h: Int): Bitmap {
@@ -264,21 +267,29 @@ fun WorldSceneCanvas(
             session.worldTileChunkDirty = false
         }
 
-        val questMap = session.quests.associateBy { it.id }
-        val questMarkers = HashMap<String, Boolean>(16)
+        questMapScratch.clear()
+        for (q in session.quests) {
+            questMapScratch[q.id] = q
+        }
+        questMarkersScratch.clear()
         for (n in npcs) {
             val qid = n.questId ?: continue
-            val q = questMap[qid]
-            if (q != null && q.stage < 99) questMarkers[n.id] = true
+            val q = questMapScratch[qid]
+            if (q != null && q.stage < 99) questMarkersScratch[n.id] = true
         }
         if (activeBuilding == null) {
             for (b in zone.buildings) {
-                val hasQ = zone.npcs.any { n ->
-                    n.interiorId == b.interiorId && n.questId != null && (questMap[n.questId]?.stage ?: 99) < 99
+                var hasQ = false
+                for (n in zone.npcs) {
+                    if (n.interiorId == b.interiorId && n.questId != null && (questMapScratch[n.questId]?.stage ?: 99) < 99) {
+                        hasQ = true
+                        break
+                    }
                 }
-                if (hasQ) questMarkers[b.id] = true
+                if (hasQ) questMarkersScratch[b.id] = true
             }
         }
+        val questMarkers = questMarkersScratch
 
         val hoverPos = if (System.currentTimeMillis() < tapMarkerUntilMs) tapMarkerWorld else null
         val fishingBobber = if (session.fishingPhase != "idle" && activeBuilding == null) {
@@ -289,9 +300,13 @@ fun WorldSceneCanvas(
             )
         } else null
 
-        val activeClues = session.player.treasureClues.filter {
-            it.zoneId == session.currentZone && it.interiorId == session.currentInterior && it.coordsRevealed
+        activeCluesScratch.clear()
+        for (clue in session.player.treasureClues) {
+            if (clue.zoneId == session.currentZone && clue.interiorId == session.currentInterior && clue.coordsRevealed) {
+                activeCluesScratch.add(clue)
+            }
         }
+        val activeClues = activeCluesScratch
 
         val hasNightSight = session.player.activeBuffs.any { it.kind == BuffKind.NIGHT_SIGHT && it.remainingSec > 0.0 }
         val survLv = session.player.skills[SkillId.SURVIVAL] ?: 0.0
@@ -938,8 +953,8 @@ fun WorldSceneCanvas(
                                 val drawFrac = (p.bowDrawSec.toFloat() / maxDraw).coerceIn(0f, 1f)
                                 val inSweetSpot = p.bowDrawSec in 0.50..0.96
                                 val barW = 36f
-                                val bx = (r.sx - barW * 0.5f).roundToInt().toFloat()
-                                val by = (r.sy - 48f).roundToInt().toFloat()
+                                val bx = r.sx - barW * 0.5f
+                                val by = r.sy - 48f
                                 PixelPaints.fill.color = Color.argb(225, 14, 17, 23)
                                 canvas.drawRect(bx - 1.5f, by - 1.5f, bx + barW + 1.5f, by + 5.5f, PixelPaints.fill)
                                 // Sweet-spot zone backdrop
@@ -1032,8 +1047,8 @@ fun WorldSceneCanvas(
             for (ptPart in session.particles) {
                 val (pxP, pyP) = entityIsoF(ptPart.x, ptPart.y)
                 PixelPaints.fill.color = parseHexColor(ptPart.color)
-                val l = pxP.roundToInt().toFloat()
-                val t = (pyP - ptPart.z.toFloat()).roundToInt().toFloat()
+                val l = pxP
+                val t = pyP - ptPart.z.toFloat()
                 val s = ptPart.size.toFloat()
                 canvas.drawRect(l, t, l + s, t + s, PixelPaints.fill)
             }

@@ -461,11 +461,16 @@ fun triggerPerfectParry(
 
     if (attacker != null && !attacker.dead) {
         applyCombatStatusToEnemy(session, attacker, CombatStatusKind.STAGGER, 1.9, 0.0, "Perfect Parry")
+        val kbMult = when {
+            attacker.mythicTier > 0 -> 0.25
+            attacker.isBoss -> 0.45
+            else -> 1.0
+        }
         val dx = attacker.x - p.x
         val dy = attacker.y - p.y
         val len = max(0.1, hypot(dx, dy))
-        attacker.knockbackVx = (dx / len) * 5.2
-        attacker.knockbackVy = (dy / len) * 5.2
+        attacker.knockbackVx = (dx / len) * 5.2 * kbMult
+        attacker.knockbackVy = (dy / len) * 5.2 * kbMult
     }
     setStatus(session, "Perfect Parry vs $attackerName! Staggered foe — strike now for a 1.85x Counter-Riposte!")
 }
@@ -750,7 +755,6 @@ fun performWeaponTechnique(session: GameWorldSession, callbacks: SimulationCallb
     val activeEnemies = session.getActiveEnemies().filter { !it.dead && it.disposition != CreatureDisposition.FRIENDLY }
 
     p.actionKind = ActionKind.POWER
-    tryDamageCrackedWallsInArc(session, p.x, p.y, 2.9, basePower * 1.45)
     tryDamageCrackedWallsInArc(session, p.x, p.y, 2.9, basePower * 1.45)
     p.attackTimer = 0.34
     p.actionDuration = 0.34

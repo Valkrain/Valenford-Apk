@@ -9,4 +9,7 @@
     <string name="app_update_browser_note">Tapping Update Now downloads and installs the update directly inside Valenford.</string>
     <string name="app_update_now_button">Update Now</string>
     <string name="app_update_later_button">Later</string>
+    <string name="app_update_downloading_label">Downloading Valenford update…</string>
+    <string name="app_update_downloading_button">Downloading…</string>
+    <string name="app_update_cancel_button">Cancel</string>
 </resources>

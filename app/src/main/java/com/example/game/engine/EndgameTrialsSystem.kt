@@ -49,7 +49,7 @@ fun startRiftTrial(
     val targetZoneId = preset.originZone
     val targetInteriorId = riftInteriorForBoss(preset.bossId)
     val targetZone = session.world[targetZoneId] ?: return false
-    val bldg = targetZone.buildings.firstOrNull { it.interiorId == targetInteriorId } ?: return false
+    if (targetZone.buildings.none { it.interiorId == targetInteriorId }) return false
 
     val retZone = session.currentZone
     val retInterior = session.currentInterior
@@ -61,13 +61,17 @@ fun startRiftTrial(
     val scaledDmg = (preset.baseDamage * scalars.dmgMult).roundToInt().toDouble()
     val scaledSpeed = preset.speed * scalars.speedMult * frenziedMult
 
-    // Clear any lingering temporary rift bosses in that room
-    targetZone.enemies.removeAll { it.interiorId == targetInteriorId && it.mythicTier > 0 }
-    // Temporarily suppress normal boss in the sanctum so only the Mythic Rift encounter spawns cleanly
+    // Clear any lingering temporary rift bosses or summoned minions in that room
+    targetZone.enemies.removeAll {
+        it.interiorId == targetInteriorId && (it.mythicTier > 0 || it.id.startsWith("boss_skel_"))
+    }
+    // Temporarily suppress living normal bosses in the sanctum so only the Mythic Rift encounter spawns cleanly
+    val suppressedNormalIds = mutableListOf<String>()
     for (en in targetZone.enemies) {
-        if (en.interiorId == targetInteriorId && en.isBoss && en.mythicTier == 0) {
+        if (en.interiorId == targetInteriorId && en.isBoss && en.mythicTier == 0 && !en.dead) {
             en.dead = true
             en.respawnTimer = 600.0
+            suppressedNormalIds += en.id
         }
     }
 
@@ -125,6 +129,7 @@ fun startRiftTrial(
         returnInteriorId = retInterior,
         returnX = retX,
         returnY = retY,
+        suppressedNormalBossIds = suppressedNormalIds,
     )
     getActiveCompanions(p).forEachIndexed { idx, c ->
         c.x = p.x + if (idx == 0) -1.2 else 1.2
@@ -144,8 +149,27 @@ fun startRiftTrial(
 fun evacuateOrLeaveRiftTrial(session: GameWorldSession, defeated: Boolean) {
     val trial = session.activeRiftTrial ?: return
     val p = session.player
+    val riftInteriorId = session.currentInterior
     session.world[session.currentZone]?.let { z ->
-        z.enemies.removeAll { it.id == trial.spawnedEnemyId }
+        z.enemies.removeAll {
+            it.id == trial.spawnedEnemyId ||
+                (riftInteriorId != null && it.interiorId == riftInteriorId && (it.mythicTier > 0 || it.id.startsWith("boss_skel_")))
+        }
+        if (trial.suppressedNormalBossIds.isNotEmpty()) {
+            for (en in z.enemies) {
+                if (en.id in trial.suppressedNormalBossIds) {
+                    en.dead = false
+                    en.hp = en.maxHp
+                    en.respawnTimer = 0.0
+                    en.x = en.homeX
+                    en.y = en.homeY
+                    en.provoked = false
+                    en.aiState = AiState.IDLE
+                    en.bossPhase = 1
+                    en.statusEffects.clear()
+                }
+            }
+        }
         session.rebuildPartition(z.id)
     }
     session.projectiles.clear()
@@ -212,9 +236,18 @@ fun onRiftBossDefeated(
         tryUnlockRareBlueprint(session, trial.bossName)
     }
 
-    // Clear any lingering boss or affix hazards so they cannot strike or trigger evacuation after victory
+    // Clear any lingering boss, summoned minions, or affix hazards so nothing strikes or respawns after victory
+    val riftInteriorId = session.currentInterior
+    session.world[session.currentZone]?.let { z ->
+        z.enemies.removeAll {
+            it.id == trial.spawnedEnemyId ||
+                (riftInteriorId != null && it.interiorId == riftInteriorId && (it.mythicTier > 0 || it.id.startsWith("boss_skel_")))
+        }
+        session.rebuildPartition(z.id)
+    }
     session.groundTelegraphs.clear()
     session.projectiles.clear()
+    session.lockedEnemyId = null
     p.statusEffects.clear()
 
     trial.bossDefeated = true
@@ -327,6 +360,14 @@ fun startArenaBout(
     p.hp = min(p.maxHp, max(p.hp, p.maxHp * 0.85))
     p.stamina = p.maxStamina
     p.invulnTimer = 1.2
+    p.statusEffects.clear()
+    session.projectiles.clear()
+    session.groundTelegraphs.clear()
+    session.lockedEnemyId = null
+    getActiveCompanions(p).forEachIndexed { idx, c ->
+        c.x = p.x + if (idx == 0) -1.2 else 1.2
+        c.y = p.y + 0.5
+    }
 
     val arena = ArenaSessionState(
         tier = tier,
@@ -348,6 +389,8 @@ fun spawnArenaWave(
     waveNum: Int,
 ) {
     val zone = session.world[BiomeId.VALENFORD] ?: return
+    // Purge any dead/lingering challengers from prior waves so they never respawn mid-bout
+    zone.enemies.removeAll { it.arenaWaveTag != null }
     val specs = buildArenaWaveEnemies(arena.tier, waveNum)
     arena.waveEnemyIds.clear()
     val angleStep = (Math.PI * 2.0) / max(1, specs.size)
@@ -439,7 +482,40 @@ fun onArenaEnemyDefeated(
         addInventoryItem(session, createUnidentifiedRelic(3, BiomeId.VALENFORD))
     }
 
+    // Auto-collect any uncollected loot drops inside the Arena ring before returning the player
+    val lootIter = session.groundLoot.iterator()
+    while (lootIter.hasNext()) {
+        val gl = lootIter.next()
+        if (gl.zoneId == BiomeId.VALENFORD && gl.interiorId == null && hypot(gl.x - 229.0, gl.y - 182.0) <= 10.0) {
+            if (gl.gold > 0) p.gold += gl.gold
+            for (it in gl.items) {
+                addInventoryItem(session, it)
+            }
+            lootIter.remove()
+        }
+    }
+
+    session.world[BiomeId.VALENFORD]?.let { z ->
+        z.enemies.removeAll { it.arenaWaveTag != null }
+        session.rebuildPartition(BiomeId.VALENFORD)
+    }
+    session.projectiles.clear()
+    session.groundTelegraphs.clear()
+    session.lockedEnemyId = null
+    p.statusEffects.clear()
+    p.x = arena.returnX
+    p.y = arena.returnY
+    p.targetX = null
+    p.targetY = null
+    p.blocking = false
+    p.actionKind = null
+    p.invulnTimer = max(p.invulnTimer, 1.0)
+    getActiveCompanions(p).forEachIndexed { idx, c ->
+        c.x = p.x + if (idx == 0) -1.0 else 1.0
+        c.y = p.y + 0.8
+    }
     session.activeArenaSession = null
+
     sfx.skillUp()
     spawnParticles(session, p.x, p.y, "#fbbf24", 26, 3.4)
     spawnFloatingText(session, p.x, p.y - 1.6, "${tier.label} Victory!", tier.colorHex, 2.3)
@@ -466,6 +542,10 @@ fun evacuateOrForfeitArena(session: GameWorldSession, defeated: Boolean) {
     p.blocking = false
     p.actionKind = null
     p.statusEffects.clear()
+    getActiveCompanions(p).forEachIndexed { idx, c ->
+        c.x = p.x + if (idx == 0) -1.0 else 1.0
+        c.y = p.y + 0.8
+    }
 
     if (defeated) {
         p.isDead = false

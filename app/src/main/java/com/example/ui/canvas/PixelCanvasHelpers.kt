@@ -151,10 +151,10 @@ fun pxColor(
 ) {
     val paint = PixelPaints.fill
     paint.color = if (alpha < 0.999f) argbWithAlpha(color, alpha) else color
-    val l = (ox + gx * p).roundToInt().toFloat()
-    val t = (oy + gy * p).roundToInt().toFloat()
-    val w = (gw * p).roundToInt().toFloat()
-    val h = (gh * p).roundToInt().toFloat()
+    val l = ox + gx * p
+    val t = oy + gy * p
+    val w = gw * p
+    val h = gh * p
     canvas.drawRect(l, t, l + w, t + h, paint)
 }
 
@@ -315,8 +315,8 @@ fun drawCachedLabel(
     }
     canvas.drawBitmap(
         entry.bitmap,
-        (x - entry.w * 0.5f).roundToInt().toFloat(),
-        (y - entry.baselineY).roundToInt().toFloat(),
+        x - entry.w * 0.5f,
+        y - entry.baselineY,
         PixelPaints.bitmap,
     )
 }

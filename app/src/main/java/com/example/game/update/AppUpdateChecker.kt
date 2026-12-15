@@ -1,6 +1,5 @@
 package com.example.game.update
 
-import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -8,7 +7,9 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
@@ -90,7 +91,7 @@ object AppUpdateChecker {
     suspend fun downloadAndInstallApk(
         context: Context,
         downloadUrl: String,
-        onProgress: (Float) -> Unit,
+        onProgress: (Float?) -> Unit,
         onError: (String) -> Unit,
     ): Boolean = withContext(Dispatchers.IO) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -105,14 +106,15 @@ object AppUpdateChecker {
                         }
                         context.startActivity(intent)
                     }
+                    onError("Please enable \"Install unknown apps\" permission for Valenford and tap Update Now again.")
                 }
-                onError("Please enable \"Install unknown apps\" permission for Valenford and tap Update Now again.")
                 return@withContext false
             }
         }
 
         var conn: HttpURLConnection? = null
         val apkFile = File(context.cacheDir, "Valenford-debug-update.apk")
+        val tempFile = File(context.cacheDir, "Valenford-debug-update.apk.tmp")
         try {
             val url = URL(downloadUrl)
             conn = (url.openConnection() as HttpURLConnection).apply {
@@ -120,42 +122,74 @@ object AppUpdateChecker {
                 connectTimeout = 15_000
                 readTimeout = 30_000
                 instanceFollowRedirects = true
+                setRequestProperty("User-Agent", "Valenford-Android")
             }
             conn.connect()
             val responseCode = conn.responseCode
             if (responseCode !in 200..299) {
-                onError("Failed to download update (HTTP $responseCode)")
+                withContext(Dispatchers.Main) {
+                    onError("Failed to download update (HTTP $responseCode)")
+                }
                 return@withContext false
             }
 
-            val fileLength = conn.contentLength.toLong()
-            val inputStream = conn.inputStream
-            val outputStream = apkFile.outputStream()
+            val fileLength = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                conn.contentLengthLong
+            } else {
+                conn.contentLength.toLong()
+            }
+            if (fileLength <= 0L) {
+                withContext(Dispatchers.Main) { onProgress(null) }
+            }
 
             val data = ByteArray(8192)
-            var total: Long = 0
-            var count: Int
-            while (inputStream.read(data).also { count = it } != -1) {
-                total += count.toLong()
-                outputStream.write(data, 0, count)
-                if (fileLength > 0) {
-                    val progress = (total * 100f) / fileLength
-                    onProgress(progress.coerceIn(0f, 100f))
+            var total = 0L
+            var lastReportedPct = -1f
+            conn.inputStream.use { inputStream ->
+                tempFile.outputStream().use { outputStream ->
+                    var count: Int
+                    while (inputStream.read(data).also { count = it } != -1) {
+                        coroutineContext.ensureActive()
+                        total += count.toLong()
+                        outputStream.write(data, 0, count)
+                        if (fileLength > 0L) {
+                            val progress = ((total * 100f) / fileLength).coerceIn(0f, 100f)
+                            if (progress - lastReportedPct >= 1f || progress >= 100f) {
+                                lastReportedPct = progress
+                                withContext(Dispatchers.Main) { onProgress(progress) }
+                            }
+                        }
+                    }
+                    outputStream.flush()
                 }
             }
-            outputStream.flush()
-            outputStream.close()
-            inputStream.close()
+
+            if (apkFile.exists()) {
+                apkFile.delete()
+            }
+            if (!tempFile.renameTo(apkFile)) {
+                tempFile.copyTo(apkFile, overwrite = true)
+                tempFile.delete()
+            }
 
             withContext(Dispatchers.Main) {
+                if (fileLength > 0L && lastReportedPct < 100f) {
+                    onProgress(100f)
+                }
                 val success = installApkFile(context, apkFile)
                 if (!success) {
                     onError("Could not launch package installer.")
                 }
+                success
             }
-            true
+        } catch (e: CancellationException) {
+            tempFile.delete()
+            throw e
         } catch (e: Exception) {
-            onError(e.localizedMessage ?: "Download error")
+            tempFile.delete()
+            withContext(Dispatchers.Main) {
+                onError(e.localizedMessage ?: "Download error")
+            }
             false
         } finally {
             conn?.disconnect()

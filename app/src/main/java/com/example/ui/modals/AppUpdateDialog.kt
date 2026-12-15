@@ -28,7 +28,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -46,6 +45,7 @@ import com.example.R
 import com.example.game.update.AppUpdateChecker
 import com.example.game.update.AvailableAppUpdate
 import com.example.ui.theme.*
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -54,15 +54,23 @@ fun AppUpdateDialog(
     update: AvailableAppUpdate,
     onDismiss: () -> Unit,
 ) {
-    BackHandler { onDismiss() }
-
     val t = LocalUiTokens.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     var isDownloading by remember { mutableStateOf(false) }
-    var downloadProgress by remember { mutableFloatStateOf(0f) }
+    var downloadProgress by remember { mutableStateOf<Float?>(0f) }
+    var downloadJob by remember { mutableStateOf<Job?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    val cancelAndDismiss = {
+        downloadJob?.cancel()
+        downloadJob = null
+        isDownloading = false
+        onDismiss()
+    }
+
+    BackHandler { cancelAndDismiss() }
 
     Box(
         modifier = Modifier
@@ -117,19 +125,17 @@ fun AppUpdateDialog(
                             fontSize = 12.5.sp,
                         )
                     }
-                    if (!isDownloading) {
-                        IconButton(
-                            onClick = onDismiss,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("app_update_close_button"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = stringResource(R.string.app_update_close_cd),
-                                tint = t.textSecondary,
-                            )
-                        }
+                    IconButton(
+                        onClick = cancelAndDismiss,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("app_update_close_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = stringResource(R.string.app_update_close_cd),
+                            tint = t.textSecondary,
+                        )
                     }
                 }
 
@@ -151,28 +157,37 @@ fun AppUpdateDialog(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
+                        val progressValue = downloadProgress
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(
-                                text = "Downloading Valenford update...",
+                                text = stringResource(R.string.app_update_downloading_label),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = t.textPrimary,
                             )
                             Text(
-                                text = "${downloadProgress.roundToInt()}%",
+                                text = if (progressValue != null) "${progressValue.roundToInt()}%" else "…",
                                 fontFamily = JetBrainsMonoFamily,
                                 fontWeight = FontWeight.Bold,
                                 color = RpgColors.Gold,
                             )
                         }
-                        LinearProgressIndicator(
-                            progress = { downloadProgress / 100f },
-                            modifier = Modifier.fillMaxWidth(),
-                            color = RpgColors.Gold,
-                            trackColor = t.bgSurface,
-                        )
+                        if (progressValue != null) {
+                            LinearProgressIndicator(
+                                progress = { (progressValue / 100f).coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxWidth(),
+                                color = RpgColors.Gold,
+                                trackColor = t.bgSurface,
+                            )
+                        } else {
+                            LinearProgressIndicator(
+                                modifier = Modifier.fillMaxWidth(),
+                                color = RpgColors.Gold,
+                                trackColor = t.bgSurface,
+                            )
+                        }
                     }
                 } else {
                     Text(
@@ -200,32 +215,47 @@ fun AppUpdateDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    if (!isDownloading) {
-                        RpgOutlineButton(
-                            text = stringResource(R.string.app_update_later_button),
-                            onClick = onDismiss,
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .testTag("app_update_later_button"),
-                        )
-                    }
+                    RpgOutlineButton(
+                        text = stringResource(
+                            if (isDownloading) R.string.app_update_cancel_button else R.string.app_update_later_button
+                        ),
+                        onClick = {
+                            if (isDownloading) {
+                                downloadJob?.cancel()
+                                downloadJob = null
+                                isDownloading = false
+                                downloadProgress = 0f
+                            } else {
+                                onDismiss()
+                            }
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("app_update_later_button"),
+                    )
                     RpgPrimaryButton(
-                        text = if (isDownloading) "Downloading..." else stringResource(R.string.app_update_now_button),
+                        text = stringResource(
+                            if (isDownloading) R.string.app_update_downloading_button else R.string.app_update_now_button
+                        ),
                         enabled = !isDownloading,
                         onClick = {
+                            if (isDownloading) return@RpgPrimaryButton
                             isDownloading = true
+                            downloadProgress = 0f
                             errorMessage = null
-                            scope.launch {
-                                AppUpdateChecker.downloadAndInstallApk(
-                                    context = context,
-                                    downloadUrl = update.downloadUrl,
-                                    onProgress = { p -> downloadProgress = p },
-                                    onError = { err ->
-                                        errorMessage = err
-                                        isDownloading = false
-                                    },
-                                )
+                            downloadJob = scope.launch {
+                                try {
+                                    AppUpdateChecker.downloadAndInstallApk(
+                                        context = context,
+                                        downloadUrl = update.downloadUrl,
+                                        onProgress = { p -> downloadProgress = p },
+                                        onError = { err -> errorMessage = err },
+                                    )
+                                } finally {
+                                    isDownloading = false
+                                    downloadJob = null
+                                }
                             }
                         },
                         accentColor = RpgColors.Gold,
