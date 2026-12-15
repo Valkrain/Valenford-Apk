@@ -373,7 +373,7 @@ fun stepSimulation(
                 p.actionKind = ActionKind.GATHER
                 p.attackTimer = 0.24
                 p.actionDuration = 0.24
-                p.attackCooldown = 0.34
+                p.attackCooldown = computeAutoGatherCooldown(p, gNode)
                 harvestNode(session, gNode, callbacks)
             } else {
                 session.autoGatherTargetNodeId = null
@@ -623,6 +623,9 @@ fun stepSimulation(
                 continue
             }
         }
+        if (n.hitShakeSec > 0.0) {
+            n.hitShakeSec = max(0.0, n.hitShakeSec - dt)
+        }
         if (n.respawnTimer > 0.0 && n.kind != NodeKind.TREASURE_CHEST && n.kind != NodeKind.SUPPLY_CHEST) {
             n.respawnTimer -= dt
             if (n.respawnTimer <= 0.0) {
@@ -634,6 +637,24 @@ fun stepSimulation(
         }
     }
     if (nodeGridDirty) session.rebuildPartition(session.currentZone)
+
+    // Gatherer Sense cooldown, highlight window & expanding pulse waves
+    if (p.gathererSenseCooldownSec > 0.0) {
+        p.gathererSenseCooldownSec = max(0.0, p.gathererSenseCooldownSec - dt)
+    }
+    if (session.gathererSenseHighlightTimer > 0.0) {
+        session.gathererSenseHighlightTimer = max(0.0, session.gathererSenseHighlightTimer - dt)
+    }
+    if (session.gathererSensePulses.isNotEmpty()) {
+        val pulseIter = session.gathererSensePulses.iterator()
+        while (pulseIter.hasNext()) {
+            val pulse = pulseIter.next()
+            pulse.elapsedSec += dt
+            if (pulse.elapsedSec >= pulse.durationSec) {
+                pulseIter.remove()
+            }
+        }
+    }
 
     // 10b. Active Taming Ritual distance & liveness tick
     tickActiveTamingSession(session)
@@ -648,7 +669,8 @@ fun stepSimulation(
         if (session.keenScentTimer <= 0.0) {
             session.keenScentTimer = 15.0
             val scentNode = session.getActiveNodes().firstOrNull {
-                it.respawnTimer <= 0.0 && (it.kind == NodeKind.TREASURE_CHEST || it.kind == NodeKind.ORE_MITHRIL || it.kind == NodeKind.ORE_OBSIDIAN) &&
+                it.respawnTimer <= 0.0 &&
+                    (it.kind == NodeKind.TREASURE_CHEST || it.isPristine || getHarvestNodeSpec(it.kind)?.isHighTier == true) &&
                     hypot(it.x - p.x, it.y - p.y) in 3.5..12.0
             }
             if (scentNode != null) {

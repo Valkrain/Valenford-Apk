@@ -102,11 +102,7 @@ fun TitleScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(t.bgCanvas, t.bgSurface, t.bgCanvas),
-                ),
-            )
+            .rpgThemedBackdrop(t)
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
         when (step) {

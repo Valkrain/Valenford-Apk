@@ -12,12 +12,12 @@ val SKILLS: List<SkillInfo> = listOf(
     SkillInfo(SkillId.TACTICS, "Tactics", SkillCategory.COMBAT, "Improves attack speed, max stamina, and combat readiness."),
     SkillInfo(SkillId.PARRYING, "Parrying", SkillCategory.COMBAT, "Reduces incoming damage when blocking with a shield or blade."),
     SkillInfo(SkillId.MAGERY, "Magery", SkillCategory.COMBAT, "Boosts arcane bolt damage, max mana, and mana recovery."),
-    SkillInfo(SkillId.MINING, "Mining", SkillCategory.GATHERING, "Yields more ore per strike and unlocks rare mithril & obsidian veins."),
-    SkillInfo(SkillId.LUMBERJACKING, "Lumberjacking", SkillCategory.GATHERING, "Harvests extra oak and yew timber from woodland trees."),
+    SkillInfo(SkillId.MINING, "Mining", SkillCategory.GATHERING, "Mines Copper through Star-Ore seams, uncovers gems & geodes, unlocks Gatherer Sense (15), Fracture Cleave (30), and Motherlode bursts (90)."),
+    SkillInfo(SkillId.LUMBERJACKING, "Lumberjacking", SkillCategory.GATHERING, "Fells Oak, Ashwood, Yew, Ironbark & Elderwood groves. Unlocks Gatherer Sense (15), Heartwood Splitter (30), Hollow-Log Stashes (50), and Canopy Stride (70)."),
     SkillInfo(SkillId.FISHING, "Fishing", SkillCategory.GATHERING, "Cast into rivers, lakes, springs, and coastal waters (6+ nearby water tiles) to haul tiered fish, sunken relics, treasure maps, and rare aquatic foes."),
     SkillInfo(SkillId.BLACKSMITHING, "Blacksmithing", SkillCategory.CRAFTING, "Unlocks higher-tier metals and boosts Masterwork forging odds."),
     SkillInfo(SkillId.TAILORING, "Tailoring", SkillCategory.CRAFTING, "Crafts finer leather armor, bows & cloaks with bonus stamina and dodge."),
-    SkillInfo(SkillId.ALCHEMY, "Alchemy", SkillCategory.CRAFTING, "Brews healing tonics and timed elixirs (Fire Ward, Frost-Skin, Venom Edge, Treasure Luck) from herbs and fish essences."),
+    SkillInfo(SkillId.ALCHEMY, "Alchemy", SkillCategory.CRAFTING, "Forages wild herbs & biome flora (Sunpetal to Astral Lotus), brews potions, elixirs, oils & bombs, and transmutes reagents. Unlocks Gatherer Sense (15), Clean Pruning (30), and Twin Batches (70)."),
     SkillInfo(SkillId.COOKING, "Cooking", SkillCategory.CRAFTING, "Prepares campfire meals and hearty feasts from fish, venison, and herbs that grant multi-minute stat buffs."),
     SkillInfo(SkillId.TINKERING, "Tinkering", SkillCategory.CRAFTING, "Crafts lockpicks, repair kits, arrows, and oils—and picks locked treasure chests across frontier dungeons."),
     SkillInfo(SkillId.RUNECRAFT, "Runecraft", SkillCategory.CRAFTING, "Identifies Unidentified Relics directly in your pack, levels from lore & shrines, and etches runes onto weapons & armor."),
@@ -86,14 +86,27 @@ fun getSkillMasterySummary(skillId: SkillId, level: Double): String {
             "+${(lv * 0.4).roundToInt()} Spell DMG · +${floor(lv * 1.2).toInt()} Max MP · +${String.format("%.1f", lv * 0.03)}/s MP Regen"
         SkillId.MINING -> {
             val mat = when {
-                lv >= 65 -> "Obsidian & Mithril"
+                lv >= 80 -> "Star-Ore & Obsidian"
+                lv >= 65 -> "Obsidian (Star-Ore @80)"
                 lv >= 45 -> "Mithril (Obsidian @65)"
-                else -> "Copper & Iron (Mithril @45)"
+                lv >= 30 -> "Silver-Crystal (Mithril @45)"
+                lv >= 15 -> "Iron (Silver-Crystal @30)"
+                else -> "Copper (Iron @15)"
             }
-            "${12 + floor(lv * 0.4).toInt()} Pick Power · $mat"
+            val perks = MINING_PERK_UNLOCKS.count { lv >= it.minSkill }
+            "${12 + floor(lv * 0.4).toInt()} Pick Power · $mat · $perks/${MINING_PERK_UNLOCKS.size} Perks"
         }
-        SkillId.LUMBERJACKING ->
-            "${12 + floor(lv * 0.4).toInt()} Chop Power · ${if (lv >= 30) "Oak & Yew Heartwood" else "Oak Timber (Yew @30)"}"
+        SkillId.LUMBERJACKING -> {
+            val wood = when {
+                lv >= 70 -> "Elderwood & Ironbark"
+                lv >= 50 -> "Ironbark (Elderwood @70)"
+                lv >= 30 -> "Yew (Ironbark @50)"
+                lv >= 15 -> "Ashwood (Yew @30)"
+                else -> "Oak (Ashwood @15)"
+            }
+            val perks = LUMBERJACKING_PERK_UNLOCKS.count { lv >= it.minSkill }
+            "${12 + floor(lv * 0.4).toInt()} Chop Power · $wood · $perks/${LUMBERJACKING_PERK_UNLOCKS.size} Perks"
+        }
         SkillId.BLACKSMITHING -> {
             val tierLabel = when {
                 lv >= 80 -> "Obsidian"
@@ -114,9 +127,17 @@ fun getSkillMasterySummary(skillId: SkillId, level: Double): String {
             "Tier: $tierLabel · +15% Skill: Superior Craft · +30%+: Minor Enchant"
         }
         SkillId.ALCHEMY -> {
-            val savePct = min(40.0, lv * 0.4).roundToInt()
-            val durMult = (lv * 0.5).roundToInt()
-            "+$durMult% Elixir Duration · $savePct% Brew Save · Unlock Tier III Tonics"
+            val flora = when {
+                lv >= 80 -> "Astral Lotus"
+                lv >= 65 -> "Embercap (Lotus @80)"
+                lv >= 50 -> "Frostbloom (Embercap @65)"
+                lv >= 30 -> "Silverleaf (Frostbloom @50)"
+                lv >= 15 -> "Sunpetal (Silverleaf @30)"
+                else -> "Moonleaf (Sunpetal @15)"
+            }
+            val perks = ALCHEMY_PERK_UNLOCKS.count { lv >= it.minSkill }
+            val durBonus = (lv * 0.5).roundToInt() + if (lv >= 90) 35 else 0
+            "Flora: $flora · +$durBonus% Elixir Dur · $perks/${ALCHEMY_PERK_UNLOCKS.size} Perks"
         }
         SkillId.COOKING ->
             "+${(lv * 0.4).roundToInt()}% Meal Recovery · +${(lv * 0.5).roundToInt()}% Feast Duration"
@@ -175,16 +196,7 @@ fun getSkillMasterySummary(skillId: SkillId, level: Double): String {
 
 enum class ResourceGroup { TREE, ORE, HERB }
 
-fun isResourceNodeKind(kind: NodeKind): Boolean = when (kind) {
-    NodeKind.TREE_OAK,
-    NodeKind.TREE_YEW,
-    NodeKind.ORE_COPPER,
-    NodeKind.ORE_IRON,
-    NodeKind.ORE_MITHRIL,
-    NodeKind.ORE_OBSIDIAN,
-    NodeKind.HERB_PATCH -> true
-    else -> false
-}
+fun isResourceNodeKind(kind: NodeKind): Boolean = kind in HARVEST_NODE_SPECS
 
 fun isDecorativeNodeKind(kind: NodeKind): Boolean = when (kind) {
     NodeKind.DECOR_WELL,
@@ -224,23 +236,15 @@ fun isWalkableDecorativeNodeKind(kind: NodeKind): Boolean = when (kind) {
     else -> false
 }
 
-fun getResourceGroup(kind: NodeKind): ResourceGroup? = when (kind) {
-    NodeKind.TREE_OAK, NodeKind.TREE_YEW -> ResourceGroup.TREE
-    NodeKind.ORE_COPPER, NodeKind.ORE_IRON, NodeKind.ORE_MITHRIL, NodeKind.ORE_OBSIDIAN -> ResourceGroup.ORE
-    NodeKind.HERB_PATCH -> ResourceGroup.HERB
+fun getResourceGroup(kind: NodeKind): ResourceGroup? = when (HARVEST_NODE_SPECS[kind]?.skillId) {
+    SkillId.LUMBERJACKING -> ResourceGroup.TREE
+    SkillId.MINING -> ResourceGroup.ORE
+    SkillId.ALCHEMY -> ResourceGroup.HERB
     else -> null
 }
 
-fun getResourceBaseRespawnSeconds(kind: NodeKind): Int = when (kind) {
-    NodeKind.HERB_PATCH -> 30
-    NodeKind.TREE_OAK -> 35
-    NodeKind.TREE_YEW -> 55
-    NodeKind.ORE_COPPER -> 35
-    NodeKind.ORE_IRON -> 50
-    NodeKind.ORE_MITHRIL -> 75
-    NodeKind.ORE_OBSIDIAN -> 95
-    else -> 35
-}
+fun getResourceBaseRespawnSeconds(kind: NodeKind): Int =
+    HARVEST_NODE_SPECS[kind]?.respawnBaseSec ?: 35
 
 data class NodeDepletionPenalty(
     val baseSeconds: Int,

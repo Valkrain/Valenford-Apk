@@ -69,7 +69,7 @@ fun StealthAndBountyStatusStrip(
             }
             val visPct = stealthVisibility.roundToInt().coerceIn(0, 100)
             val ambushMult = computeAmbushMultiplier(subterfugeLevel, fromBehind = true)
-            Surface(
+            RpgHudSurface(
                 modifier = Modifier
                     .testTag("hud_stealth_eye_pill")
                     .clickable {
@@ -107,9 +107,9 @@ fun StealthAndBountyStatusStrip(
                             ),
                         )
                     },
-                shape = RoundedCornerShape(t.radiusMd),
-                color = t.bgHud.copy(alpha = 0.90f),
-                border = BorderStroke(1.3.dp, eyeColor.copy(alpha = 0.85f)),
+                backgroundColor = t.bgHud.copy(alpha = 0.90f),
+                borderColor = readableInkColor(eyeColor, t.isLightSurface).copy(alpha = 0.85f),
+                borderWidth = 1.3.dp,
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
@@ -235,14 +235,13 @@ fun CutpurseTimingOverlay(
     val inSweetSpot = session.cursorPos in session.sweetStart..session.sweetEnd
     val inJackpot = session.cursorPos in session.jackpotStart..session.jackpotEnd
 
-    Surface(
+    RpgModalFrame(
         modifier = modifier
             .fillMaxWidth()
             .widthIn(max = 420.dp)
             .testTag("cutpurse_timing_overlay"),
-        shape = RoundedCornerShape(t.radiusLg),
-        color = t.modalBg.copy(alpha = 0.96f),
-        border = BorderStroke(1.6.dp, if (inJackpot) RpgColors.Gold else Color(0xFF818CF8)),
+        backgroundColor = t.modalBg.copy(alpha = 0.96f),
+        borderColor = if (inJackpot) readableInkColor(RpgColors.Gold, t.isLightSurface) else Color(0xFF818CF8),
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -336,27 +335,16 @@ fun CutpurseTimingOverlay(
                         .heightIn(min = 48.dp)
                         .testTag("cutpurse_cancel_button"),
                 )
-                Button(
+                RpgPrimaryButton(
+                    text = if (inJackpot) "JACKPOT LIFT!" else "Lift Pouch",
+                    accentColor = if (inJackpot) RpgColors.Gold else if (inSweetSpot) RpgColors.Emerald else Color(0xFF6366F1),
                     onClick = onStrike,
-                    shape = RoundedCornerShape(t.radiusMd),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (inJackpot) RpgColors.Gold else if (inSweetSpot) RpgColors.Emerald else Color(0xFF6366F1),
-                        contentColor = if (inJackpot) Color(0xFF1C1408) else Color.White,
-                    ),
+                    leadingIcon = { Icon(Icons.Default.PanTool, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     modifier = Modifier
                         .weight(0.58f)
                         .heightIn(min = 48.dp)
                         .testTag("cutpurse_strike_button"),
-                ) {
-                    Icon(Icons.Default.PanTool, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = if (inJackpot) "JACKPOT LIFT!" else "Lift Pouch",
-                        fontFamily = JakartaFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                    )
-                }
+                )
             }
         }
     }
@@ -382,14 +370,13 @@ fun WatchConfrontationOverlay(
     val t = LocalUiTokens.current
     val canAfford = playerGold >= confrontation.bountyGold
 
-    Surface(
+    RpgModalFrame(
         modifier = modifier
             .fillMaxWidth()
             .widthIn(max = 440.dp)
             .testTag("watch_confrontation_overlay"),
-        shape = RoundedCornerShape(t.radiusLg),
-        color = t.modalBg.copy(alpha = 0.97f),
-        border = BorderStroke(1.8.dp, RpgColors.HpBright),
+        backgroundColor = t.modalBg.copy(alpha = 0.97f),
+        borderColor = RpgColors.HpBright,
     ) {
         Column(
             modifier = Modifier.padding(14.dp),

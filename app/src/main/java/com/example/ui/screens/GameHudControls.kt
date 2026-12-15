@@ -118,16 +118,54 @@ fun VirtualThumbstick(
             val c = Offset(this.size.width / 2f, this.size.height / 2f)
             val r = this.size.minDimension / 2f - 4f
             drawCircle(
-                color = t.bgHud.copy(alpha = if (active) 0.78f else 0.56f),
+                color = t.bgHud.copy(alpha = if (active) 0.82f else 0.62f),
                 radius = r,
                 center = c,
             )
             drawCircle(
-                color = if (active) t.accentBorder else t.borderStrong.copy(alpha = 0.72f),
+                color = if (active) t.accentBorder else t.borderStrong.copy(alpha = 0.78f),
                 radius = r,
                 center = c,
-                style = Stroke(width = 2.5f),
+                style = Stroke(width = if (t.visualTheme == com.example.game.model.UiVisualTheme.IRON_STONE) 3.6f else 2.5f),
             )
+            // Material-specific inner ring craft
+            when (t.visualTheme) {
+                com.example.game.model.UiVisualTheme.PARCHMENT -> {
+                    drawCircle(
+                        color = t.textureInk.copy(alpha = 0.36f),
+                        radius = r - 5f,
+                        center = c,
+                        style = Stroke(width = 1.4f),
+                    )
+                }
+                com.example.game.model.UiVisualTheme.LEATHER_WOOD -> {
+                    drawCircle(
+                        color = t.metalTrim.copy(alpha = 0.48f),
+                        radius = r - 5f,
+                        center = c,
+                        style = Stroke(
+                            width = 1.5f,
+                            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(7f, 5f), 0f),
+                        ),
+                    )
+                }
+                com.example.game.model.UiVisualTheme.IRON_STONE -> {
+                    val rv = r - 5f
+                    drawCircle(t.metalTrim, 2.8f, Offset(c.x, c.y - rv))
+                    drawCircle(t.metalTrim, 2.8f, Offset(c.x, c.y + rv))
+                    drawCircle(t.metalTrim, 2.8f, Offset(c.x - rv, c.y))
+                    drawCircle(t.metalTrim, 2.8f, Offset(c.x + rv, c.y))
+                }
+                com.example.game.model.UiVisualTheme.ARCANE_CRYSTAL -> {
+                    drawCircle(
+                        color = t.accent.copy(alpha = 0.35f),
+                        radius = r - 4f,
+                        center = c,
+                        style = Stroke(width = 1.2f),
+                    )
+                }
+                else -> Unit
+            }
             val tickColor = t.textDim.copy(alpha = 0.45f)
             drawLine(tickColor, Offset(c.x, c.y - r + 8f), Offset(c.x, c.y - r + 15f), 2f)
             drawLine(tickColor, Offset(c.x, c.y + r - 15f), Offset(c.x, c.y + r - 8f), 2f)
@@ -136,7 +174,7 @@ fun VirtualThumbstick(
 
             val knobCenter = c + knobOffset
             drawCircle(
-                color = if (active) t.accent.copy(alpha = 0.92f) else t.bgElevated.copy(alpha = 0.85f),
+                color = if (active) t.accent.copy(alpha = 0.92f) else t.bgElevated.copy(alpha = 0.88f),
                 radius = r * 0.36f,
                 center = knobCenter,
             )
@@ -222,14 +260,14 @@ fun CombatActionCluster(
         // On-HUD Long-Press Quick-Assign Spell Picker Popover
         val editSlot = assigningSlotIndex
         if (hasArcaneFocus && editSlot != null) {
-            Surface(
+            RpgModalFrame(
                 modifier = Modifier
                     .widthIn(min = 210.dp, max = 272.dp)
                     .heightIn(max = 214.dp)
                     .testTag("hud_quick_spell_picker"),
-                shape = RoundedCornerShape(t.radiusMd),
-                color = t.modalBg.copy(alpha = 0.96f),
-                border = BorderStroke(1.4.dp, RpgColors.Violet),
+                backgroundColor = t.modalBg.copy(alpha = 0.96f),
+                borderColor = readableInkColor(RpgColors.Violet, t.isLightSurface),
+                cornerRadius = t.radiusMd,
             ) {
                 Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Row(
@@ -711,30 +749,32 @@ private fun MiniActionPill(
     onClick: () -> Unit,
 ) {
     val t = LocalUiTokens.current
-    Surface(
+    val ink = readableInkColor(color, t.isLightSurface)
+    Row(
         modifier = Modifier
             .defaultMinSize(minWidth = 48.dp, minHeight = 40.dp)
-            .testTag(testTag)
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(t.radiusSm),
-        color = t.bgHud.copy(alpha = 0.90f),
-        border = BorderStroke(1.2.dp, color.copy(alpha = 0.6f)),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Icon(icon, contentDescription = label, tint = color, modifier = Modifier.size(15.dp))
-            Text(
-                text = label,
-                color = color,
-                fontFamily = JakartaFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 11.5.sp,
-                maxLines = 1,
+            .rpgThemedButton(
+                tokens = t,
+                fillColor = t.bgHud.copy(alpha = 0.92f),
+                borderColor = ink.copy(alpha = 0.65f),
+                kind = ThemedButtonKind.OUTLINE,
+                cornerRadius = t.radiusSm,
             )
-        }
+            .testTag(testTag)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(icon, contentDescription = label, tint = ink, modifier = Modifier.size(15.dp))
+        Text(
+            text = label,
+            color = ink,
+            fontFamily = JakartaFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 11.5.sp,
+            maxLines = 1,
+        )
     }
 }
 
@@ -748,16 +788,68 @@ private fun TapCircleButton(
     onClick: () -> Unit,
 ) {
     val t = LocalUiTokens.current
-    Surface(
+    val ink = readableInkColor(accent, t.isLightSurface)
+    val isPixel = t.visualTheme == com.example.game.model.UiVisualTheme.PIXEL_BEVEL
+    if (isPixel) {
+        Column(
+            modifier = Modifier
+                .size(size)
+                .rpgThemedButton(
+                    tokens = t,
+                    fillColor = t.bgHud.copy(alpha = 0.92f),
+                    borderColor = ink.copy(alpha = 0.85f),
+                    kind = ThemedButtonKind.OUTLINE,
+                    cornerRadius = 0.dp,
+                )
+                .testTag(testTag)
+                .clickable(onClick = onClick)
+                .padding(3.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Icon(icon, contentDescription = label, tint = ink, modifier = Modifier.size(if (size >= 60.dp) 22.dp else 18.dp))
+            Text(
+                text = label,
+                color = t.textPrimary,
+                fontFamily = JakartaFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = if (size >= 56.dp) 11.sp else 10.5.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        return
+    }
+    Box(
         modifier = Modifier
             .size(size)
             .testTag(testTag)
             .clip(CircleShape)
+            .background(t.bgHud.copy(alpha = 0.90f))
+            .border(1.6.dp, ink.copy(alpha = 0.82f), CircleShape)
             .clickable(onClick = onClick),
-        shape = CircleShape,
-        color = t.bgHud.copy(alpha = 0.88f),
-        border = BorderStroke(1.5.dp, accent.copy(alpha = 0.8f)),
+        contentAlignment = Alignment.Center,
     ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val r = this.size.minDimension / 2f
+            val c = Offset(r, r)
+            when (t.visualTheme) {
+                com.example.game.model.UiVisualTheme.PARCHMENT ->
+                    drawCircle(t.textureInk.copy(alpha = 0.34f), r - 4.dp.toPx(), c, style = Stroke(1.dp.toPx()))
+                com.example.game.model.UiVisualTheme.LEATHER_WOOD ->
+                    drawCircle(
+                        t.metalTrim.copy(alpha = 0.50f),
+                        r - 4.dp.toPx(),
+                        c,
+                        style = Stroke(1.1.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6f, 4f), 0f)),
+                    )
+                com.example.game.model.UiVisualTheme.IRON_STONE ->
+                    drawCircle(t.surfaceHighlight.copy(alpha = 0.32f), r - 3.dp.toPx(), c, style = Stroke(1.3.dp.toPx()))
+                com.example.game.model.UiVisualTheme.ARCANE_CRYSTAL ->
+                    drawCircle(ink.copy(alpha = 0.35f), r - 3.5.dp.toPx(), c, style = Stroke(0.9.dp.toPx()))
+                else -> Unit
+            }
+        }
         Column(
             modifier = Modifier.fillMaxSize().padding(3.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -766,7 +858,7 @@ private fun TapCircleButton(
             Icon(
                 icon,
                 contentDescription = label,
-                tint = accent,
+                tint = ink,
                 modifier = Modifier.size(if (size >= 60.dp) 22.dp else 18.dp),
             )
             Text(
@@ -793,11 +885,53 @@ private fun HoldableCircleButton(
     onHoldChanged: (Boolean) -> Unit,
 ) {
     val t = LocalUiTokens.current
-    Surface(
+    val ink = readableInkColor(accent, t.isLightSurface)
+    val isPixel = t.visualTheme == com.example.game.model.UiVisualTheme.PIXEL_BEVEL
+    if (isPixel) {
+        Column(
+            modifier = Modifier
+                .size(size)
+                .rpgThemedButton(
+                    tokens = t,
+                    fillColor = if (active) accent.copy(alpha = 0.34f) else t.bgHud.copy(alpha = 0.92f),
+                    borderColor = if (active) ink else ink.copy(alpha = 0.85f),
+                    kind = ThemedButtonKind.OUTLINE,
+                    pressed = active,
+                    selected = active,
+                    cornerRadius = 0.dp,
+                )
+                .testTag(testTag)
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        onHoldChanged(true)
+                        waitForUpOrCancellation()
+                        onHoldChanged(false)
+                    }
+                }
+                .padding(4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Icon(icon, contentDescription = label, tint = ink, modifier = Modifier.size(if (size >= 60.dp) 24.dp else 18.dp))
+            Text(
+                text = label,
+                color = if (active) ink else t.textPrimary,
+                fontFamily = JakartaFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = if (size >= 60.dp) 11.5.sp else 10.5.sp,
+                maxLines = 1,
+            )
+        }
+        return
+    }
+    Box(
         modifier = Modifier
             .size(size)
             .testTag(testTag)
             .clip(CircleShape)
+            .background(if (active) accent.copy(alpha = 0.34f) else t.bgHud.copy(alpha = 0.90f))
+            .border(if (active) 2.5.dp else 1.8.dp, if (active) ink else ink.copy(alpha = 0.82f), CircleShape)
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
@@ -806,10 +940,28 @@ private fun HoldableCircleButton(
                     onHoldChanged(false)
                 }
             },
-        shape = CircleShape,
-        color = if (active) accent.copy(alpha = 0.34f) else t.bgHud.copy(alpha = 0.90f),
-        border = BorderStroke(if (active) 2.5.dp else 1.8.dp, if (active) accent else accent.copy(alpha = 0.82f)),
+        contentAlignment = Alignment.Center,
     ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val r = this.size.minDimension / 2f
+            val c = Offset(r, r)
+            when (t.visualTheme) {
+                com.example.game.model.UiVisualTheme.PARCHMENT ->
+                    drawCircle(t.textureInk.copy(alpha = 0.36f), r - 4.5.dp.toPx(), c, style = Stroke(1.dp.toPx()))
+                com.example.game.model.UiVisualTheme.LEATHER_WOOD ->
+                    drawCircle(
+                        t.metalTrim.copy(alpha = 0.52f),
+                        r - 4.5.dp.toPx(),
+                        c,
+                        style = Stroke(1.1.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6f, 4f), 0f)),
+                    )
+                com.example.game.model.UiVisualTheme.IRON_STONE ->
+                    drawCircle(t.surfaceHighlight.copy(alpha = 0.36f), r - 3.5.dp.toPx(), c, style = Stroke(1.4.dp.toPx()))
+                com.example.game.model.UiVisualTheme.ARCANE_CRYSTAL ->
+                    drawCircle(ink.copy(alpha = 0.42f), r - 4.dp.toPx(), c, style = Stroke(1.dp.toPx()))
+                else -> Unit
+            }
+        }
         Column(
             modifier = Modifier.fillMaxSize().padding(4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -818,12 +970,12 @@ private fun HoldableCircleButton(
             Icon(
                 icon,
                 contentDescription = label,
-                tint = accent,
+                tint = ink,
                 modifier = Modifier.size(if (size >= 60.dp) 24.dp else 18.dp),
             )
             Text(
                 text = label,
-                color = if (active) accent else t.textPrimary,
+                color = if (active) ink else t.textPrimary,
                 fontFamily = JakartaFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = if (size >= 60.dp) 11.5.sp else 10.5.sp,

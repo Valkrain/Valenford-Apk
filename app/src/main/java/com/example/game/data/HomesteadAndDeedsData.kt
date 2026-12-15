@@ -287,6 +287,11 @@ val HEROIC_DEEDS: List<HeroicDeedDef> = listOf(
     HeroicDeedDef("deed_velvet_fingers", "Velvet Fingers", HeroicDeedCategory.CRAFT_ECONOMY, "Successfully pickpocket 10 targets without getting caught.", 10, 155, 60, 0, "+8 Max Stamina & +2% Trade Bonus", "#818cf8"),
     HeroicDeedDef("deed_phantom_burglar", "Night Burglar", HeroicDeedCategory.EXPLORATION_LORE, "Crack 3 town-owned strongboxes unseen without triggering an alarm.", 3, 195, 85, 0, "+10 Max Stamina & +3% Damage", "#6366f1"),
     HeroicDeedDef("deed_shadow_grandmaster", "Ghost of Valenford", HeroicDeedCategory.COMBAT_TRIALS, "Reach Subterfuge level 75 across stealth, ambushes, and heists.", 75, 280, 120, 0, "+12 Max Stamina & +4% Damage", "#a855f7"),
+    // Resource Harvesting & Fieldcraft (4)
+    HeroicDeedDef("deed_seam_breaker", "Deep-Seam Prospector", HeroicDeedCategory.CRAFT_ECONOMY, "Mine 35 ore & crystal veins across the Six Realms.", 35, 160, 65, 14, "+6% Gather Yield & +8 Max Stamina", "#38bdf8"),
+    HeroicDeedDef("deed_timber_baron", "Sovereign Woodsman", HeroicDeedCategory.CRAFT_ECONOMY, "Fell 35 woodland and frontier trees.", 35, 160, 65, 14, "+6% Gather Yield & +8 Max HP", "#4ade80"),
+    HeroicDeedDef("deed_master_botanist", "Verdant Apothecary", HeroicDeedCategory.CRAFT_ECONOMY, "Forage 35 wild herb and biome flora patches.", 35, 165, 70, 14, "+6% Gather Yield & +10 Max MP", "#c084fc"),
+    HeroicDeedDef("deed_rare_discoveries", "Fortune of the Wilds", HeroicDeedCategory.EXPLORATION_LORE, "Trigger 10 rare Motherlode, Geode, Hollow-Log, or Blooming Surge discoveries.", 10, 220, 95, 20, "+8% Gather Yield & +4% Craft Quality", "#fbbf24"),
 )
 
 fun evaluateHeroicDeeds(session: GameWorldSession): List<HeroicDeedProgressEntry> {
@@ -318,6 +323,10 @@ fun evaluateHeroicDeeds(session: GameWorldSession): List<HeroicDeedProgressEntry
             "deed_velvet_fingers" -> p.totalPickpockets
             "deed_phantom_burglar" -> p.totalHeists
             "deed_shadow_grandmaster" -> (p.skills[SkillId.SUBTERFUGE] ?: 0.0).toInt()
+            "deed_seam_breaker" -> p.totalNodesMined
+            "deed_timber_baron" -> p.totalTreesFelled
+            "deed_master_botanist" -> p.totalFloraHarvested
+            "deed_rare_discoveries" -> p.totalRareHarvestEvents
             else -> 0
         }
         val capped = min(def.goal, raw.coerceAtLeast(0))
@@ -369,6 +378,10 @@ fun computeHeroicDeedMasteryBonuses(player: PlayerState): HeroicDeedMasteryBonus
             "deed_velvet_fingers" -> { stam += 8.0; tradePct += 0.02 }
             "deed_phantom_burglar" -> { stam += 10.0; dmgPct += 0.03 }
             "deed_shadow_grandmaster" -> { stam += 12.0; dmgPct += 0.04 }
+            "deed_seam_breaker" -> { gatherPct += 0.06; stam += 8.0 }
+            "deed_timber_baron" -> { gatherPct += 0.06; hp += 8.0 }
+            "deed_master_botanist" -> { gatherPct += 0.06; mp += 10.0 }
+            "deed_rare_discoveries" -> { gatherPct += 0.08; craftPct += 0.04 }
         }
     }
 

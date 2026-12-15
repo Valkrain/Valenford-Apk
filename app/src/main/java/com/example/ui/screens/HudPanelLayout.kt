@@ -29,8 +29,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import com.example.ui.theme.JakartaFamily
-import com.example.ui.theme.LocalUiTokens
+import com.example.ui.theme.*
 import kotlin.math.roundToInt
 
 enum class HudPanelId(
@@ -234,12 +233,13 @@ fun FloatingHudPanel(
             .testTag("hud_panel_${id.key}"),
     ) {
         if (state.minimized) {
-            Surface(
+            RpgHudSurface(
                 modifier = dragModifier
                     .defaultMinSize(minHeight = 40.dp),
-                shape = RoundedCornerShape(t.radiusMd),
-                color = t.bgHud.copy(alpha = 0.90f),
-                border = BorderStroke(if (isDragging) 2.dp else 1.2.dp, borderCol),
+                backgroundColor = t.bgHud.copy(alpha = 0.90f),
+                borderColor = borderCol,
+                borderWidth = if (isDragging) 2.dp else 1.2.dp,
+                accented = isDragging || accentColor != null,
             ) {
                 Row(
                     modifier = Modifier
@@ -265,10 +265,11 @@ fun FloatingHudPanel(
                 }
             }
         } else {
-            Surface(
-                shape = RoundedCornerShape(t.radiusMd),
-                color = t.bgHud.copy(alpha = 0.93f),
-                border = BorderStroke(if (isDragging) 2.dp else 1.2.dp, borderCol),
+            RpgHudSurface(
+                backgroundColor = t.bgHud.copy(alpha = 0.93f),
+                borderColor = borderCol,
+                borderWidth = if (isDragging) 2.dp else 1.2.dp,
+                accented = isDragging || accentColor != null,
             ) {
                 Column(modifier = Modifier.width(IntrinsicSize.Max)) {
                     // Draggable header bar with minimize button
@@ -288,7 +289,7 @@ fun FloatingHudPanel(
                         )
                         Text(
                             text = title,
-                            color = accentColor ?: t.accentText,
+                            color = accentColor?.let { readableInkColor(it, t.isLightSurface) } ?: t.accentText,
                             fontFamily = JakartaFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp,

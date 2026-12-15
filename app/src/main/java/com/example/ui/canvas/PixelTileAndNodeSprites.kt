@@ -257,32 +257,83 @@ fun drawWallBlock(canvas: Canvas, sx: Float, sy: Float) {
 
 private fun getTreeSprite(kind: NodeKind): Bitmap {
     treeSpriteCache[kind]?.let { return it }
-    val isYew = kind == NodeKind.TREE_YEW
     val bmp = Bitmap.createBitmap(42, 76, Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
     val ox = 21f
     val oy = 64f
     drawEllipseFill(c, ox, oy + 2f, 16f, 8f, Color.argb(82, 0, 0, 0))
 
-    PixelPaints.fill.color = parseHexColor(if (isYew) "#4f271b" else "#5e3c23")
+    val (trunkDark, trunkLight, cDark, cMid, cLight) = when (kind) {
+        NodeKind.TREE_ASHWOOD -> listOf("#9ca3af", "#e5e7eb", "#365314", "#4d7c0f", "#84cc16")
+        NodeKind.TREE_YEW -> listOf("#4f271b", "#703827", "#1d3b2b", "#2a543c", "#3b7353")
+        NodeKind.TREE_IRONBARK -> listOf("#292524", "#57534e", "#1c2e26", "#2c4a3a", "#4b7556")
+        NodeKind.TREE_ELDERWOOD -> listOf("#312e81", "#4f46e5", "#3b0764", "#581c87", "#9333ea")
+        else -> listOf("#5e3c23", "#7d5232", "#244a24", "#31632f", "#458240")
+    }
+
+    // Trunk
+    PixelPaints.fill.color = parseHexColor(trunkDark)
     c.drawRect(ox - 4f, oy - 26f, ox + 4f, oy + 2f, PixelPaints.fill)
-    PixelPaints.fill.color = parseHexColor(if (isYew) "#703827" else "#7d5232")
+    PixelPaints.fill.color = parseHexColor(trunkLight)
     c.drawRect(ox - 3f, oy - 26f, ox, oy, PixelPaints.fill)
+    if (kind == NodeKind.TREE_ASHWOOD) {
+        // Horizontal birch/ash bark striations
+        PixelPaints.fill.color = parseHexColor("#4b5563")
+        c.drawRect(ox - 3f, oy - 20f, ox + 2f, oy - 18f, PixelPaints.fill)
+        c.drawRect(ox - 2f, oy - 12f, ox + 3f, oy - 10f, PixelPaints.fill)
+        c.drawRect(ox - 3f, oy - 5f, ox + 1f, oy - 3f, PixelPaints.fill)
+    } else if (kind == NodeKind.TREE_IRONBARK) {
+        // Gnarled buttress roots
+        PixelPaints.fill.color = parseHexColor("#1c1917")
+        c.drawRect(ox - 7f, oy - 4f, ox + 7f, oy + 2f, PixelPaints.fill)
+        PixelPaints.fill.color = parseHexColor("#d97706")
+        c.drawRect(ox - 1f, oy - 15f, ox + 1f, oy - 11f, PixelPaints.fill)
+    }
 
-    val cDark = if (isYew) "#1d3b2b" else "#244a24"
-    val cMid = if (isYew) "#2a543c" else "#31632f"
-    val cLight = if (isYew) "#3b7353" else "#458240"
+    // Canopy silhouette tailored to species
+    if (kind == NodeKind.TREE_IRONBARK) {
+        // Layered highland conifer silhouette
+        PixelPaints.fill.color = parseHexColor(cDark)
+        c.drawRect(ox - 18f, oy - 36f, ox + 18f, oy - 22f, PixelPaints.fill)
+        PixelPaints.fill.color = parseHexColor(cMid)
+        c.drawRect(ox - 14f, oy - 48f, ox + 14f, oy - 32f, PixelPaints.fill)
+        PixelPaints.fill.color = parseHexColor(cLight)
+        c.drawRect(ox - 9f, oy - 58f, ox + 9f, oy - 44f, PixelPaints.fill)
+        c.drawRect(ox - 4f, oy - 65f, ox + 4f, oy - 56f, PixelPaints.fill)
+        // Warm amber cones
+        PixelPaints.fill.color = parseHexColor("#f59e0b")
+        c.drawRect(ox - 9f, oy - 31f, ox - 6f, oy - 28f, PixelPaints.fill)
+        c.drawRect(ox + 6f, oy - 42f, ox + 9f, oy - 39f, PixelPaints.fill)
+    } else {
+        PixelPaints.fill.color = parseHexColor(cDark)
+        c.drawRect(ox - 18f, oy - 52f, ox + 18f, oy - 26f, PixelPaints.fill)
+        PixelPaints.fill.color = parseHexColor(cMid)
+        c.drawRect(ox - 15f, oy - 58f, ox + 15f, oy - 34f, PixelPaints.fill)
+        PixelPaints.fill.color = parseHexColor(cLight)
+        c.drawRect(ox - 10f, oy - 62f, ox + 8f, oy - 50f, PixelPaints.fill)
+    }
 
-    PixelPaints.fill.color = parseHexColor(cDark)
-    c.drawRect(ox - 18f, oy - 52f, ox + 18f, oy - 26f, PixelPaints.fill)
-    PixelPaints.fill.color = parseHexColor(cMid)
-    c.drawRect(ox - 15f, oy - 58f, ox + 15f, oy - 34f, PixelPaints.fill)
-    PixelPaints.fill.color = parseHexColor(cLight)
-    c.drawRect(ox - 10f, oy - 62f, ox + 8f, oy - 50f, PixelPaints.fill)
-    if (isYew) {
-        PixelPaints.fill.color = parseHexColor("#b93838")
-        c.drawRect(ox - 6f, oy - 46f, ox - 3f, oy - 43f, PixelPaints.fill)
-        c.drawRect(ox + 5f, oy - 52f, ox + 8f, oy - 49f, PixelPaints.fill)
+    when (kind) {
+        NodeKind.TREE_YEW -> {
+            PixelPaints.fill.color = parseHexColor("#b93838")
+            c.drawRect(ox - 6f, oy - 46f, ox - 3f, oy - 43f, PixelPaints.fill)
+            c.drawRect(ox + 5f, oy - 52f, ox + 8f, oy - 49f, PixelPaints.fill)
+        }
+        NodeKind.TREE_ASHWOOD -> {
+            PixelPaints.fill.color = parseHexColor("#d9f99d")
+            c.drawRect(ox - 11f, oy - 49f, ox - 7f, oy - 46f, PixelPaints.fill)
+            c.drawRect(ox + 4f, oy - 55f, ox + 8f, oy - 52f, PixelPaints.fill)
+        }
+        NodeKind.TREE_ELDERWOOD -> {
+            // Luminous ley-blossoms in Elderwood crown
+            PixelPaints.fill.color = parseHexColor("#67e8f9")
+            c.drawRect(ox - 10f, oy - 48f, ox - 7f, oy - 45f, PixelPaints.fill)
+            c.drawRect(ox + 6f, oy - 54f, ox + 9f, oy - 51f, PixelPaints.fill)
+            PixelPaints.fill.color = parseHexColor("#f0abfc")
+            c.drawRect(ox - 2f, oy - 58f, ox + 2f, oy - 55f, PixelPaints.fill)
+            c.drawRect(ox + 1f, oy - 39f, ox + 4f, oy - 36f, PixelPaints.fill)
+        }
+        else -> Unit
     }
     treeSpriteCache[kind] = bmp
     return bmp
@@ -332,22 +383,17 @@ private fun getOrnamentalTreeSprite(kind: NodeKind): Bitmap {
     return bmp
 }
 
-fun hasDepletedNodeGraphic(kind: NodeKind): Boolean = when (kind) {
-    NodeKind.TREE_OAK,
-    NodeKind.TREE_YEW,
-    NodeKind.ORE_COPPER,
-    NodeKind.ORE_IRON,
-    NodeKind.ORE_MITHRIL,
-    NodeKind.ORE_OBSIDIAN,
-    NodeKind.HERB_PATCH -> true
-    else -> false
-}
+fun hasDepletedNodeGraphic(kind: NodeKind): Boolean =
+    kind in com.example.game.data.HARVEST_NODE_SPECS
+
+private fun NodeKind.isTree(): Boolean =
+    com.example.game.data.isTreeNodeKind(this)
 
 private fun NodeKind.isOre(): Boolean =
-    this == NodeKind.ORE_COPPER ||
-        this == NodeKind.ORE_IRON ||
-        this == NodeKind.ORE_MITHRIL ||
-        this == NodeKind.ORE_OBSIDIAN
+    com.example.game.data.isOreNodeKind(this)
+
+private fun NodeKind.isFlora(): Boolean =
+    com.example.game.data.isFloraNodeKind(this)
 
 internal fun drawRectI(canvas: Canvas, x: Float, y: Float, w: Float, h: Float, colorHex: String) {
     PixelPaints.fill.color = parseHexColor(colorHex)
@@ -372,10 +418,14 @@ fun drawWorldNodeStatic(
 ) {
     if (node.respawnTimer > 0.0) {
         when {
-            node.kind == NodeKind.TREE_OAK || node.kind == NodeKind.TREE_YEW -> {
-                val darkBark = if (node.kind == NodeKind.TREE_YEW) "#4b2a1f" else "#56361f"
-                val midBark = if (node.kind == NodeKind.TREE_YEW) "#6c3c2c" else "#7b4d2b"
-                val ringCol = if (node.kind == NodeKind.TREE_YEW) "#c57f61" else "#cfa26d"
+            node.kind.isTree() -> {
+                val (darkBark, midBark, ringCol) = when (node.kind) {
+                    NodeKind.TREE_ASHWOOD -> Triple("#9ca3af", "#d1d5db", "#f3f4f6")
+                    NodeKind.TREE_YEW -> Triple("#4b2a1f", "#6c3c2c", "#c57f61")
+                    NodeKind.TREE_IRONBARK -> Triple("#292524", "#57534e", "#a8a29e")
+                    NodeKind.TREE_ELDERWOOD -> Triple("#312e81", "#4f46e5", "#c4b5fd")
+                    else -> Triple("#56361f", "#7b4d2b", "#cfa26d")
+                }
                 drawRectColorI(canvas, sx - 8f, sy - 2f, 16f, 6f, Color.argb(71, 0, 0, 0))
                 drawRectI(canvas, sx - 6f, sy - 7f, 12f, 8f, darkBark)
                 drawRectI(canvas, sx - 8f, sy - 2f, 3f, 3f, darkBark)
@@ -390,7 +440,9 @@ fun drawWorldNodeStatic(
                 val fleckCol = when (node.kind) {
                     NodeKind.ORE_COPPER -> "#a85a32"
                     NodeKind.ORE_IRON -> "#778191"
+                    NodeKind.ORE_SILVER_CRYSTAL -> "#7dd3fc"
                     NodeKind.ORE_MITHRIL -> "#408ba8"
+                    NodeKind.ORE_STAR_QUARTZ -> "#fde047"
                     else -> "#64449e"
                 }
                 drawRectColorI(canvas, sx - 11f, sy - 4f, 22f, 7f, Color.argb(71, 0, 0, 0))
@@ -401,7 +453,7 @@ fun drawWorldNodeStatic(
                 drawRectI(canvas, sx - 6f, sy - 5f, 2f, 2f, fleckCol)
                 drawRectI(canvas, sx + 4f, sy - 4f, 2f, 2f, fleckCol)
             }
-            node.kind == NodeKind.HERB_PATCH -> {
+            node.kind.isFlora() -> {
                 drawRectI(canvas, sx - 5f, sy - 3f, 10f, 4f, "#28362a")
                 drawRectI(canvas, sx - 3f, sy - 4f, 2f, 2f, "#3b573b")
                 drawRectI(canvas, sx + 1f, sy - 3f, 2f, 2f, "#3b573b")
@@ -410,29 +462,81 @@ fun drawWorldNodeStatic(
         return
     }
 
-    when (node.kind) {
-        NodeKind.TREE_OAK, NodeKind.TREE_YEW -> {
+    when {
+        node.kind.isTree() -> {
             val sprite = getTreeSprite(node.kind)
             canvas.drawBitmap(sprite, (sx - 21f).roundToInt().toFloat(), (sy - 64f).roundToInt().toFloat(), PixelPaints.bitmap)
         }
-        NodeKind.ORE_COPPER, NodeKind.ORE_IRON, NodeKind.ORE_MITHRIL, NodeKind.ORE_OBSIDIAN -> {
+        node.kind.isOre() -> {
+            val rockBase = if (node.kind == NodeKind.ORE_STAR_QUARTZ || node.kind == NodeKind.ORE_OBSIDIAN) "#252433" else "#3f434d"
+            val rockTop = if (node.kind == NodeKind.ORE_STAR_QUARTZ || node.kind == NodeKind.ORE_OBSIDIAN) "#38354c" else "#565c69"
             val oreCol = when (node.kind) {
                 NodeKind.ORE_COPPER -> "#d97a45"
                 NodeKind.ORE_IRON -> "#9aa5b4"
+                NodeKind.ORE_SILVER_CRYSTAL -> "#bae6fd"
                 NodeKind.ORE_MITHRIL -> "#5ec2e6"
+                NodeKind.ORE_STAR_QUARTZ -> "#fde047"
                 else -> "#8b5cf6"
             }
-            drawRectI(canvas, sx - 13f, sy - 12f, 26f, 14f, "#3f434d")
-            drawRectI(canvas, sx - 10f, sy - 18f, 20f, 12f, "#565c69")
-            drawRectI(canvas, sx - 7f, sy - 14f, 5f, 5f, oreCol)
-            drawRectI(canvas, sx + 2f, sy - 16f, 6f, 5f, oreCol)
-            drawRectI(canvas, sx - 1f, sy - 9f, 4f, 4f, oreCol)
+            drawRectI(canvas, sx - 13f, sy - 12f, 26f, 14f, rockBase)
+            drawRectI(canvas, sx - 10f, sy - 18f, 20f, 12f, rockTop)
+            if (node.kind == NodeKind.ORE_SILVER_CRYSTAL || node.kind == NodeKind.ORE_STAR_QUARTZ) {
+                // Crystalline mineral spires jutting from rock
+                val hiCol = if (node.kind == NodeKind.ORE_STAR_QUARTZ) "#fef9c3" else "#e0f2fe"
+                drawRectI(canvas, sx - 8f, sy - 21f, 4f, 10f, oreCol)
+                drawRectI(canvas, sx - 7f, sy - 23f, 2f, 4f, hiCol)
+                drawRectI(canvas, sx + 1f, sy - 24f, 5f, 13f, oreCol)
+                drawRectI(canvas, sx + 2f, sy - 26f, 3f, 5f, hiCol)
+                drawRectI(canvas, sx + 7f, sy - 17f, 4f, 8f, oreCol)
+            } else {
+                drawRectI(canvas, sx - 7f, sy - 14f, 5f, 5f, oreCol)
+                drawRectI(canvas, sx + 2f, sy - 16f, 6f, 5f, oreCol)
+                drawRectI(canvas, sx - 1f, sy - 9f, 4f, 4f, oreCol)
+            }
         }
-        NodeKind.HERB_PATCH -> {
-            drawRectI(canvas, sx - 7f, sy - 6f, 14f, 7f, "#2d5c3b")
-            drawRectI(canvas, sx - 4f, sy - 8f, 3f, 3f, "#9ee8ff")
-            drawRectI(canvas, sx + 2f, sy - 7f, 3f, 3f, "#9ee8ff")
+        node.kind.isFlora() -> {
+            when (node.kind) {
+                NodeKind.FLORA_SUNPETAL -> {
+                    drawRectI(canvas, sx - 8f, sy - 6f, 16f, 7f, "#365314")
+                    drawRectI(canvas, sx - 6f, sy - 10f, 4f, 4f, "#facc15")
+                    drawRectI(canvas, sx + 2f, sy - 9f, 4f, 4f, "#fbbf24")
+                    drawRectI(canvas, sx - 1f, sy - 7f, 3f, 3f, "#fef08a")
+                }
+                NodeKind.FLORA_SILVERLEAF -> {
+                    drawRectI(canvas, sx - 8f, sy - 6f, 16f, 7f, "#1e3a3a")
+                    drawRectI(canvas, sx - 5f, sy - 10f, 5f, 4f, "#67e8f9")
+                    drawRectI(canvas, sx + 1f, sy - 8f, 4f, 4f, "#a5f3fc")
+                    drawRectI(canvas, sx - 3f, sy - 6f, 2f, 3f, "#cbd5e1")
+                }
+                NodeKind.FLORA_FROSTBLOOM -> {
+                    drawRectI(canvas, sx - 8f, sy - 6f, 16f, 7f, "#1e3a5f")
+                    drawRectI(canvas, sx - 6f, sy - 11f, 4f, 6f, "#7dd3fc")
+                    drawRectI(canvas, sx + 1f, sy - 12f, 5f, 7f, "#38bdf8")
+                    drawRectI(canvas, sx + 2f, sy - 13f, 3f, 3f, "#e0f2fe")
+                }
+                NodeKind.FLORA_EMBERCAP -> {
+                    drawRectI(canvas, sx - 8f, sy - 5f, 16f, 6f, "#3b1d14")
+                    drawRectI(canvas, sx - 6f, sy - 11f, 6f, 4f, "#ea580c")
+                    drawRectI(canvas, sx - 4f, sy - 7f, 2f, 4f, "#fed7aa")
+                    drawRectI(canvas, sx + 1f, sy - 10f, 6f, 4f, "#f97316")
+                    drawRectI(canvas, sx + 3f, sy - 6f, 2f, 3f, "#fde68a")
+                    drawRectI(canvas, sx - 4f, sy - 10f, 2f, 2f, "#fef08a")
+                }
+                NodeKind.FLORA_ASTRAL_LOTUS -> {
+                    drawRectI(canvas, sx - 9f, sy - 6f, 18f, 7f, "#3b0764")
+                    drawRectI(canvas, sx - 7f, sy - 10f, 5f, 5f, "#d946ef")
+                    drawRectI(canvas, sx + 2f, sy - 10f, 5f, 5f, "#e879f9")
+                    drawRectI(canvas, sx - 2f, sy - 13f, 5f, 7f, "#f0abfc")
+                    drawRectI(canvas, sx - 1f, sy - 12f, 3f, 3f, "#fef08a")
+                }
+                else -> {
+                    drawRectI(canvas, sx - 7f, sy - 6f, 14f, 7f, "#2d5c3b")
+                    drawRectI(canvas, sx - 4f, sy - 8f, 3f, 3f, "#9ee8ff")
+                    drawRectI(canvas, sx + 2f, sy - 7f, 3f, 3f, "#9ee8ff")
+                }
+            }
         }
+        else -> when (node.kind) {
         NodeKind.ANVIL_FORGE -> {
             drawRectI(canvas, sx - 18f, sy - 20f, 16f, 18f, "#332926")
             drawRectI(canvas, sx + 2f, sy - 10f, 14f, 6f, "#4f5561")
@@ -1090,7 +1194,8 @@ fun drawWorldNodeStatic(
             // Hanging front lantern bracket
             drawRectI(canvas, sx + 13f, sy - 24f, 3f, 3f, "#334155")
         }
-        else -> drawInteriorDecorStatic(canvas, node, sx, sy, nightLit)
+            else -> drawInteriorDecorStatic(canvas, node, sx, sy, nightLit)
+        }
     }
 }
 
@@ -1415,19 +1520,66 @@ fun drawWorldNodeDynamic(
         else -> drawInteriorDecorDynamic(canvas, node, sx, sy, time)
     }
 
+    // Harvest Strike Impact Wobble, Progressive Crack/Notch Overlay & Compact Progress Bar
+    if (node.respawnTimer <= 0.0 && (node.hitShakeSec > 0.0 || (node.hp < node.maxHp && node.kind in com.example.game.data.HARVEST_NODE_SPECS))) {
+        val fracDamaged = (1.0 - (node.hp / node.maxHp.coerceAtLeast(1.0))).toFloat().coerceIn(0f, 1f)
+        val shakeOffset = if (node.hitShakeSec > 0.0) {
+            (sin(node.hitShakeSec.toFloat() * 68f) * 2.5f).roundToInt().toFloat()
+        } else 0f
+        val accentCol = node.lastHitAccentHex ?: com.example.game.data.getHarvestNodeSpec(node.kind)?.accentHex ?: "#fde047"
+
+        // Progressive chop notch / ore crack / botanical shear indicator
+        when {
+            node.kind.isTree() -> {
+                if (fracDamaged > 0.15f) {
+                    val notchW = (3f + fracDamaged * 4f).roundToInt().toFloat()
+                    drawRectI(canvas, sx - 3f + shakeOffset, sy - 11f, notchW, 3f, "#1c1917")
+                    drawRectI(canvas, sx - 2f + shakeOffset, sy - 10f, (notchW - 1f).coerceAtLeast(1f), 2f, "#e7c99b")
+                }
+            }
+            node.kind.isOre() -> {
+                if (fracDamaged > 0.15f) {
+                    drawRectI(canvas, sx - 5f + shakeOffset, sy - 14f, 2f, (4f + fracDamaged * 6f), "#0f172a")
+                    if (fracDamaged > 0.45f) {
+                        drawRectI(canvas, sx + 2f + shakeOffset, sy - 16f, 2f, 7f, "#0f172a")
+                        drawRectI(canvas, sx - 3f + shakeOffset, sy - 11f, 6f, 2f, accentCol)
+                    }
+                }
+            }
+            node.kind.isFlora() -> {
+                if (node.hitShakeSec > 0.0) {
+                    drawRectColorI(canvas, sx - 6f + shakeOffset, sy - 11f, 12f, 2f, argbWithAlpha(parseHexColor(accentCol), 0.85f))
+                }
+            }
+        }
+
+        // Crisp impact recoil glint burst on strike
+        if (node.hitShakeSec > 0.0) {
+            val hitAlpha = (node.hitShakeSec.toFloat() / 0.24f).coerceIn(0f, 1f)
+            val hitY = if (node.kind.isTree()) sy - 14f else if (node.kind.isOre()) sy - 12f else sy - 7f
+            drawRectColorI(canvas, sx - 5f + shakeOffset, hitY, 10f, 2f, argbWithAlpha(parseHexColor(accentCol), hitAlpha))
+            drawRectColorI(canvas, sx - 1f + shakeOffset, hitY - 4f, 2f, 10f, argbWithAlpha(Color.WHITE, hitAlpha * 0.9f))
+        }
+
+        // Compact pixel harvest HP bar while partially harvested
+        if (fracDamaged > 0.01f && node.hp > 0.0) {
+            val barY = if (node.kind.isTree()) sy - 66f else if (node.kind.isOre()) sy - 28f else sy - 18f
+            val barW = 24f
+            val remainW = ((1f - fracDamaged) * (barW - 2f)).coerceAtLeast(1f)
+            drawRectColorI(canvas, sx - barW * 0.5f, barY, barW, 4f, Color.argb(190, 10, 12, 18))
+            drawRectI(canvas, sx - barW * 0.5f + 1f, barY + 1f, remainW, 2f, accentCol)
+        }
+    }
+
     // Pristine Resource Node Shimmering Pixel Sparkles (2x yield + rare gems/curios)
     if (node.isPristine) {
         val phase = node.x.toFloat() * 1.9f + node.y.toFloat() * 1.3f
-        val baseH = when (node.kind) {
-            NodeKind.TREE_OAK, NodeKind.TREE_YEW -> 34f
-            NodeKind.HERB_PATCH -> 12f
+        val baseH = when {
+            node.kind.isTree() -> 34f
+            node.kind.isFlora() -> 12f
             else -> 18f
         }
-        val primaryCol = when (node.kind) {
-            NodeKind.HERB_PATCH, NodeKind.ORE_MITHRIL -> "#38bdf8"
-            NodeKind.ORE_OBSIDIAN -> "#c084fc"
-            else -> "#fde047"
-        }
+        val primaryCol = com.example.game.data.getHarvestNodeSpec(node.kind)?.accentHex ?: "#fde047"
         val rise1 = ((time * 12f + phase * 3f) % 16f)
         val rise2 = ((time * 10f + phase * 5f + 7f) % 16f)
         val pulse1 = 0.45f + 0.55f * sin(time * 6.5f + phase)

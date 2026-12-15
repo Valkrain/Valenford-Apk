@@ -50,9 +50,15 @@ fun CharacterPanelModal(
             modifier = Modifier
                 .widthIn(max = 780.dp)
                 .fillMaxSize()
-                .clip(RoundedCornerShape(t.radiusLg))
-                .background(t.modalBg)
-                .border(1.5.dp, t.borderStrong, RoundedCornerShape(t.radiusLg)),
+                .rpgThemedSurface(
+                    tokens = t,
+                    baseColor = t.modalBg,
+                    borderColor = t.borderStrong,
+                    kind = ThemedSurfaceKind.MODAL,
+                    cornerRadius = t.radiusLg,
+                    borderWidth = 1.5.dp,
+                    accented = true,
+                ),
         ) {
             // Header
             Row(
@@ -329,12 +335,53 @@ private fun StatsAndSkillsTab(
             Text(uiState.encumbrance.summary, style = MaterialTheme.typography.bodySmall, color = t.textMuted)
         }
 
-        // Category Filter for 19 Skills
+        // Active Auto-Used Gathering Tools in Pack
+        val activePackTools = remember(uiState.revision) { getActivePackTools(player) }
+        RpgPanelCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("pack_gathering_tools_card")
+                .clickable {
+                    inspector.show(buildPackGatheringToolsDetail(player))
+                },
+            contentPadding = PaddingValues(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Pack Gathering Tools", style = MaterialTheme.typography.titleSmall, color = t.textPrimary)
+                RpgChipBadge("Auto-Used", color = readableInkColor(RpgColors.EmeraldLight, t.isLightSurface))
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                GatheringToolFamily.entries.forEach { fam ->
+                    val spec = activePackTools[fam]
+                    val col = if (spec != null) {
+                        readableInkColor(parseComposeColor(spec.accentHex), t.isLightSurface)
+                    } else {
+                        t.textDim
+                    }
+                    StatTile(
+                        label = fam.label.substringAfter(" "),
+                        value = spec?.materialLabel ?: "None",
+                        color = col,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+
+        // Category Filter for Skills
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            RpgTabPill(label = "All 19", selected = selectedCategory == null, onClick = { selectedCategory = null })
+            RpgTabPill(label = "All ${SKILLS.size}", selected = selectedCategory == null, onClick = { selectedCategory = null })
             SkillCategory.entries.forEach { cat ->
                 RpgTabPill(
                     label = cat.label,
@@ -368,6 +415,7 @@ private fun StatsAndSkillsTab(
                                         enabled = !isTracked,
                                     ) { viewModel.selectTrackedSkill(sk.id) },
                                 ),
+                                player = player,
                             ),
                         )
                     },

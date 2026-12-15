@@ -37,6 +37,9 @@ import com.example.game.GameViewModel
 import com.example.game.data.getBiomeClimateProfile
 import com.example.game.data.getBiomeWeatherBreakdown
 import com.example.game.data.getBiomeWeatherMeta
+import com.example.game.data.getHarvestNodeSpec
+import com.example.game.data.isFloraNodeKind
+import com.example.game.data.isOreNodeKind
 import com.example.game.data.isResourceNodeKind
 import com.example.game.model.BiomeId
 import com.example.game.model.BuildingPortal
@@ -118,11 +121,8 @@ fun WorldMapModal(
             .padding(10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Surface(
+        RpgModalFrame(
             modifier = Modifier.fillMaxSize().widthIn(max = 760.dp),
-            shape = RoundedCornerShape(t.radiusLg),
-            color = t.modalBg,
-            border = BorderStroke(1.5.dp, t.accentBorder),
         ) {
             Column(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -377,11 +377,12 @@ fun WorldMapModal(
                                                 val isExp = exploredGrid?.getOrNull(gy)?.getOrNull(gx) == true
                                                 if (!isExp) return@forEach
                                                 val c = toPt(n.x, n.y)
+                                                val spec = getHarvestNodeSpec(n.kind)
                                                 val col = when {
                                                     n.isPristine -> RpgColors.Cyan
-                                                    n.kind == NodeKind.ORE_MITHRIL || n.kind == NodeKind.ORE_OBSIDIAN -> RpgColors.Violet
-                                                    n.kind == NodeKind.ORE_IRON || n.kind == NodeKind.ORE_COPPER -> RpgColors.Orange
-                                                    n.kind == NodeKind.HERB_PATCH -> RpgColors.EmeraldLight
+                                                    spec != null && spec.minSkill >= 50 -> RpgColors.Violet
+                                                    isFloraNodeKind(n.kind) -> RpgColors.EmeraldLight
+                                                    isOreNodeKind(n.kind) -> RpgColors.Orange
                                                     else -> Color(0xFF94A3B8)
                                                 }
                                                 drawCircle(col, radius = if (n.isPristine) 4f else 2.4f, center = c)

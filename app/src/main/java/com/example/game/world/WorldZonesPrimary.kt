@@ -300,9 +300,11 @@ internal fun generateValenfordZone(rng: SeededRng): ZoneData {
         if (!z.isClear(x, y)) continue
         val r = rng.next()
         when {
-            r < 0.56 -> z.nodes += WorldNode("node_val_${count++}", NodeKind.TREE_OAK, "Oak Tree", x.toDouble(), y.toDouble(), 28.0, 28.0, 0.0, BiomeId.VALENFORD, true)
-            r < 0.88 -> z.nodes += WorldNode("node_val_${count++}", NodeKind.ORE_COPPER, "Copper Vein", x.toDouble(), y.toDouble(), 30.0, 30.0, 0.0, BiomeId.VALENFORD, true)
-            else -> z.nodes += WorldNode("node_val_${count++}", NodeKind.HERB_PATCH, "Moonleaf Patch", x.toDouble(), y.toDouble(), 15.0, 15.0, 0.0, BiomeId.VALENFORD, false)
+            r < 0.44 -> z.nodes += WorldNode("node_val_${count++}", NodeKind.TREE_OAK, "Oak Tree", x.toDouble(), y.toDouble(), 32.0, 32.0, 0.0, BiomeId.VALENFORD, true)
+            r < 0.56 -> z.nodes += WorldNode("node_val_${count++}", NodeKind.TREE_ASHWOOD, "Silver Ashwood", x.toDouble(), y.toDouble(), 44.0, 44.0, 0.0, BiomeId.VALENFORD, true)
+            r < 0.84 -> z.nodes += WorldNode("node_val_${count++}", NodeKind.ORE_COPPER, "Copper Vein", x.toDouble(), y.toDouble(), 34.0, 34.0, 0.0, BiomeId.VALENFORD, true)
+            r < 0.94 -> z.nodes += WorldNode("node_val_${count++}", NodeKind.HERB_PATCH, "Moonleaf Patch", x.toDouble(), y.toDouble(), 20.0, 20.0, 0.0, BiomeId.VALENFORD, false)
+            else -> z.nodes += WorldNode("node_val_${count++}", NodeKind.FLORA_SUNPETAL, "Sunpetal Bloom", x.toDouble(), y.toDouble(), 26.0, 26.0, 0.0, BiomeId.VALENFORD, false)
         }
         z.markOcc(x, y)
     }
@@ -557,9 +559,13 @@ internal fun generateWoodsZone(rng: SeededRng): ZoneData {
         if (!z.isClear(x, y)) continue
         val r = rng.next()
         when {
-            r < 0.56 -> z.nodes += WorldNode("node_w_${count++}", NodeKind.TREE_OAK, "Oak Tree", x.toDouble(), y.toDouble(), 30.0, 30.0, 0.0, BiomeId.WOODS, true)
-            r < 0.80 -> z.nodes += WorldNode("node_w_${count++}", NodeKind.TREE_YEW, "Yew Tree", x.toDouble(), y.toDouble(), 48.0, 48.0, 0.0, BiomeId.WOODS, true)
-            else -> z.nodes += WorldNode("node_w_${count++}", NodeKind.HERB_PATCH, "Moonleaf Patch", x.toDouble(), y.toDouble(), 15.0, 15.0, 0.0, BiomeId.WOODS, false)
+            r < 0.34 -> z.nodes += WorldNode("node_w_${count++}", NodeKind.TREE_OAK, "Oak Tree", x.toDouble(), y.toDouble(), 34.0, 34.0, 0.0, BiomeId.WOODS, true)
+            r < 0.46 -> z.nodes += WorldNode("node_w_${count++}", NodeKind.TREE_ASHWOOD, "Silver Ashwood", x.toDouble(), y.toDouble(), 46.0, 46.0, 0.0, BiomeId.WOODS, true)
+            r < 0.68 -> z.nodes += WorldNode("node_w_${count++}", NodeKind.TREE_YEW, "Ancient Yew", x.toDouble(), y.toDouble(), 56.0, 56.0, 0.0, BiomeId.WOODS, true)
+            r < 0.74 -> z.nodes += WorldNode("node_w_${count++}", NodeKind.TREE_ELDERWOOD, "Elderwood Spire", x.toDouble(), y.toDouble(), 90.0, 90.0, 0.0, BiomeId.WOODS, true)
+            r < 0.80 -> z.nodes += WorldNode("node_w_${count++}", NodeKind.ORE_IRON, "Forest Iron Seam", x.toDouble(), y.toDouble(), 52.0, 52.0, 0.0, BiomeId.WOODS, true)
+            r < 0.88 -> z.nodes += WorldNode("node_w_${count++}", NodeKind.HERB_PATCH, "Moonleaf Patch", x.toDouble(), y.toDouble(), 20.0, 20.0, 0.0, BiomeId.WOODS, false)
+            else -> z.nodes += WorldNode("node_w_${count++}", NodeKind.FLORA_SILVERLEAF, "Silverleaf & Shadowcap", x.toDouble(), y.toDouble(), 32.0, 32.0, 0.0, BiomeId.WOODS, false)
         }
         z.markOcc(x, y)
     }
@@ -827,9 +833,13 @@ internal fun generateIroncragZone(rng: SeededRng): ZoneData {
         if (!z.isClear(x, y)) continue
         val r = rng.next()
         when {
-            r < 0.42 -> z.nodes += WorldNode("node_ir_${count++}", NodeKind.ORE_COPPER, "Copper Vein", x.toDouble(), y.toDouble(), 32.0, 32.0, 0.0, BiomeId.IRONCRAG, true)
-            r < 0.82 -> z.nodes += WorldNode("node_ir_${count++}", NodeKind.ORE_IRON, "Iron Vein", x.toDouble(), y.toDouble(), 45.0, 45.0, 0.0, BiomeId.IRONCRAG, true)
-            else -> z.nodes += WorldNode("node_ir_${count++}", NodeKind.ORE_MITHRIL, "Mithril Vein", x.toDouble(), y.toDouble(), 70.0, 70.0, 0.0, BiomeId.IRONCRAG, true)
+            r < 0.18 -> z.nodes += WorldNode("node_ir_${count++}", NodeKind.ORE_COPPER, "Copper Vein", x.toDouble(), y.toDouble(), 34.0, 34.0, 0.0, BiomeId.IRONCRAG, true)
+            r < 0.46 -> z.nodes += WorldNode("node_ir_${count++}", NodeKind.ORE_IRON, "Iron Vein", x.toDouble(), y.toDouble(), 52.0, 52.0, 0.0, BiomeId.IRONCRAG, true)
+            r < 0.60 -> z.nodes += WorldNode("node_ir_${count++}", NodeKind.ORE_SILVER_CRYSTAL, "Silver-Crystal Seam", x.toDouble(), y.toDouble(), 68.0, 68.0, 0.0, BiomeId.IRONCRAG, true)
+            r < 0.76 -> z.nodes += WorldNode("node_ir_${count++}", NodeKind.ORE_MITHRIL, "Mithril Vein", x.toDouble(), y.toDouble(), 78.0, 78.0, 0.0, BiomeId.IRONCRAG, true)
+            r < 0.86 -> z.nodes += WorldNode("node_ir_${count++}", NodeKind.TREE_IRONBARK, "Ironbark Pine", x.toDouble(), y.toDouble(), 76.0, 76.0, 0.0, BiomeId.IRONCRAG, true)
+            r < 0.92 -> z.nodes += WorldNode("node_ir_${count++}", NodeKind.FLORA_SILVERLEAF, "Highland Silverleaf", x.toDouble(), y.toDouble(), 32.0, 32.0, 0.0, BiomeId.IRONCRAG, false)
+            else -> z.nodes += WorldNode("node_ir_${count++}", NodeKind.FLORA_FROSTBLOOM, "Frostbloom Flora", x.toDouble(), y.toDouble(), 40.0, 40.0, 0.0, BiomeId.IRONCRAG, false)
         }
         z.markOcc(x, y)
     }

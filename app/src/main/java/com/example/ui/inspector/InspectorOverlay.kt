@@ -39,7 +39,7 @@ fun InspectorPopoutOverlay(
 ) {
     val detail = controller.currentDetail ?: return
     val t = LocalUiTokens.current
-    val accent = parseComposeColor(detail.accentHex, t.accentText)
+    val accent = readableInkColor(parseComposeColor(detail.accentHex, t.accentText), t.isLightSurface)
 
     BackHandler(enabled = true) {
         controller.dismiss()
@@ -67,7 +67,7 @@ fun InspectorPopoutOverlay(
             contentAlignment = Alignment.Center,
         ) {
             val maxDialogHeight = maxHeight * 0.88f
-            Surface(
+            RpgModalFrame(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 600.dp)
@@ -78,10 +78,7 @@ fun InspectorPopoutOverlay(
                         indication = null,
                         onClick = {},
                     ),
-                shape = RoundedCornerShape(t.radiusLg),
-                color = t.modalBg,
-                border = BorderStroke(1.5.dp, accent.copy(alpha = 0.75f)),
-                shadowElevation = 14.dp,
+                borderColor = accent.copy(alpha = 0.78f),
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     // Header

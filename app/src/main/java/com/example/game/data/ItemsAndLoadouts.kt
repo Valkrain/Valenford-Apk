@@ -738,7 +738,7 @@ val RESOURCE_ITEMS: Map<String, GameItem> = mapOf(
         buffSummary = "+20% Spell DMG · +50% MP Regen (8m)", buffColor = "#a855f7",
         description = "Luminous draught distilled from Fey-Pollen and sacred spring water. Grants +20% Spell Power & +50% Mana Regen for 8m.",
     ),
-) + FISHING_EXPANSION_ITEM_TEMPLATES + MAGIC_EXPANSION_ITEM_TEMPLATES + DUNGEON_RELIC_TEMPLATES + SURVIVAL_GATHERING_ITEM_TEMPLATES + CRAFTING_SYNERGY_ITEM_TEMPLATES + CARTOGRAPHY_ITEM_TEMPLATES + SEASONAL_ITEM_TEMPLATES + HOMESTEAD_ITEM_TEMPLATES + SUBTERFUGE_ITEM_TEMPLATES
+) + FISHING_EXPANSION_ITEM_TEMPLATES + MAGIC_EXPANSION_ITEM_TEMPLATES + DUNGEON_RELIC_TEMPLATES + SURVIVAL_GATHERING_ITEM_TEMPLATES + CRAFTING_SYNERGY_ITEM_TEMPLATES + CARTOGRAPHY_ITEM_TEMPLATES + SEASONAL_ITEM_TEMPLATES + HOMESTEAD_ITEM_TEMPLATES + SUBTERFUGE_ITEM_TEMPLATES + HARVESTING_EXPANSION_ITEM_TEMPLATES
 
 val ITEM_WEIGHTS: Map<String, Double> = mapOf(
     "copper_ore" to 1.5, "iron_ore" to 1.8, "mithril_ore" to 1.4, "obsidian_shard" to 1.6,
@@ -766,7 +766,7 @@ val ITEM_WEIGHTS: Map<String, Double> = mapOf(
     "valenford_hearth_pie" to 0.7, "elderwood_venison_stew" to 0.8, "ironcrag_miner_stout" to 0.8,
     "sunlit_saffron_bisque" to 0.8, "caldera_cinder_chili" to 0.8, "ruins_astral_nectar" to 0.6,
     "dwarven_coal" to 0.5, "blighted_heartwood" to 0.8, "tax_ledger" to 0.4,
-) + FISHING_EXPANSION_ITEM_WEIGHTS + MAGIC_EXPANSION_ITEM_WEIGHTS + SURVIVAL_GATHERING_ITEM_WEIGHTS + CRAFTING_SYNERGY_ITEM_WEIGHTS + CARTOGRAPHY_ITEM_WEIGHTS + SEASONAL_ITEM_WEIGHTS + HOMESTEAD_ITEM_WEIGHTS + SUBTERFUGE_ITEM_WEIGHTS
+) + FISHING_EXPANSION_ITEM_WEIGHTS + MAGIC_EXPANSION_ITEM_WEIGHTS + SURVIVAL_GATHERING_ITEM_WEIGHTS + CRAFTING_SYNERGY_ITEM_WEIGHTS + CARTOGRAPHY_ITEM_WEIGHTS + SEASONAL_ITEM_WEIGHTS + HOMESTEAD_ITEM_WEIGHTS + SUBTERFUGE_ITEM_WEIGHTS + HARVESTING_EXPANSION_ITEM_WEIGHTS
 
 private val EQUIPMENT_BASE_WEIGHTS: Map<ItemArchetype, Double> = mapOf(
     ItemArchetype.DAGGER to 1.5, ItemArchetype.SHORTSWORD to 3.0, ItemArchetype.BROADSWORD to 4.5,
@@ -1654,6 +1654,8 @@ val MARKET_EVENTS: List<MarketEventTemplate> = listOf(
 
 val MERCHANT_CATALOGS: Map<MarketKind, List<String>> = mapOf(
     MarketKind.SMITH_SUPPLY to listOf(
+        "pickaxe_copper", "hatchet_copper", "sickle_copper",
+        "pickaxe_iron", "hatchet_iron",
         "copper_ore", "iron_ore", "coal", "copper_ingot", "iron_ingot", "oak_timber", "cured_hide",
         "iron_spear", "iron_warhammer", "oak_crossbow",
         "hearth_bread", "spring_waterskin", "taming_treat", "oak_wand",
@@ -1695,6 +1697,7 @@ val MERCHANT_CATALOGS: Map<MarketKind, List<String>> = mapOf(
         "elixir_fire_ward", "elixir_frost_skin", "elixir_stamina_surge", "elixir_venom_edge",
         "oil_fire", "oil_frost", "oil_venom", "oil_silver", "arrow_silver",
         "lantern_oil", "blank_runestone", "waystone_charge", "campfire_kit", "ruins_astral_nectar",
+        "sickle_copper", "sickle_iron", "brew_verdant_harvester",
         "guild_survey_chart", "riddle_treasure_scroll",
     ),
     MarketKind.TAVERN_PROVISIONS to listOf(

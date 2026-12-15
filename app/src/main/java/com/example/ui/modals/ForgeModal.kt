@@ -60,11 +60,8 @@ fun ForgeModal(
             .padding(10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Surface(
+        RpgModalFrame(
             modifier = Modifier.fillMaxSize().widthIn(max = 720.dp),
-            shape = RoundedCornerShape(t.radiusLg),
-            color = t.modalBg,
-            border = BorderStroke(1.5.dp, t.accentBorder),
         ) {
             Column(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Header

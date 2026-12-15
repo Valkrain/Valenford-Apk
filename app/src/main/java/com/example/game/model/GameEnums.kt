@@ -323,7 +323,12 @@ enum class BuffKind(val wire: String) {
     FESTIVAL_SUNFIRE("festival_sunfire"),
     FESTIVAL_HARVEST("festival_harvest"),
     FESTIVAL_FROSTHEARTH("festival_frosthearth"),
-    HOMESTEAD_COMFORT("homestead_comfort");
+    HOMESTEAD_COMFORT("homestead_comfort"),
+    BREW_VERDANT_HARVESTER("brew_verdant_harvester"),
+    TONIC_FROSTBLOOM_CLARITY("tonic_frostbloom_clarity"),
+    DRAUGHT_EMBERCAP_FURY("draught_embercap_fury"),
+    ELIXIR_ASTRAL_LOTUS("elixir_astral_lotus"),
+    CANOPY_STRIDE("canopy_stride");
 
     companion object {
         fun fromWire(v: String?): BuffKind? =
@@ -484,12 +489,22 @@ enum class BiomeId(val wire: String) {
 
 enum class NodeKind(val wire: String) {
     TREE_OAK("tree_oak"),
+    TREE_ASHWOOD("tree_ashwood"),
     TREE_YEW("tree_yew"),
+    TREE_IRONBARK("tree_ironbark"),
+    TREE_ELDERWOOD("tree_elderwood"),
     ORE_COPPER("ore_copper"),
     ORE_IRON("ore_iron"),
+    ORE_SILVER_CRYSTAL("ore_silver_crystal"),
     ORE_MITHRIL("ore_mithril"),
     ORE_OBSIDIAN("ore_obsidian"),
+    ORE_STAR_QUARTZ("ore_star_quartz"),
     HERB_PATCH("herb_patch"),
+    FLORA_SUNPETAL("flora_sunpetal"),
+    FLORA_SILVERLEAF("flora_silverleaf"),
+    FLORA_FROSTBLOOM("flora_frostbloom"),
+    FLORA_EMBERCAP("flora_embercap"),
+    FLORA_ASTRAL_LOTUS("flora_astral_lotus"),
     ANVIL_FORGE("anvil_forge"),
     MARKET_STALL("market_stall"),
     SHRINE("shrine"),
@@ -817,14 +832,68 @@ enum class DayPhase(val label: String) {
     NIGHT("Night");
 }
 
+enum class UiVisualTheme(
+    val wire: String,
+    val label: String,
+    val tagline: String,
+    val defaultPresetId: UiThemePresetId,
+) {
+    STANDARD(
+        wire = "standard",
+        label = "Standard",
+        tagline = "Clean Valenford panels, crisp hairline borders, and smooth buttons.",
+        defaultPresetId = UiThemePresetId.FANTASY,
+    ),
+    PARCHMENT(
+        wire = "parchment",
+        label = "Parchment & Paper",
+        tagline = "Textured vellum grain, ink-ruled scroll frames, and wax-stamped buttons.",
+        defaultPresetId = UiThemePresetId.SUNLIT_VELLUM,
+    ),
+    IRON_STONE(
+        wire = "iron_stone",
+        label = "Forged Iron & Stone",
+        tagline = "Chiseled masonry grain, riveted iron borders, and hammered plate buttons.",
+        defaultPresetId = UiThemePresetId.BLOODFORGE,
+    ),
+    PIXEL_BEVEL(
+        wire = "pixel_bevel",
+        label = "16-Bit Pixel Bevel",
+        tagline = "Crisp stepped pixel corners, classic RPG 3D bevels, and dithered frames.",
+        defaultPresetId = UiThemePresetId.CLASSIC_REALM,
+    ),
+    LEATHER_WOOD(
+        wire = "leather_wood",
+        label = "Stitched Leather & Wood",
+        tagline = "Pebbled hide texture, saddle-stitch seams, brass studs, and strap buttons.",
+        defaultPresetId = UiThemePresetId.SADDLE_LEATHER,
+    ),
+    ARCANE_CRYSTAL(
+        wire = "arcane_crystal",
+        label = "Arcane Crystal & Filigree",
+        tagline = "Faceted crystal sheen, luminous hairlines, and starlight corner filigree.",
+        defaultPresetId = UiThemePresetId.ARCANE,
+    );
+
+    companion object {
+        fun fromWire(v: String?): UiVisualTheme =
+            entries.firstOrNull { it.wire == v } ?: STANDARD
+    }
+}
+
 enum class UiThemePresetId(val wire: String) {
     FANTASY("fantasy"),
+    SUNLIT_VELLUM("sunlit_vellum"),
+    ALABASTER("alabaster"),
+    ROSE_IVORY("rose_ivory"),
+    CHRONICLE("chronicle"),
+    SADDLE_LEATHER("saddle_leather"),
+    CLASSIC_REALM("classic_realm"),
     GRIMDARK("grimdark"),
     SLATE("slate"),
     VERDANT("verdant"),
     ARCANE("arcane"),
     BLOODFORGE("bloodforge"),
-    CHRONICLE("chronicle"),
     CUSTOM("custom");
 
     companion object {

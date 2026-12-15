@@ -88,14 +88,11 @@ fun HomesteadBuilderModal(
             .padding(10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Surface(
+        RpgModalFrame(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 700.dp)
                 .fillMaxHeight(0.94f),
-            shape = RoundedCornerShape(t.radiusLg),
-            color = t.modalBg,
-            border = BorderStroke(1.5.dp, t.accentBorder),
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 // Header

@@ -80,11 +80,8 @@ fun MarketModal(
             .padding(10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Surface(
+        RpgModalFrame(
             modifier = Modifier.fillMaxSize().widthIn(max = 680.dp),
-            shape = RoundedCornerShape(t.radiusLg),
-            color = t.modalBg,
-            border = BorderStroke(1.5.dp, t.accentBorder),
         ) {
             Column(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

@@ -129,23 +129,32 @@ fun handleCraftSupply(
         HouseStationKind.CRAFTING_BENCH -> rec.skillUsed in setOf(SkillId.TAILORING, SkillId.LUMBERJACKING, SkillId.TINKERING, SkillId.BLACKSMITHING, SkillId.SURVIVAL)
         null -> false
     }
+    val alchLv = p.skills[SkillId.ALCHEMY] ?: 0.0
+    val isAlchemyRecipe = rec.skillUsed == SkillId.ALCHEMY || rec.categoryLabel == "Alchemy" || rec.categoryLabel == "Blade Oils" || rec.categoryLabel == "Alchemical Bombs"
     var savedReagentName: String? = null
     for ((idx, inp) in rec.inputs.withIndex()) {
         val (tid, name, qty) = inp
-        if (activeStation == HouseStationKind.ALCHEMY_TABLE && stationMatches && idx == 0 && qty == 1 && Random.nextDouble() < 0.20) {
+        val stationSave = activeStation == HouseStationKind.ALCHEMY_TABLE && stationMatches && idx == 0 && qty == 1 && Random.nextDouble() < 0.20
+        val cleanPruningSave = isAlchemyRecipe && alchLv >= 30.0 && idx == 0 && qty == 1 && Random.nextDouble() < 0.22
+        if (stationSave || cleanPruningSave) {
             savedReagentName = name
             continue
         }
         consumeCraftingResourceQty(p, tid, qty, nearAnvilOrBank)
     }
-    val alchLv = p.skills[SkillId.ALCHEMY] ?: 0.0
-    val doubleAlchemyYield = (rec.skillUsed == SkillId.ALCHEMY || rec.categoryLabel == "Alchemy") &&
-        alchLv >= 50.0 && Random.nextDouble() < 0.25
+    val twinBatchOdds = when {
+        isAlchemyRecipe && alchLv >= 70.0 -> 0.30
+        isAlchemyRecipe && alchLv >= 50.0 -> 0.20
+        else -> 0.0
+    }
+    val doubleAlchemyYield = twinBatchOdds > 0.0 && Random.nextDouble() < twinBatchOdds
     val finalOutputQty = if (doubleAlchemyYield) rec.outputQty * 2 else rec.outputQty
     val out = createItemFromTemplate(rec.outputId, finalOutputQty)
     addInventoryItem(session, out)
     if (rec.categoryLabel == "Trash Salvage") {
         p.fishingStats.trashSalvaged += 1
+    } else if (rec.categoryLabel == "Gathering Tools") {
+        p.totalToolsCrafted += 1
     }
     val finalXp = if (stationMatches) rec.xpGain * 1.15 else rec.xpGain
     gainSkill(session, rec.skillUsed, finalXp, rec.minSkill, callbacks)
@@ -153,8 +162,8 @@ fun handleCraftSupply(
     if (rec.skillUsed == SkillId.ALCHEMY || rec.skillUsed == SkillId.MAGERY) sfx.alchemy() else sfx.forge()
     val bonusSuffix = buildString {
         if (stationMatches) append(" (+15% Station XP)")
-        if (doubleAlchemyYield) append(" · Catalyst 2x Yield!")
-        if (savedReagentName != null) append(" · Saved $savedReagentName!")
+        if (doubleAlchemyYield) append(" · Twin Batch 2x!")
+        if (savedReagentName != null) append(" · Clean Pruning saved $savedReagentName!")
     }
     setStatus(session, (if (rec.categoryLabel == "Trash Salvage") "Salvaged ${finalOutputQty}x ${out.name}!" else "Crafted ${finalOutputQty}x ${out.name}!") + bonusSuffix)
     return true

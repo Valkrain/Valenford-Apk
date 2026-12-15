@@ -139,13 +139,13 @@ fun TamingRitualOverlay(
         )
     }
 
-    Surface(
+    RpgModalFrame(
         modifier = modifier
             .widthIn(min = 270.dp, max = 360.dp)
             .testTag("taming_ritual_overlay"),
-        shape = RoundedCornerShape(t.radiusMd),
-        color = t.bgFrame.copy(alpha = 0.95f),
-        border = BorderStroke(1.5.dp, if (readyToBind) RpgColors.Gold else tierColor.copy(alpha = 0.8f)),
+        backgroundColor = t.bgFrame.copy(alpha = 0.95f),
+        borderColor = if (readyToBind) readableInkColor(RpgColors.Gold, t.isLightSurface) else tierColor.copy(alpha = 0.8f),
+        cornerRadius = t.radiusMd,
     ) {
         Column(
             modifier = Modifier.padding(10.dp),

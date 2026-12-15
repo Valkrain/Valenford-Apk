@@ -1,20 +1,21 @@
 package com.example.ui.theme
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -70,6 +71,27 @@ object RpgColors {
     val Cyan = Color(0xFF67E8F9)
 }
 
+/**
+ * Ensures bright semantic/accent ink hues remain sharply readable when displayed over light
+ * surfaces (such as Sunlit Vellum parchment or Carved Alabaster).
+ */
+fun readableInkColor(color: Color, isLightSurface: Boolean): Color {
+    if (!isLightSurface) return color
+    val lum = color.luminance()
+    if (lum <= 0.34f) return color
+    val factor = when {
+        lum > 0.72f -> 0.38f
+        lum > 0.55f -> 0.48f
+        else -> 0.62f
+    }
+    return Color(
+        red = (color.red * factor).coerceIn(0f, 1f),
+        green = (color.green * factor).coerceIn(0f, 1f),
+        blue = (color.blue * factor).coerceIn(0f, 1f),
+        alpha = color.alpha,
+    )
+}
+
 fun parseComposeColor(hex: String?, fallback: Color = Color(0xFFCBD5E1)): Color {
     if (hex.isNullOrBlank()) return fallback
     return try {
@@ -79,11 +101,14 @@ fun parseComposeColor(hex: String?, fallback: Color = Color(0xFFCBD5E1)): Color 
     }
 }
 
-fun qualityColor(quality: QualityTier?, isSuperior: Boolean = false): Color = when (quality) {
-    QualityTier.LEGENDARY -> Color(0xFFF59E0B)
-    QualityTier.MASTERWORK -> Color(0xFFC084FC)
-    QualityTier.FINE -> Color(0xFF38BDF8)
-    else -> if (isSuperior) Color(0xFF34D399) else Color(0xFFCBD5E1)
+fun qualityColor(quality: QualityTier?, isSuperior: Boolean = false, isLightSurface: Boolean = false): Color {
+    val base = when (quality) {
+        QualityTier.LEGENDARY -> Color(0xFFF59E0B)
+        QualityTier.MASTERWORK -> Color(0xFFC084FC)
+        QualityTier.FINE -> Color(0xFF38BDF8)
+        else -> if (isSuperior) Color(0xFF34D399) else Color(0xFFCBD5E1)
+    }
+    return readableInkColor(base, isLightSurface)
 }
 
 fun UiThemeTokens.displayFontFamily(): FontFamily = when (fontStyle) {
@@ -100,24 +125,45 @@ fun ValenfordTheme(
     content: @Composable () -> Unit,
 ) {
     val displayFont = tokens.displayFontFamily()
-    val colorScheme = darkColorScheme(
-        primary = tokens.accent,
-        onPrimary = tokens.accentContrast,
-        primaryContainer = tokens.accentSubtle,
-        onPrimaryContainer = tokens.accentText,
-        secondary = tokens.borderStrong,
-        onSecondary = tokens.textPrimary,
-        background = tokens.bgCanvas,
-        onBackground = tokens.textPrimary,
-        surface = tokens.bgFrame,
-        onSurface = tokens.textPrimary,
-        surfaceVariant = tokens.bgElevated,
-        onSurfaceVariant = tokens.textSecondary,
-        outline = tokens.borderDefault,
-        outlineVariant = tokens.borderSubtle,
-        error = RpgColors.HpBright,
-        onError = Color.White,
-    )
+    val colorScheme = if (tokens.isLightSurface) {
+        lightColorScheme(
+            primary = tokens.accent,
+            onPrimary = tokens.accentContrast,
+            primaryContainer = tokens.accentSubtle,
+            onPrimaryContainer = tokens.accentText,
+            secondary = tokens.borderStrong,
+            onSecondary = tokens.textPrimary,
+            background = tokens.bgCanvas,
+            onBackground = tokens.textPrimary,
+            surface = tokens.bgFrame,
+            onSurface = tokens.textPrimary,
+            surfaceVariant = tokens.bgElevated,
+            onSurfaceVariant = tokens.textSecondary,
+            outline = tokens.borderDefault,
+            outlineVariant = tokens.borderSubtle,
+            error = RpgColors.HpRed,
+            onError = Color.White,
+        )
+    } else {
+        darkColorScheme(
+            primary = tokens.accent,
+            onPrimary = tokens.accentContrast,
+            primaryContainer = tokens.accentSubtle,
+            onPrimaryContainer = tokens.accentText,
+            secondary = tokens.borderStrong,
+            onSecondary = tokens.textPrimary,
+            background = tokens.bgCanvas,
+            onBackground = tokens.textPrimary,
+            surface = tokens.bgFrame,
+            onSurface = tokens.textPrimary,
+            surfaceVariant = tokens.bgElevated,
+            onSurfaceVariant = tokens.textSecondary,
+            outline = tokens.borderDefault,
+            outlineVariant = tokens.borderSubtle,
+            error = RpgColors.HpBright,
+            onError = Color.White,
+        )
+    }
 
     val typography = Typography(
         displaySmall = TextStyle(
@@ -189,6 +235,70 @@ fun ValenfordTheme(
     }
 }
 
+/**
+ * Shared outer frame for gameplay modals and inspector popouts, rendering the active
+ * Visual Theme's material texture, ornate borders, rivets/stitching/scroll curls/pixel steps.
+ */
+@Composable
+fun RpgModalFrame(
+    modifier: Modifier = Modifier,
+    backgroundColor: Color? = null,
+    borderColor: Color? = null,
+    cornerRadius: Dp? = null,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val t = LocalUiTokens.current
+    val resolvedBg = backgroundColor ?: t.modalBg
+    val resolvedBorder = borderColor ?: t.accentBorder
+    val resolvedRadius = cornerRadius ?: t.radiusLg
+    Box(
+        modifier = modifier.rpgThemedSurface(
+            tokens = t,
+            baseColor = resolvedBg,
+            borderColor = resolvedBorder,
+            kind = ThemedSurfaceKind.MODAL,
+            cornerRadius = resolvedRadius,
+            borderWidth = 1.5.dp,
+            accented = true,
+        ),
+    ) {
+        CompositionLocalProvider(LocalContentColor provides t.textPrimary) {
+            content()
+        }
+    }
+}
+
+/**
+ * Shared themed surface for HUD header bars, floating panels, action pods, and overlays.
+ */
+@Composable
+fun RpgHudSurface(
+    modifier: Modifier = Modifier,
+    backgroundColor: Color? = null,
+    borderColor: Color? = null,
+    cornerRadius: Dp? = null,
+    borderWidth: Dp = 1.2.dp,
+    accented: Boolean = false,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val t = LocalUiTokens.current
+    Box(
+        modifier = modifier.rpgThemedSurface(
+            tokens = t,
+            baseColor = backgroundColor ?: t.bgHud,
+            borderColor = borderColor ?: t.borderStrong,
+            kind = ThemedSurfaceKind.HUD,
+            cornerRadius = cornerRadius ?: t.radiusMd,
+            borderWidth = borderWidth,
+            accented = accented,
+        ),
+    ) {
+        CompositionLocalProvider(LocalContentColor provides t.textPrimary) {
+            content()
+        }
+    }
+}
+
 @Composable
 fun RpgPanelCard(
     modifier: Modifier = Modifier,
@@ -199,14 +309,22 @@ fun RpgPanelCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val t = LocalUiTokens.current
-    val resolvedShape = shape ?: RoundedCornerShape(t.radiusMd)
-    Surface(
-        modifier = modifier,
-        shape = resolvedShape,
-        color = if (elevated) t.bgElevated else t.bgSurface,
-        border = BorderStroke(1.dp, if (accentBorder) t.accentBorder else t.borderDefault),
+    val bg = if (elevated) t.bgElevated else t.bgSurface
+    val border = if (accentBorder) t.accentBorder else t.borderDefault
+    Box(
+        modifier = modifier.rpgThemedSurface(
+            tokens = t,
+            baseColor = bg,
+            borderColor = border,
+            kind = ThemedSurfaceKind.CARD,
+            cornerRadius = t.radiusMd,
+            borderWidth = if (accentBorder) 1.3.dp else 1.dp,
+            accented = accentBorder,
+        ),
     ) {
-        Column(modifier = Modifier.padding(contentPadding), content = content)
+        CompositionLocalProvider(LocalContentColor provides t.textPrimary) {
+            Column(modifier = Modifier.padding(contentPadding), content = content)
+        }
     }
 }
 
@@ -221,36 +339,63 @@ fun RpgPrimaryButton(
     leadingIcon: (@Composable () -> Unit)? = null,
 ) {
     val t = LocalUiTokens.current
-    val bg = accentColor ?: t.accent
-    val fg = if (accentColor != null) Color.White else t.accentContrast
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier.defaultMinSize(minWidth = 48.dp, minHeight = if (compact) 40.dp else 48.dp),
-        shape = RoundedCornerShape(t.radiusSm),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = bg,
-            contentColor = fg,
-            disabledContainerColor = t.bgElevated,
-            disabledContentColor = t.textDim,
-        ),
-        contentPadding = PaddingValues(
-            horizontal = if (compact) 12.dp else 16.dp,
-            vertical = if (compact) 8.dp else 12.dp,
-        ),
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val rawBg = accentColor ?: t.accent
+    val bg = if (enabled) rawBg else t.bgElevated
+    val fg = when {
+        !enabled -> t.textDim
+        accentColor != null -> if (accentColor.luminance() > 0.56f) Color(0xFF0E1014) else Color.White
+        else -> t.accentContrast
+    }
+    val border = if (enabled) {
+        if (accentColor != null) accentColor else t.accentBorder
+    } else {
+        t.borderSubtle
+    }
+
+    Row(
+        modifier = modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = if (compact) 40.dp else 48.dp)
+            .rpgThemedButton(
+                tokens = t,
+                fillColor = bg,
+                borderColor = border,
+                kind = ThemedButtonKind.PRIMARY,
+                pressed = pressed,
+                selected = false,
+                enabled = enabled,
+                cornerRadius = t.radiusSm,
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(bounded = true, color = fg),
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(
+                horizontal = if (compact) 12.dp else 16.dp,
+                vertical = if (compact) 8.dp else 12.dp,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
     ) {
-        if (leadingIcon != null) {
-            leadingIcon()
-            Spacer(Modifier.width(6.dp))
+        CompositionLocalProvider(LocalContentColor provides fg) {
+            if (leadingIcon != null) {
+                leadingIcon()
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(
+                text = text,
+                color = fg,
+                fontFamily = JakartaFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = if (compact) 13.sp else 14.5.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
-        Text(
-            text = text,
-            fontFamily = JakartaFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = if (compact) 13.sp else 14.5.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 
@@ -267,42 +412,68 @@ fun RpgOutlineButton(
     leadingIcon: (@Composable () -> Unit)? = null,
 ) {
     val t = LocalUiTokens.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
     val resolvedBorder = when {
-        borderColor != null -> borderColor
+        !enabled -> t.borderSubtle
+        borderColor != null -> readableInkColor(borderColor, t.isLightSurface)
         selected -> t.accentBorder
         else -> t.borderStrong
     }
-    val resolvedBg = if (selected) t.accentSubtle else t.bgElevated
-    val resolvedText = textColor ?: if (selected) t.accentText else t.textPrimary
-    OutlinedButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier.defaultMinSize(minWidth = 48.dp, minHeight = if (compact) 40.dp else 48.dp),
-        shape = RoundedCornerShape(t.radiusSm),
-        border = BorderStroke(1.dp, if (enabled) resolvedBorder else t.borderSubtle),
-        colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = resolvedBg,
-            contentColor = resolvedText,
-            disabledContainerColor = t.bgSurface,
-            disabledContentColor = t.textDim,
-        ),
-        contentPadding = PaddingValues(
-            horizontal = if (compact) 10.dp else 14.dp,
-            vertical = if (compact) 6.dp else 10.dp,
-        ),
+    val resolvedBg = when {
+        !enabled -> t.bgSurface
+        selected -> t.accentSubtle
+        else -> t.bgElevated
+    }
+    val resolvedText = when {
+        !enabled -> t.textDim
+        textColor != null -> readableInkColor(textColor, t.isLightSurface)
+        selected -> t.accentText
+        else -> t.textPrimary
+    }
+
+    Row(
+        modifier = modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = if (compact) 40.dp else 48.dp)
+            .rpgThemedButton(
+                tokens = t,
+                fillColor = resolvedBg,
+                borderColor = resolvedBorder,
+                kind = ThemedButtonKind.OUTLINE,
+                pressed = pressed,
+                selected = selected,
+                enabled = enabled,
+                cornerRadius = t.radiusSm,
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(bounded = true, color = resolvedText),
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(
+                horizontal = if (compact) 10.dp else 14.dp,
+                vertical = if (compact) 6.dp else 10.dp,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
     ) {
-        if (leadingIcon != null) {
-            leadingIcon()
-            Spacer(Modifier.width(6.dp))
+        CompositionLocalProvider(LocalContentColor provides resolvedText) {
+            if (leadingIcon != null) {
+                leadingIcon()
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(
+                text = text,
+                color = resolvedText,
+                fontFamily = JakartaFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = if (compact) 12.5.sp else 14.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
-        Text(
-            text = text,
-            fontFamily = JakartaFamily,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = if (compact) 12.5.sp else 14.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 
@@ -314,18 +485,24 @@ fun RpgChipBadge(
     fontSize: TextUnit = 12.sp,
 ) {
     val t = LocalUiTokens.current
-    val c = color ?: t.accentText
+    val raw = color ?: t.accentText
+    val ink = readableInkColor(raw, t.isLightSurface)
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(t.radiusSm))
-            .background(c.copy(alpha = 0.18f))
-            .border(1.dp, c.copy(alpha = 0.5f), RoundedCornerShape(t.radiusSm))
+            .rpgThemedSurface(
+                tokens = t,
+                baseColor = ink.copy(alpha = if (t.isLightSurface) 0.13f else 0.18f),
+                borderColor = ink.copy(alpha = if (t.isLightSurface) 0.58f else 0.50f),
+                kind = ThemedSurfaceKind.CHIP,
+                cornerRadius = t.radiusSm,
+                borderWidth = 1.dp,
+            )
             .padding(horizontal = 8.dp, vertical = 3.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
-            color = c,
+            color = ink,
             fontFamily = JetBrainsMonoFamily,
             fontWeight = FontWeight.SemiBold,
             fontSize = fontSize,
@@ -344,23 +521,18 @@ fun RpgProgressBar(
     trackColor: Color? = null,
 ) {
     val t = LocalUiTokens.current
-    val clamped = progress.coerceIn(0f, 1f)
-    Box(
+    val resolvedTrack = trackColor ?: t.bgCanvas
+    Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .height(height)
-            .clip(RoundedCornerShape(999.dp))
-            .background(trackColor ?: t.bgCanvas),
+            .height(height),
     ) {
-        if (clamped > 0f) {
-            Box(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth(clamped)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(color),
-            )
-        }
+        drawThemedProgressBar(
+            tokens = t,
+            progress = progress,
+            fillColor = color,
+            trackColor = resolvedTrack,
+        )
     }
 }
 
@@ -373,21 +545,38 @@ fun RpgTabPill(
     badge: String? = null,
 ) {
     val t = LocalUiTokens.current
-    val shape = RoundedCornerShape(t.radiusSm)
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val fill = if (selected) t.accentSubtle else t.bgSurface
+    val border = if (selected) t.accentBorder else t.borderSubtle
+    val labelColor = if (selected) t.accentText else t.textMuted
+
     Row(
         modifier = modifier
             .defaultMinSize(minHeight = 40.dp)
-            .clip(shape)
-            .background(if (selected) t.accentSubtle else t.bgSurface)
-            .border(1.dp, if (selected) t.accentBorder else t.borderSubtle, shape)
-            .clickable(role = Role.Tab, onClick = onClick)
+            .rpgThemedButton(
+                tokens = t,
+                fillColor = fill,
+                borderColor = border,
+                kind = ThemedButtonKind.TAB,
+                pressed = pressed,
+                selected = selected,
+                enabled = true,
+                cornerRadius = t.radiusSm,
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(bounded = true, color = labelColor),
+                role = Role.Tab,
+                onClick = onClick,
+            )
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Text(
             text = label,
-            color = if (selected) t.accentText else t.textMuted,
+            color = labelColor,
             fontFamily = JakartaFamily,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             fontSize = 13.5.sp,
@@ -396,7 +585,7 @@ fun RpgTabPill(
         if (!badge.isNullOrEmpty()) {
             Text(
                 text = badge,
-                color = if (selected) t.accent else t.textDim,
+                color = if (selected) readableInkColor(t.accent, t.isLightSurface) else t.textDim,
                 fontFamily = JetBrainsMonoFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 11.5.sp,

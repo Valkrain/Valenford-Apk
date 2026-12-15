@@ -75,14 +75,12 @@ fun RiftTrialModal(
             .padding(10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Surface(
+        RpgModalFrame(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 660.dp)
                 .heightIn(max = 720.dp),
-            shape = RoundedCornerShape(t.radiusLg),
-            color = t.modalBg,
-            border = BorderStroke(1.5.dp, RpgColors.Violet.copy(alpha = 0.75f)),
+            borderColor = readableInkColor(RpgColors.Violet, t.isLightSurface).copy(alpha = 0.78f),
         ) {
             Column(
                 modifier = Modifier

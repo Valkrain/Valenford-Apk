@@ -669,6 +669,12 @@ object SaveRepository {
         put("pickpocketCooldowns", JSONObject().apply {
             for ((k, v) in p.pickpocketCooldowns) put(k, v)
         })
+        put("totalNodesMined", p.totalNodesMined)
+        put("totalTreesFelled", p.totalTreesFelled)
+        put("totalFloraHarvested", p.totalFloraHarvested)
+        put("totalRareHarvestEvents", p.totalRareHarvestEvents)
+        put("totalToolsCrafted", p.totalToolsCrafted)
+        put("gathererSenseCooldownSec", p.gathererSenseCooldownSec)
     }
 
     private fun buildSlotMetaJson(
@@ -1210,6 +1216,12 @@ object SaveRepository {
             totalHeists = o.optInt("totalHeists", 0).coerceAtLeast(0),
             lifetimeStolenValue = o.optInt("lifetimeStolenValue", 0).coerceAtLeast(0),
             pickpocketCooldowns = pickpocketCooldowns,
+            totalNodesMined = o.optInt("totalNodesMined", 0).coerceAtLeast(0),
+            totalTreesFelled = o.optInt("totalTreesFelled", 0).coerceAtLeast(0),
+            totalFloraHarvested = o.optInt("totalFloraHarvested", 0).coerceAtLeast(0),
+            totalRareHarvestEvents = o.optInt("totalRareHarvestEvents", 0).coerceAtLeast(0),
+            totalToolsCrafted = o.optInt("totalToolsCrafted", 0).coerceAtLeast(0),
+            gathererSenseCooldownSec = o.optDouble("gathererSenseCooldownSec", 0.0).coerceAtLeast(0.0),
         )
         normalizePlayerEquipment(player)
         return player

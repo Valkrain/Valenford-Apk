@@ -45,9 +45,15 @@ fun StoryIntroModal(
             modifier = Modifier
                 .widthIn(max = 560.dp)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(t.radiusLg))
-                .background(t.modalBg)
-                .border(1.5.dp, t.accentBorder, RoundedCornerShape(t.radiusLg))
+                .rpgThemedSurface(
+                    tokens = t,
+                    baseColor = t.modalBg,
+                    borderColor = t.accentBorder,
+                    kind = ThemedSurfaceKind.MODAL,
+                    cornerRadius = t.radiusLg,
+                    borderWidth = 1.5.dp,
+                    accented = true,
+                )
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {

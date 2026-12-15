@@ -916,6 +916,35 @@ fun getEffectiveBuffModifiers(buffs: List<TimedBuff>?, isDarkHours: Boolean = fa
                 maxHpBonus += 18
                 treasureLuckBonus += 0.10
             }
+            BuffKind.BREW_VERDANT_HARVESTER -> {
+                gatherLuckBonus += 0.30
+                speedMult += 0.10
+                stamRegenMult += 0.20
+                attackSpeedMult *= 1.12
+            }
+            BuffKind.TONIC_FROSTBLOOM_CLARITY -> {
+                spellMult += 0.24
+                mpRegenMult += 0.35
+                frostImmune = true
+                elementalResist += 0.12
+            }
+            BuffKind.DRAUGHT_EMBERCAP_FURY -> {
+                dmgMult += 0.22
+                attackSpeedMult *= 1.10
+                fireImmune = true
+                elementalResist += 0.12
+            }
+            BuffKind.ELIXIR_ASTRAL_LOTUS -> {
+                dmgMult += 0.16
+                spellMult += 0.16
+                gatherLuckBonus += 0.25
+                treasureLuckBonus += 0.25
+                speedMult += 0.12
+            }
+            BuffKind.CANOPY_STRIDE -> {
+                speedMult += 0.16
+                stamRegenMult += 0.40
+            }
         }
     }
     return EffectiveBuffModifiers(

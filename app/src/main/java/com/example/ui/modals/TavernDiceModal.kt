@@ -69,14 +69,11 @@ fun TavernDiceModal(
             .padding(12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Surface(
+        RpgModalFrame(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 540.dp)
                 .heightIn(max = 620.dp),
-            shape = RoundedCornerShape(t.radiusLg),
-            color = t.modalBg,
-            border = BorderStroke(1.5.dp, t.accentBorder),
         ) {
             Column(
                 modifier = Modifier

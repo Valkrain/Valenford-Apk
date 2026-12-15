@@ -1168,105 +1168,11 @@ fun harvestNode(
         return true
     }
 
-    // Standard Resource Node (Tree, Ore, Herb)
-    val isTree = node.kind == NodeKind.TREE_OAK || node.kind == NodeKind.TREE_YEW
-    val isOre = node.kind.name.startsWith("ORE_")
-    val gatherSkill = when {
-        isTree -> SkillId.LUMBERJACKING
-        isOre -> SkillId.MINING
-        else -> SkillId.MAGERY
+    // Standard & Biome Resource Nodes (Trees, Ores/Crystals, Botanicals)
+    if (getHarvestNodeSpec(node.kind) != null) {
+        return performResourceNodeHarvest(session, node, callbacks)
     }
-
-    val skillVal = p.skills[gatherSkill] ?: 0.0
-    val streakSpeedMult = 1.0 + session.gatherStreak * 0.08
-    val hitPower = if (isTree || isOre) (12.0 + skillVal * 0.36) * streakSpeedMult else 999.0
-    node.hp -= hitPower
-
-    when {
-        isTree -> sfx.chop(calcAudioPan(node.x, p.x))
-        isOre -> sfx.mine(calcAudioPan(node.x, p.x))
-        else -> sfx.herb(calcAudioPan(node.x, p.x))
-    }
-    spawnParticles(
-        session,
-        node.x,
-        node.y,
-        if (node.isPristine) "#fde047" else if (isOre) "#94a3b8" else if (isTree) "#a16207" else "#4ade80",
-        if (node.isPristine) 9 else 6,
-        1.9,
-    )
-
-    if (node.hp > 0.0) {
-        gainSkill(session, gatherSkill, 0.14, null, callbacks)
-        spawnFloatingText(session, node.x, node.y - 0.9, "-${hitPower.roundToInt()}", "#cbd5e1", 0.7)
-        session.autoGatherTargetNodeId = node.id
-        return false
-    }
-
-    // Node depleted
-    session.autoGatherTargetNodeId = null
-    val penalty = computeNodeDepletionPenalty(node, session.getZone().nodes)
-    node.hp = 0.0
-    node.respawnTimer = penalty.effectiveSeconds.toDouble()
-    session.rebuildBlockedNodeGridsForZone(session.currentZone)
-
-    val season = getSeasonForDay(session.dayCount)
-    val isBerryPatch = node.kind == NodeKind.HERB_PATCH &&
-        (node.name.contains("Berry", ignoreCase = true) || Random.nextDouble() < 0.35)
-    val herbBoost = if (node.kind == NodeKind.HERB_PATCH) {
-        getSeasonalHerbBoost(season, isBerryPatch)
-    } else {
-        null
-    }
-
-    val (yieldTemplate, baseQty, baseXp) = when (node.kind) {
-        NodeKind.TREE_OAK -> Triple("oak_timber", 2 + if (skillVal >= 35 && Random.nextBoolean()) 1 else 0, 0.55)
-        NodeKind.TREE_YEW -> Triple("yew_timber", 2 + if (skillVal >= 55 && Random.nextBoolean()) 1 else 0, 0.9)
-        NodeKind.ORE_COPPER -> Triple("copper_ore", 2 + if (skillVal >= 30 && Random.nextBoolean()) 1 else 0, 0.5)
-        NodeKind.ORE_IRON -> Triple("iron_ore", 2 + if (skillVal >= 45 && Random.nextBoolean()) 1 else 0, 0.75)
-        NodeKind.ORE_MITHRIL -> Triple("mithril_ore", 1 + if (skillVal >= 70 && Random.nextDouble() < 0.45) 1 else 0, 1.2)
-        NodeKind.ORE_OBSIDIAN -> Triple("obsidian_shard", 1 + if (skillVal >= 75 && Random.nextDouble() < 0.45) 1 else 0, 1.35)
-        NodeKind.HERB_PATCH -> if (isBerryPatch) {
-            Triple("wild_berries", 2 + (herbBoost?.bonusHerbQty ?: 0), 0.35)
-        } else {
-            Triple("arcane_herb", 2 + (herbBoost?.bonusHerbQty ?: 0), 0.55)
-        }
-        else -> Triple("oak_timber", 1, 0.3)
-    }
-
-    val outcome = applyGatherStreakAndRareDrops(session, node, baseQty, baseXp, callbacks)
-    val qty = outcome.finalQty
-    val xp = outcome.finalXp
-
-    val item = createItemFromTemplate(yieldTemplate, qty)
-    addInventoryItem(session, item)
-    if (isOre && Random.nextDouble() < 0.25) {
-        addInventoryItem(session, createItemFromTemplate("coal", 1))
-    }
-    var seasonalExtraNote = ""
-    if (node.kind == NodeKind.HERB_PATCH) {
-        val feyChance = (if (yieldTemplate == "arcane_herb") 0.16 else 0.0) + (herbBoost?.bonusFeyDustChance ?: 0.0)
-        if (feyChance > 0.0 && Random.nextDouble() < feyChance) {
-            addInventoryItem(session, createItemFromTemplate("fey_dust", 1))
-            seasonalExtraNote += " + Fey Dust"
-        }
-        val amberChance = herbBoost?.bonusAmberChance ?: 0.0
-        if (amberChance > 0.0 && Random.nextDouble() < amberChance) {
-            addInventoryItem(session, createItemFromTemplate("amber_resin", 1))
-            seasonalExtraNote += " + Amber Resin"
-        }
-    }
-
-    gainSkill(session, gatherSkill, xp, null, callbacks)
-    val streakTag = if (outcome.streakLevel >= 2) " (Streak x${outcome.streakLevel})" else ""
-    val pristineTag = if (outcome.wasPristine) "Pristine " else ""
-    val rareTag = outcome.rareDropName?.let { " + ★ $it!" } ?: ""
-    val seasonTag = if (herbBoost != null && (herbBoost.bonusHerbQty > 0 || seasonalExtraNote.isNotEmpty())) {
-        herbBoost.note?.let { " [$it]" } ?: ""
-    } else ""
-    spawnFloatingText(session, node.x, node.y - 1.0, "+${qty}x ${item.name}", if (outcome.wasPristine) "#38bdf8" else "#4ade80", 1.25)
-    setStatus(session, "Harvested ${pristineTag}${qty}x ${item.name}$seasonalExtraNote$streakTag$rareTag$seasonTag.")
-    return true
+    return false
 }
 
 fun lootTreasureChestNode(
@@ -2321,6 +2227,10 @@ fun useBestDrink(session: GameWorldSession) {
 }
 
 fun applyConsumableItem(session: GameWorldSession, item: GameItem) {
+    if (item.templateId == "cracked_geode") {
+        crackGeodeItem(session, item, null)
+        return
+    }
     val p = session.player
     consumeInventoryQty(p, item.templateId, 1)
     item.healHp?.let { p.hp = min(p.maxHp, p.hp + it) }

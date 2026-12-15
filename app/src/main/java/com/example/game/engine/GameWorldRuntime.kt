@@ -133,6 +133,10 @@ class GameWorldSession(
     // Cartography active ambushes & Spyglass visual pulse rings
     val pendingTreasureAmbushes: MutableList<PendingTreasureAmbush> = mutableListOf(),
     val spyglassPulses: MutableList<SpyglassPulseEffect> = mutableListOf(),
+    // Gatherer Sense radar pulse rings & active node highlight window
+    val gathererSensePulses: MutableList<GathererSensePulse> = mutableListOf(),
+    var gathererSenseHighlightTimer: Double = 0.0,
+    var gathererSenseRadius: Double = 18.0,
     // Dungeon encounters, Artificer constructs, Aether Ward & Living World state
     val dungeonEncounterCooldowns: MutableMap<String, Int> = mutableMapOf(),
     var activeConstructTimer: Double = 0.0,

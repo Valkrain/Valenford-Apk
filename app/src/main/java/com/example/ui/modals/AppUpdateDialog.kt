@@ -80,14 +80,12 @@ fun AppUpdateDialog(
             .padding(16.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Surface(
+        RpgModalFrame(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 460.dp)
                 .testTag("app_update_dialog"),
-            shape = RoundedCornerShape(t.radiusLg),
-            color = t.modalBg,
-            border = BorderStroke(1.5.dp, RpgColors.Gold.copy(alpha = 0.8f)),
+            borderColor = readableInkColor(RpgColors.Gold, t.isLightSurface).copy(alpha = 0.8f),
         ) {
             Column(
                 modifier = Modifier

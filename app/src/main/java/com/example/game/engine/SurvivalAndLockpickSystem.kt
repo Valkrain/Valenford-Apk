@@ -392,12 +392,7 @@ fun performEnhancedCampRest(
 // PRISTINE RESOURCE NODES, GATHERING STREAKS & RARE GEM / CURIO DROPS
 // =========================================================================
 
-fun isGatherableResourceKind(kind: NodeKind): Boolean = when (kind) {
-    NodeKind.TREE_OAK, NodeKind.TREE_YEW,
-    NodeKind.ORE_COPPER, NodeKind.ORE_IRON, NodeKind.ORE_MITHRIL, NodeKind.ORE_OBSIDIAN,
-    NodeKind.HERB_PATCH -> true
-    else -> false
-}
+fun isGatherableResourceKind(kind: NodeKind): Boolean = kind in HARVEST_NODE_SPECS
 
 fun rollPristineNodesForZone(zone: ZoneData) {
     val biomeBonus = when (zone.id) {
@@ -405,7 +400,7 @@ fun rollPristineNodesForZone(zone: ZoneData) {
         BiomeId.IRONCRAG, BiomeId.COAST -> 0.01
         else -> 0.0
     }
-    val chance = 0.05 + biomeBonus
+    val chance = 0.055 + biomeBonus
     for (n in zone.nodes) {
         if (isGatherableResourceKind(n.kind) && n.respawnTimer <= 0.0) {
             n.isPristine = Random.nextDouble() < chance
@@ -416,12 +411,15 @@ fun rollPristineNodesForZone(zone: ZoneData) {
 }
 
 fun rollPristineOnRespawn(node: WorldNode, player: PlayerState) {
-    if (!isGatherableResourceKind(node.kind)) {
+    val spec = getHarvestNodeSpec(node.kind)
+    if (spec == null) {
         node.isPristine = false
         return
     }
     val surv = player.skills[SkillId.SURVIVAL] ?: 0.0
-    val chance = (0.04 + surv * 0.0004).coerceAtMost(0.08)
+    val discLv = player.skills[spec.skillId] ?: 0.0
+    val perkBoost = if (discLv >= 50.0) 0.025 else 0.0
+    val chance = (0.045 + surv * 0.0004 + perkBoost).coerceAtMost(0.11)
     node.isPristine = Random.nextDouble() < chance
 }
 
@@ -466,8 +464,14 @@ fun applyGatherStreakAndRareDrops(
         qty += 1
     }
 
-    // Rare Gem & Curio drop chance
-    val baseRareOdds = 0.08 + (streak - 1) * 0.05 + (if (wasPristine) 0.42 else 0.0) + buffs.treasureLuckBonus * 0.35 + buffs.gatherLuckBonus * 0.65
+    // Rare Gem & Curio drop chance (boosted by active Pack Tool & Lv 50 perks)
+    val spec = getHarvestNodeSpec(node.kind)
+    val bestTool = spec?.let { findBestPackTool(p, it.toolFamily) }
+    val skillLv = spec?.let { p.skills[it.skillId] ?: 0.0 } ?: 0.0
+    val perkRareMult = if (spec?.skillId == SkillId.MINING && skillLv >= 50.0) 1.55 else 1.0
+    val baseRareOdds = (0.08 + (streak - 1) * 0.05 + (if (wasPristine) 0.42 else 0.0) +
+        (bestTool?.rareFindBonus ?: 0.0) * 0.65 +
+        buffs.treasureLuckBonus * 0.35 + buffs.gatherLuckBonus * 0.65) * perkRareMult
     var rareName: String? = null
     if (Random.nextDouble() < baseRareOdds.coerceAtMost(0.92)) {
         val rareId = when (node.kind) {
@@ -476,6 +480,11 @@ fun applyGatherStreakAndRareDrops(
                 Random.nextDouble() < 0.35 -> "gem_ruby"
                 Random.nextDouble() < 0.50 -> "gem_sapphire"
                 else -> "gem_garnet"
+            }
+            NodeKind.ORE_SILVER_CRYSTAL -> when {
+                Random.nextDouble() < 0.42 -> "gem_sapphire"
+                Random.nextDouble() < 0.72 -> "gem_amethyst"
+                else -> "gem_jade"
             }
             NodeKind.ORE_MITHRIL -> when {
                 wasPristine && Random.nextDouble() < 0.28 -> "gem_opal"
@@ -488,13 +497,26 @@ fun applyGatherStreakAndRareDrops(
                 Random.nextDouble() < 0.65 -> "gem_amethyst"
                 else -> "gem_sunstone"
             }
-            NodeKind.TREE_OAK -> if (Random.nextDouble() < 0.40) "gem_jade" else "amber_resin"
-            NodeKind.TREE_YEW -> when {
+            NodeKind.ORE_STAR_QUARTZ -> when {
+                Random.nextDouble() < 0.45 -> "gem_opal"
+                Random.nextDouble() < 0.75 -> "gem_sunstone"
+                else -> "gem_amethyst"
+            }
+            NodeKind.TREE_OAK, NodeKind.TREE_ASHWOOD -> if (Random.nextDouble() < 0.40) "gem_jade" else "amber_resin"
+            NodeKind.TREE_YEW, NodeKind.TREE_IRONBARK -> when {
                 Random.nextDouble() < 0.45 -> "gnarled_heartwood"
                 Random.nextDouble() < 0.72 -> "gem_jade"
                 else -> "amber_resin"
             }
-            NodeKind.HERB_PATCH -> if (Random.nextDouble() < 0.25) "gem_jade" else "dewdrop_pearl"
+            NodeKind.TREE_ELDERWOOD -> when {
+                Random.nextDouble() < 0.50 -> "gnarled_heartwood"
+                Random.nextDouble() < 0.78 -> "gem_amethyst"
+                else -> "amber_resin"
+            }
+            NodeKind.HERB_PATCH, NodeKind.FLORA_SUNPETAL -> if (Random.nextDouble() < 0.28) "gem_jade" else "dewdrop_pearl"
+            NodeKind.FLORA_SILVERLEAF, NodeKind.FLORA_FROSTBLOOM -> if (Random.nextDouble() < 0.45) "dewdrop_pearl" else "gem_sapphire"
+            NodeKind.FLORA_EMBERCAP -> if (Random.nextDouble() < 0.45) "gem_sunstone" else "amber_resin"
+            NodeKind.FLORA_ASTRAL_LOTUS -> if (Random.nextDouble() < 0.45) "gem_opal" else "gem_amethyst"
             else -> null
         }
         if (rareId != null) {

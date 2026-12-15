@@ -1,0 +1,76 @@
+# Valenford — Continuation Handoff Brief
+
+You are continuing development on **Valenford**, a single-player, Ultima Online–inspired **2.5D isometric retro pixel-art medieval RPG** built for Android using **Kotlin + Jetpack Compose + Material 3**. The current codebase on disk is up to date and compiles cleanly.
+
+---
+
+## 1. Strict Project & Build Rules (NON-NEGOTIABLE)
+- **NEVER modify, overwrite, or delete** `app/build.gradle.kts`, `.github/workflows/build-apk.yml`, anything inside `.build-config-lock/`, `debug.keystore`, `debug.keystore.base64`, or `local.properties`.
+- All Android signing, keystore, and `versionCode` configurations are managed externally via GitHub Secrets.
+- Keep `metadata.json` (`"name": "Valenford"`) synced with `strings.xml` and never add secrets/API keys to source files.
+- Keep files modular (split large new systems/overlays into dedicated files under ~500 lines rather than bloating existing god-files).
+- Always inspect existing enums (`GameEnums.kt`), data models (`GameModels.kt`), and signatures before editing to prevent mismatch bugs, and compile-verify after completing a feature pass.
+
+---
+
+## 2. Visual Identity, Artistic Style & UI Design System
+**Core Rule:** Every piece of art, sprite, effect, icon, and UI overlay MUST share Valenford's cohesive visual style so nothing looks pasted-in or mismatched.
+
+### A. 2.5D Pixel-Art World & Sprites (`com.example.ui.canvas`)
+- **Crisp Procedural Pixel Art:** All tiles, buildings, props, characters, creatures, companions, items, and spell sigils are drawn procedurally onto `android.graphics.Canvas` with **`isAntiAlias = false`** and integer-snapped pixel blocks (16×16 grid for custom item/spell sprites; scaled 2.5D isometric pixel sprites for world actors).
+- **Consistent Lighting & Palette:** Medieval fantasy palette with warm lantern/torch glows, day/dusk/night/weather atmosphere tinting, subtle ground contact shadows, and readable overhead markers/bars (HP bars, quest `!`, provoked crimson `!`, healer emerald cross, fence violet diamond, stealth eye slit).
+- **Canvas Modules:**
+  - `WorldSceneCanvas.kt`: 60fps isometric tile/object/character renderer, camera rotation/zoom, telegraphs, particles, floating combat text, stealth shadow rings/smoke, and homestead plot placement preview grid.
+  - `PixelItemAndPaperdoll.kt`, `MagicPixelArt.kt`, `FishingPixelArt.kt`: 16×16 pixel-art item/scroll/deed/rogue-tool icons and layered paperdoll gear.
+  - `PixelCreatureSprites.kt`, `PixelExpandedCreatureSprites.kt`, `BestiaryPixelIllustration.kt`: Enemies, bosses, NPCs, companions, and bestiary illustrations.
+  - `PixelTileAndNodeSprites.kt`, `PixelInteriorPropSprites.kt`, `MinimapCanvas.kt`: Terrain tiles, resource nodes, interiors, and minimap/world atlas rendering.
+
+### B. Material 3 Dark-Parchment Medieval UI (`com.example.ui.theme`)
+- **Centralized Theming:** Always use `LocalUiTokens.current` (`UiThemeTokens`) and `ValenfordTheme`—never hardcode off-theme white/generic Material colors.
+- **Typography:**
+  - Display / Headers: `t.displayFontFamily()` (`CinzelFamily` for Classic/Gothic, `JakartaFamily` for Modern) + `t.formatTitle(...)`
+  - Body / Labels: `JakartaFamily` (`Plus Jakarta Sans`)
+  - Numbers / Stats / Coords / Prices / Cooldowns: `JetBrainsMonoFamily`
+- **Semantic RPG Color Palette (`RpgColors`):**
+  - HP: `HpRed` (`#DC2626`) / `HpBright` (`#EF4444`)
+  - MP: `MpBlue` (`#2563EB`) / `MpBright` (`#38BDF8`)
+  - Stamina: `StamAmber` (`#D97706`) / `StamBright` (`#F59E0B`)
+  - Currency / Prestige / Legendary: `Gold` (`#E5B94C`) / `#F59E0B`
+  - Positive / Nature / Taming: `Emerald` (`#10B981`) / `EmeraldLight` (`#34D399`)
+  - Arcane / Masterwork / Shadow Fence: `Violet` (`#A855F7`) / Indigo (`#6366F1` / `#818CF8`)
+  - Quality Colors (`qualityColor`): Standard `#CBD5E1`, Superior `#34D399`, Fine `#38BDF8`, Masterwork `#C084FC`, Legendary `#F59E0B`.
+- **Reusable UI Primitives & UX Rules:**
+  - Prefer `RpgPanelCard`, `RpgPrimaryButton`, `RpgOutlineButton`, `RpgChipBadge`, `RpgTabPill`, and `LocalInspectorController.current` (`InspectorBuilders.kt`) for rich tap-to-inspect detail modals.
+  - Respect `WindowInsets.safeDrawing`, keep HUD overlays strictly inside the bounded safe viewport (never colliding with top header or bottom controls), maintain **48dp minimum touch targets**, include `contentDescription` on icons, add `BackHandler` to overlays/modals, and assign `Modifier.testTag("snake_case")` to primary interactive controls.
+
+---
+
+## 3. Codebase Architecture Overview
+- `com.example.game.model`: `GameEnums.kt`, `GameModels.kt` (all enums, `PlayerState`, `GameItem`, `NPC`, `Enemy`, session/overlay states).
+- `com.example.game.data`: Static catalogs, skills (`SkillsAndStats.kt`), items & markets (`ItemsAndLoadouts.kt`), spells & recipes (`SpellsAndCraftRecipes.kt`), quests & dialogues (`NpcProfilesAndDialogues.kt`, `ExpandedQuestDialogues.kt`), homestead/deeds (`HomesteadAndDeedsData.kt`), subterfuge/crime (`SubterfugeAndCrimeData.kt`), living world, dungeons, fishing, survival.
+- `com.example.game.world`: 6 interconnected realms/biomes (`VALENFORD`, `WOODS`, `COAST`, `IRONCRAG`, `CALDERA`, `RUINS`), interiors, dungeons, landmarks, and spawns (`WorldZonesPrimary.kt`, `WorldZonesFrontier.kt`, etc.).
+- `com.example.game.engine`: `GameWorldRuntime.kt` (`GameWorldSession`), `WorldSimulationTick.kt`, `CombatAndActions.kt`, `MartialCombatSystems.kt`, `CraftingEconomyAndQuests.kt`, `SurvivalAndLockpickSystem.kt`, `TavernAndCivicSystem.kt`, `HomesteadAndDeedsSystem.kt`, `SubterfugeAndCrimeSystem.kt`, etc.
+- `com.example.game.storage`: `SaveRepository.kt` (multi-slot JSON persistence—always serialize/deserialize any new player/item fields with safe legacy defaults!).
+- `com.example.game.GameViewModel`: Single source of truth exposing `GameUiSnapshot` (`StateFlow`) and `renderTick` for the Compose UI.
+- `com.example.ui.screens` & `com.example.ui.modals`: `GameHud.kt`, `GameHudControls.kt`, `SubterfugeHudOverlays.kt`, `CharacterPanelModal.kt`, `CharacterGearAndPackTabs.kt`, `MarketModal.kt`, `ForgeModal.kt`, `HomesteadBuilderModal.kt`, `LockpickModal.kt`, `WorldMapModal.kt`, `DialogueModal.kt`, etc.
+
+---
+
+## 4. Current Feature State & Recent Major Upgrades
+All of the following systems are **fully implemented, saved in `SaveRepository.kt`, and compiling**:
+- **20 Skill-Development-on-Use Disciplines** (0–100 with rank milestones, Heroic Deeds, and tracked HUD skill bar).
+- **Combat, Magic & Exploration:** Real-time melee/parry/riposte/dodge/stances/weapon techniques, archery draw sweet-spot & crossbow reload, 40-spell 5-tier Grimoire & Quick-Spell bar, 6 realms, dynamic weather/seasons, dungeons, cartography/spyglass treasure hunts, taming & dual-slot companions, fishing, survival exposure, lockpicking dial, tavern Crown & Bones dice, Proving Grounds Arena, and Mythic Rift Trials.
+- **Reworked Homestead System (Recently Completed):**
+  - The old fixed Southeast Valenford homestead plot was removed and replaced with normal terrain.
+  - Players acquire a **Homestead Land Deed** (`homestead_deed`) via a major mid-tier resource craft or 100k+ gold purchase.
+  - Using the Deed enters an interactive live 2.5D placement preview across any of the 6 biomes (requiring sufficient clear ground tiles and respecting large exclusion zones around formal settlements). Players own one active plot, relocatable later with a deed or gold fee.
+- **Subterfuge, Stealth, Pickpocketing & Crime Ecosystem (Recently Completed):**
+  - Unified **`SkillId.SUBTERFUGE`** (Fieldcraft) with 6 ability unlocks (Lv 0/15/30/50/70/90), 3 Heroic Deeds, rogue gear (`Nightstalker Hood`, `Silkhand Shadow Cloak`, `Velvet Cutpurse Gloves`), and craftable tools (`Shadow Smoke Pellet`, `Shadow-Filed Lockpicks`, `Forged Watch Writ`).
+  - **Stealth & Combat:** HUD Sneak toggle, live Stealth Visibility Eye (`HIDDEN` / `SUSPICIOUS` / `SPOTTED`), 2.5D shadow aura & crouched silhouette, dusk/night concealment bonus, armor noise penalty, reduced enemy aggro range, guaranteed **Ambush Backstab / Shadow-Shot** crits (+Bleed/Stagger), and Smoke Vanish.
+  - **Hybrid Pickpocketing & Witnessed Crime:** Instant skill roll for everyday pockets + interactive **Cutpurse Timing Minigame** overlay for wealthy targets; witness-aware town burglary; `bountyGold` + `crimeHeat` linked to Civic Reputation; Watch Guard arrest confrontations; per-item `isStolen` tags (split stacks, refused by lawful shops).
+  - **Black-Market Fences:** **Vex "Silkhand" Corvus** (behind Hearthstone Tavern in Valenford) and **Quartermaster Mirek** (Sunlit Coast Smuggler's Cove) buy stolen goods, launder `STOLEN` tags, sell rogue supplies, and bribe Watch ledgers off the books.
+
+---
+
+## 5. Next Task
+*(Replace this line with what we are working on next!)*

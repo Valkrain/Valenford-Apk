@@ -182,6 +182,26 @@ fun buildItemDetail(
         sections += DetailSection("Augments, Runes & Sets", rows = augRows)
     }
 
+    // 3b. Auto-Used Gathering Tool Profile
+    GATHERING_TOOL_BY_TEMPLATE[item.templateId]?.let { tool ->
+        val speedPct = ((1.0 - tool.swingCooldownMult) * 100.0).roundToInt()
+        val powerPct = ((tool.powerMult - 1.0) * 100.0).roundToInt()
+        val yieldPct = (tool.extraYieldChance * 100.0).roundToInt()
+        val rarePct = (tool.rareFindBonus * 100.0).roundToInt()
+        badges += DetailBadge("Auto-Used Tool", tool.accentHex)
+        sections += DetailSection(
+            heading = "Gathering Tool (Auto-Used from Pack)",
+            rows = listOf(
+                DetailRow("Tool Family", "${tool.family.label} · Tier ${tool.tier} (${tool.materialLabel})", DetailTone.GOLD),
+                DetailRow("Discipline", tool.family.skillId.name.lowercase().replaceFirstChar { it.uppercase() }, DetailTone.ACCENT),
+                DetailRow("Harvest Power & Speed", "+${powerPct}% Power · +${speedPct}% Swing Speed", DetailTone.POSITIVE),
+                DetailRow("Yield & Discovery", "+${yieldPct}% Bonus Yield · +${rarePct}% Rare Event / Geode Odds", DetailTone.POSITIVE),
+                DetailRow("Skill-Gate Grace", "Softens higher-tier node gates by up to ${tool.skillGateGrace} Lv", DetailTone.MAGIC),
+                DetailRow("Usage", "Keep in your Pack — Valenford automatically uses your best tool without equipping.", DetailTone.NEUTRAL),
+            ),
+        )
+    }
+
     // 4. Appraisal & Provenance
     val unitWeight = getItemUnitWeight(item)
     val totalWeight = ((unitWeight * item.quantity) * 10.0).roundToInt() / 10.0
@@ -630,6 +650,7 @@ fun buildSkillDetail(
     level: Double,
     isTracked: Boolean,
     actions: List<DetailAction> = emptyList(),
+    player: PlayerState? = null,
 ): InspectableDetail {
     val rank = getSkillRankInfo(level)
     val mastery = getSkillMasterySummary(skill.id, level)
@@ -641,6 +662,7 @@ fun buildSkillDetail(
             tone = if (reached) DetailTone.POSITIVE else DetailTone.NEUTRAL,
         )
     }
+    val harvestPerks = getHarvestPerksForSkill(skill.id)
 
     return InspectableDetail(
         title = skill.name,
@@ -665,6 +687,58 @@ fun buildSkillDetail(
                     },
                 ),
             )
+            if (harvestPerks.isNotEmpty()) {
+                add(
+                    DetailSection(
+                        heading = "${skill.name} Milestone Perks (Lv 0–90)",
+                        rows = harvestPerks.map { perk ->
+                            val unlocked = level >= perk.minSkill
+                            DetailRow(
+                                label = "Lv ${perk.minSkill} · ${perk.name}",
+                                value = perk.summary,
+                                tone = if (unlocked) DetailTone.POSITIVE else DetailTone.NEUTRAL,
+                            )
+                        },
+                    ),
+                )
+                val matchingFamily = GatheringToolFamily.entries.firstOrNull { it.skillId == skill.id }
+                val activeTool = if (player != null && matchingFamily != null) findBestPackTool(player, matchingFamily) else null
+                val skillNodes = HARVEST_NODE_SPECS.values.filter { it.skillId == skill.id }.sortedBy { it.minSkill }
+                add(
+                    DetailSection(
+                        heading = "Biome Resources & Active Pack Tool",
+                        rows = buildList {
+                            if (matchingFamily != null) {
+                                val toolSummary = if (activeTool != null) {
+                                    val spd = ((1.0 - activeTool.swingCooldownMult) * 100.0).roundToInt()
+                                    val yld = (activeTool.extraYieldChance * 100.0).roundToInt()
+                                    "${activeTool.name} (+${spd}% speed, +${yld}% yield, -${activeTool.skillGateGrace} Lv gate grace)"
+                                } else {
+                                    "None carried — buy Copper/Iron tools at Smiths or Alchemists, or craft higher tiers in Field Craft."
+                                }
+                                add(
+                                    DetailRow(
+                                        label = "Active ${matchingFamily.label}",
+                                        value = toolSummary,
+                                        tone = if (activeTool != null) DetailTone.GOLD else DetailTone.NEUTRAL,
+                                    ),
+                                )
+                            }
+                            skillNodes.forEach { ns ->
+                                val grace = activeTool?.skillGateGrace ?: 0
+                                val accessible = level >= (ns.minSkill - grace).coerceAtLeast(0)
+                                add(
+                                    DetailRow(
+                                        label = "Lv ${ns.minSkill} · ${ns.displayName}",
+                                        value = ns.trainingHint,
+                                        tone = if (accessible) DetailTone.POSITIVE else DetailTone.NEUTRAL,
+                                    ),
+                                )
+                            }
+                        },
+                    ),
+                )
+            }
             if (skill.id == SkillId.SUBTERFUGE) {
                 add(
                     DetailSection(
@@ -683,6 +757,80 @@ fun buildSkillDetail(
             add(DetailSection("Rank Progression Milestones", rows = rankRows))
         },
         actions = actions,
+    )
+}
+
+fun buildPackGatheringToolsDetail(player: PlayerState): InspectableDetail {
+    val activeTools = getActivePackTools(player)
+    val senseStats = computeGathererSenseStats(player)
+    return InspectableDetail(
+        title = "Pack Gathering Tools",
+        subtitle = "Auto-Used from Inventory · No Equip Slot Needed",
+        accentHex = "#34D399",
+        visual = InspectVisual.MonogramBadge("⛏", "#34D399"),
+        badges = listOf(
+            DetailBadge("Auto-Select Best Tier", "#34D399"),
+            DetailBadge(
+                if (senseStats.unlocked) "Sense Lv ${senseStats.bestSkillLevel}" else "Sense Unlocks Lv 15",
+                if (senseStats.unlocked) "#E5B94C" else "#94A3B8",
+            ),
+        ),
+        paragraphs = listOf(
+            "Carry Pickaxes, Felling Hatchets, and Botanical Sickles anywhere in your Pack. Valenford automatically swings your highest-tier tool for each resource node without using weapon or armor slots.",
+        ),
+        sections = listOf(
+            DetailSection(
+                heading = "Active Carried Tools",
+                rows = GatheringToolFamily.entries.map { fam ->
+                    val tool = activeTools[fam]
+                    if (tool != null) {
+                        val spd = ((1.0 - tool.swingCooldownMult) * 100.0).roundToInt()
+                        val pwr = ((tool.powerMult - 1.0) * 100.0).roundToInt()
+                        val yld = (tool.extraYieldChance * 100.0).roundToInt()
+                        DetailRow(
+                            label = fam.label,
+                            value = "${tool.name} (+${pwr}% power · +${spd}% speed · +${yld}% yield · -${tool.skillGateGrace} Lv gate)",
+                            tone = DetailTone.POSITIVE,
+                        )
+                    } else {
+                        DetailRow(
+                            label = fam.label,
+                            value = "Bare Hands / Basic Knife — buy Copper or Iron tools from Smiths & Alchemists, or craft in Field Craft.",
+                            tone = DetailTone.NEUTRAL,
+                        )
+                    }
+                },
+            ),
+            DetailSection(
+                heading = "Gatherer Sense & Harvest Totals",
+                rows = listOf(
+                    DetailRow(
+                        label = "Gatherer Sense Radar",
+                        value = if (senseStats.unlocked) {
+                            "Unlocked (${senseStats.bestSkillName} Lv ${senseStats.bestSkillLevel}) · ${senseStats.radiusTiles.roundToInt()}-tile sweep · ${senseStats.highlightDurationSec.roundToInt()}s beacons"
+                        } else {
+                            "Unlocks at Lv 15 Mining, Lumberjacking, or Alchemy"
+                        },
+                        tone = if (senseStats.unlocked) DetailTone.GOLD else DetailTone.NEUTRAL,
+                    ),
+                    DetailRow("Ore Seams Mined", "${player.totalNodesMined}", DetailTone.ACCENT),
+                    DetailRow("Trees Felled", "${player.totalTreesFelled}", DetailTone.POSITIVE),
+                    DetailRow("Botanicals Harvested", "${player.totalFloraHarvested}", DetailTone.MAGIC),
+                    DetailRow("Rare Discoveries", "${player.totalRareHarvestEvents} Motherlodes / Stashes / Surges", DetailTone.GOLD),
+                ),
+            ),
+            DetailSection(
+                heading = "Material Tiers (Copper → Obsidian)",
+                rows = listOf(
+                    DetailRow("Tier 1 · Copper", "Sold by Smiths & Alchemists · +18% power, +6% speed, +10–14% bonus yield"),
+                    DetailRow("Tier 2 · Iron", "Sold in towns or forged · +38% power, +12% speed, +22–28% bonus yield"),
+                    DetailRow("Tier 3 · Tempered Steel", "Crafted in Field Craft · +62% power, +18% speed, +35–44% bonus yield"),
+                    DetailRow("Tier 4 · Mithril", "Crafted in Field Craft · +92% power, +25% speed, +50–62% bonus yield"),
+                    DetailRow("Tier 5 · Obsidian", "Masterwork Field Craft · +125% power, +32% speed, +68–82% bonus yield"),
+                ),
+            ),
+        ),
+        tipOrLore = "Higher-tier tools also soften skill gates slightly and raise your odds of cracking open Frontier Geodes, Hollow-Log Stashes, and Blooming Surges.",
     )
 }
 

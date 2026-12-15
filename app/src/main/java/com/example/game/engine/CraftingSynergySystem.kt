@@ -108,7 +108,14 @@ fun applyStackedConsumableBuff(player: PlayerState, item: GameItem) {
     val kind = item.buffKind ?: return
     val alchLv = player.skills[SkillId.ALCHEMY] ?: 0.0
     val channel = getBuffChannel(kind)
-    val durMult = if (alchLv >= 25.0 && (channel == BuffChannel.ELIXIR || item.templateId.startsWith("elixir_") || item.templateId.startsWith("tonic_"))) 1.25 else 1.0
+    val isAlchemicalBrew = channel == BuffChannel.ELIXIR ||
+        item.templateId.startsWith("elixir_") ||
+        item.templateId.startsWith("tonic_") ||
+        item.templateId.startsWith("brew_") ||
+        item.templateId.startsWith("draught_")
+    val durMult = if (isAlchemicalBrew) {
+        1.0 + (if (alchLv >= 15.0) 0.15 else 0.0) + (if (alchLv >= 50.0) 0.15 else 0.0) + (if (alchLv >= 90.0) 0.35 else 0.0)
+    } else 1.0
     val duration = (item.buffDurationSec ?: 300).toDouble() * durMult
 
     if (channel == BuffChannel.INDEPENDENT) {

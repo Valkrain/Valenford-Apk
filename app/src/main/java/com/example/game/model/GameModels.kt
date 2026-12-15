@@ -421,6 +421,23 @@ data class PlayerState(
     var totalHeists: Int = 0,
     var lifetimeStolenValue: Int = 0,
     val pickpocketCooldowns: MutableMap<String, Int> = mutableMapOf(),
+    // Resource harvesting career counters & Gatherer Sense cooldown
+    var totalNodesMined: Int = 0,
+    var totalTreesFelled: Int = 0,
+    var totalFloraHarvested: Int = 0,
+    var totalRareHarvestEvents: Int = 0,
+    var totalToolsCrafted: Int = 0,
+    var gathererSenseCooldownSec: Double = 0.0,
+)
+
+data class GathererSensePulse(
+    val x: Double,
+    val y: Double,
+    val maxRadius: Double,
+    var elapsedSec: Double = 0.0,
+    val durationSec: Double = 1.4,
+    val highlightDurationSec: Double = 10.0,
+    val colorHex: String = "#34d399",
 )
 
 enum class StealthEyeState(val label: String) {
@@ -627,6 +644,9 @@ data class WorldNode(
     val relicLootId: String? = null,
     // Rare pristine glowing resource node flag
     var isPristine: Boolean = false,
+    // Ephemeral harvest strike wobble & visual tool accent (not persisted)
+    var hitShakeSec: Double = 0.0,
+    var lastHitAccentHex: String? = null,
 )
 
 data class Enemy(
@@ -1240,6 +1260,7 @@ data class GameSettings(
     val renderDistance: Int = 22,
     val enableBloom: Boolean = true,
     val fastLighting: Boolean = false,
+    val uiVisualTheme: UiVisualTheme = UiVisualTheme.STANDARD,
     val uiThemePreset: UiThemePresetId = UiThemePresetId.FANTASY,
     val uiSurfaceHue: Int = 28,
     val uiSurfaceSaturation: Int = 24,

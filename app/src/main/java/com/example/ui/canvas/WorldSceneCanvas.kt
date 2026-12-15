@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import com.example.game.data.HOMESTEAD_PLOT_RADIUS
 import com.example.game.data.getSeasonForDay
+import com.example.game.data.isFloraNodeKind
 import com.example.game.engine.TrapPhase
 import com.example.game.engine.getDayPhaseInfo
 import com.example.game.engine.getTrapPhase
@@ -464,6 +465,21 @@ fun WorldSceneCanvas(
                 PixelPaints.rectF.set(sx - rx * 0.72f, sy - ry * 0.72f, sx + rx * 0.72f, sy + ry * 0.72f)
                 canvas.drawOval(PixelPaints.rectF, PixelPaints.stroke)
             }
+            for (gp in session.gathererSensePulses) {
+                val frac = (gp.elapsedSec / gp.durationSec.coerceAtLeast(0.05)).toFloat().coerceIn(0f, 1f)
+                val (sx, sy) = entityIsoF(gp.x, gp.y)
+                val rx = (gp.maxRadius.toFloat() * frac * halfW * 0.68f).coerceAtLeast(14f)
+                val ry = rx * 0.5f
+                val alpha = ((1f - frac) * 225f).roundToInt().coerceIn(0, 255)
+                PixelPaints.stroke.color = Color.argb(alpha, 52, 211, 153)
+                PixelPaints.stroke.strokeWidth = 2.6f
+                PixelPaints.rectF.set(sx - rx, sy - ry, sx + rx, sy + ry)
+                canvas.drawOval(PixelPaints.rectF, PixelPaints.stroke)
+                PixelPaints.stroke.color = Color.argb((alpha * 0.7f).roundToInt(), 253, 224, 71)
+                PixelPaints.stroke.strokeWidth = 1.4f
+                PixelPaints.rectF.set(sx - rx * 0.78f, sy - ry * 0.78f, sx + rx * 0.78f, sy + ry * 0.78f)
+                canvas.drawOval(PixelPaints.rectF, PixelPaints.stroke)
+            }
 
             for (bag in session.groundLoot) {
                 if (bag.zoneId != session.currentZone || bag.interiorId != session.currentInterior) continue
@@ -589,7 +605,7 @@ fun WorldSceneCanvas(
             for (nIdx in visibleNodes.indices) {
                 val node = visibleNodes[nIdx]
                 if (node.respawnTimer > 0.0 ||
-                    node.kind == NodeKind.HERB_PATCH ||
+                    isFloraNodeKind(node.kind) ||
                     node.kind == NodeKind.DECOR_FLOWERBED ||
                     node.kind == NodeKind.DECOR_RUG ||
                     node.kind == NodeKind.DECOR_BONES ||
@@ -644,14 +660,39 @@ fun WorldSceneCanvas(
                 }
             }
 
+            val senseActive = session.gathererSenseHighlightTimer > 0.0
             for (nIdx in visibleNodes.indices) {
                 val node = visibleNodes[nIdx]
                 if (node.respawnTimer > 0.0) continue
+                val resSpec = com.example.game.data.getHarvestNodeSpec(node.kind)
+                if (senseActive && resSpec != null) {
+                    val distToPlayer = hypot(node.x - p.x, node.y - p.y)
+                    if (distToPlayer <= session.gathererSenseRadius) {
+                        val (bx, by) = entityIsoF(node.x, node.y)
+                        val pulse = 0.65f + 0.35f * sin(time * 7.5f + node.x.toFloat())
+                        val beaconColor = when {
+                            node.isPristine -> parseHexColor("#fde047")
+                            resSpec.isHighTier -> parseHexColor(resSpec.accentHex)
+                            else -> parseHexColor("#34d399")
+                        }
+                        val ringW = if (node.isPristine) 19f else if (resSpec.isHighTier) 16f else 13f
+                        val ringH = ringW * 0.5f
+                        PixelPaints.stroke.color = argbWithAlpha(beaconColor, (0.55f + 0.38f * pulse))
+                        PixelPaints.stroke.strokeWidth = if (node.isPristine) 2.2f else 1.6f
+                        PixelPaints.rectF.set(bx - ringW, by - ringH, bx + ringW, by + ringH)
+                        canvas.drawOval(PixelPaints.rectF, PixelPaints.stroke)
+                        if (node.isPristine || resSpec.isHighTier) {
+                            val pipY = by - (if (com.example.game.data.isTreeNodeKind(node.kind)) 48f else 24f) - sin(time * 5f + node.y.toFloat()) * 2.5f
+                            PixelPaints.fill.color = argbWithAlpha(beaconColor, 0.92f)
+                            canvas.drawRect(bx - 2f, pipY - 4f, bx + 2f, pipY + 2f, PixelPaints.fill)
+                            canvas.drawRect(bx - 4f, pipY - 2f, bx + 4f, pipY, PixelPaints.fill)
+                        }
+                    }
+                }
                 if (occluderKeysScratch.contains(30_000_000 + nIdx)) continue
                 if (node.x < minX - 2 || node.x > maxX + 2 || node.y < minY - 2 || node.y > maxY + 2) continue
-                if (((node.kind == NodeKind.TREE_OAK ||
-                    node.kind == NodeKind.TREE_YEW ||
-                    node.kind == NodeKind.HERB_PATCH) && !node.isPristine) ||
+                val needsHarvestDynamic = resSpec != null && (node.isPristine || node.hitShakeSec > 0.0 || node.hp < node.maxHp)
+                if ((resSpec != null && !needsHarvestDynamic) ||
                     node.kind == NodeKind.REST_BED ||
                     node.kind == NodeKind.DECOR_WELL ||
                     node.kind == NodeKind.DECOR_SIGNPOST ||
@@ -1389,8 +1430,10 @@ fun WorldSceneCanvas(
                     }
                     if (node.isPristine) {
                         val (pr, pg, pb) = when (node.kind) {
-                            NodeKind.HERB_PATCH, NodeKind.ORE_MITHRIL -> Triple(56, 189, 248)
-                            NodeKind.ORE_OBSIDIAN -> Triple(192, 132, 252)
+                            NodeKind.HERB_PATCH, NodeKind.ORE_MITHRIL, NodeKind.ORE_SILVER_CRYSTAL, NodeKind.FLORA_FROSTBLOOM -> Triple(56, 189, 248)
+                            NodeKind.ORE_OBSIDIAN, NodeKind.FLORA_ASTRAL_LOTUS, NodeKind.TREE_ELDERWOOD -> Triple(192, 132, 252)
+                            NodeKind.FLORA_EMBERCAP -> Triple(251, 146, 60)
+                            NodeKind.FLORA_SILVERLEAF -> Triple(110, 231, 183)
                             else -> Triple(253, 224, 71)
                         }
                         drawRadialLight(canvas, toScreenX(node.x, node.y), toScreenY(node.x, node.y, -16f), 76f * haloScale, pr, pg, pb, 0.20f + darkness * 0.16f)
@@ -1502,9 +1545,12 @@ fun WorldSceneCanvas(
                                 drawRadialLight(lCanvas, nx, ny + 8f * lightScale, 55f * lightScale, 250, 204, 85, 0.35f * darkness)
                             }
                         }
-                        NodeKind.ORE_MITHRIL -> if (darkness > 0.12f) drawRadialLight(lCanvas, nx, ny + 6f * lightScale, 58f * lightScale, 94, 194, 230, 0.42f * darkness)
-                        NodeKind.ORE_OBSIDIAN -> if (darkness > 0.12f) drawRadialLight(lCanvas, nx, ny + 6f * lightScale, 58f * lightScale, 155, 108, 246, 0.45f * darkness)
-                        NodeKind.HERB_PATCH -> if (darkness > 0.2f) drawRadialLight(lCanvas, nx, ny + 10f * lightScale, 42f * lightScale, 158, 232, 255, 0.28f * darkness)
+                        NodeKind.ORE_MITHRIL, NodeKind.ORE_SILVER_CRYSTAL -> if (darkness > 0.12f) drawRadialLight(lCanvas, nx, ny + 6f * lightScale, 58f * lightScale, 94, 194, 230, 0.42f * darkness)
+                        NodeKind.ORE_OBSIDIAN, NodeKind.TREE_ELDERWOOD -> if (darkness > 0.12f) drawRadialLight(lCanvas, nx, ny + 6f * lightScale, 58f * lightScale, 155, 108, 246, 0.45f * darkness)
+                        NodeKind.ORE_STAR_QUARTZ -> if (darkness > 0.10f) drawRadialLight(lCanvas, nx, ny + 6f * lightScale, 68f * lightScale, 253, 224, 71, 0.48f * darkness)
+                        NodeKind.HERB_PATCH, NodeKind.FLORA_FROSTBLOOM -> if (darkness > 0.2f) drawRadialLight(lCanvas, nx, ny + 10f * lightScale, 44f * lightScale, 158, 232, 255, 0.30f * darkness)
+                        NodeKind.FLORA_EMBERCAP -> if (darkness > 0.15f) drawRadialLight(lCanvas, nx, ny + 10f * lightScale, 48f * lightScale, 251, 146, 60, 0.36f * darkness)
+                        NodeKind.FLORA_ASTRAL_LOTUS -> if (darkness > 0.12f) drawRadialLight(lCanvas, nx, ny + 10f * lightScale, 54f * lightScale, 232, 121, 249, 0.42f * darkness)
                         NodeKind.CAMPFIRE -> {
                             val flk = 1f + sin(time * 11.5f + node.x.toFloat()) * 0.06f
                             drawRadialLight(lCanvas, nx, ny + 6f * lightScale, (138f + darkness * 42f) * lightScale * flk, 255, 162, 74, 0.42f + darkness * 0.55f)
@@ -1613,8 +1659,10 @@ fun WorldSceneCanvas(
                     if (node.isPristine) {
                         val pulse = 0.78f + 0.22f * sin(time * 4.8f + node.x.toFloat())
                         val (pr, pg, pb) = when (node.kind) {
-                            NodeKind.HERB_PATCH, NodeKind.ORE_MITHRIL -> Triple(56, 189, 248)
-                            NodeKind.ORE_OBSIDIAN -> Triple(192, 132, 252)
+                            NodeKind.HERB_PATCH, NodeKind.ORE_MITHRIL, NodeKind.ORE_SILVER_CRYSTAL, NodeKind.FLORA_FROSTBLOOM -> Triple(56, 189, 248)
+                            NodeKind.ORE_OBSIDIAN, NodeKind.FLORA_ASTRAL_LOTUS, NodeKind.TREE_ELDERWOOD -> Triple(192, 132, 252)
+                            NodeKind.FLORA_EMBERCAP -> Triple(251, 146, 60)
+                            NodeKind.FLORA_SILVERLEAF -> Triple(110, 231, 183)
                             else -> Triple(253, 224, 71)
                         }
                         drawRadialLight(lCanvas, nx, ny + 4f * lightScale, 84f * lightScale * pulse, pr, pg, pb, 0.36f + darkness * 0.34f)

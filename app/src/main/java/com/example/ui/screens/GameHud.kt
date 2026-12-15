@@ -1033,11 +1033,11 @@ private fun PlayTopHeader(
     var hudMenuOpen by remember { mutableStateOf(false) }
     var gameMenuOpen by remember { mutableStateOf(false) }
 
-    Surface(
+    RpgHudSurface(
         modifier = modifier,
-        shape = RoundedCornerShape(t.radiusMd),
-        color = t.bgHud.copy(alpha = 0.90f),
-        border = BorderStroke(1.dp, t.borderDefault),
+        backgroundColor = t.bgHud.copy(alpha = 0.90f),
+        borderColor = t.borderDefault,
+        borderWidth = 1.dp,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -1471,37 +1471,102 @@ private fun MinimapExpandedContent(
             CameraMiniButton(Icons.Default.Add, "Zoom In", "cam_zoom_in") { viewModel.adjustZoom(1.16) }
         }
         val spyReady = uiState.spyglassCooldownSec <= 0.05 && !uiState.isDead
-        Surface(
-            modifier = Modifier
-                .width(mapSize)
-                .defaultMinSize(minHeight = 48.dp)
-                .clip(RoundedCornerShape(t.radiusSm))
-                .testTag("hud_survey_spyglass_button")
-                .clickable(enabled = !uiState.isDead) { viewModel.triggerSurveySpyglass() },
-            shape = RoundedCornerShape(t.radiusSm),
-            color = if (spyReady) RpgColors.Cyan.copy(alpha = 0.16f) else t.bgElevated.copy(alpha = 0.80f),
-            border = BorderStroke(1.dp, if (spyReady) RpgColors.Cyan.copy(alpha = 0.85f) else t.borderSubtle),
+        val senseUnlocked = uiState.gathererSenseUnlocked
+        val senseActive = uiState.gathererSenseActiveSec > 0.05
+        val senseReady = senseUnlocked && uiState.gathererSenseCooldownSec <= 0.05 && !uiState.isDead
+        val spyInk = readableInkColor(RpgColors.Cyan, t.isLightSurface)
+        val senseTint = when {
+            senseActive -> readableInkColor(RpgColors.Gold, t.isLightSurface)
+            senseReady -> readableInkColor(RpgColors.EmeraldLight, t.isLightSurface)
+            else -> t.textDim
+        }
+        Row(
+            modifier = Modifier.width(mapSize),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                    .clip(RoundedCornerShape(t.radiusSm))
+                    .testTag("hud_survey_spyglass_button")
+                    .clickable(enabled = !uiState.isDead) { viewModel.triggerSurveySpyglass() },
+                shape = RoundedCornerShape(t.radiusSm),
+                color = if (spyReady) RpgColors.Cyan.copy(alpha = 0.16f) else t.bgElevated.copy(alpha = 0.84f),
+                border = BorderStroke(1.dp, if (spyReady) spyInk.copy(alpha = 0.85f) else t.borderSubtle),
             ) {
-                Icon(
-                    imageVector = Icons.Default.Explore,
-                    contentDescription = "Survey Spyglass",
-                    tint = if (spyReady) RpgColors.Cyan else t.textDim,
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(Modifier.width(5.dp))
-                Text(
-                    text = if (spyReady) "Survey" else "Survey ${ceil(uiState.spyglassCooldownSec).toInt()}s",
-                    color = if (spyReady) RpgColors.Cyan else t.textDim,
-                    fontFamily = JakartaFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 11.5.sp,
-                    maxLines = 1,
-                )
+                Column(
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Explore,
+                        contentDescription = "Survey Spyglass",
+                        tint = if (spyReady) spyInk else t.textDim,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = if (spyReady) "Survey" else "${ceil(uiState.spyglassCooldownSec).toInt()}s",
+                        color = if (spyReady) spyInk else t.textDim,
+                        fontFamily = JakartaFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                    .clip(RoundedCornerShape(t.radiusSm))
+                    .testTag("hud_gatherer_sense_button")
+                    .clickable(enabled = !uiState.isDead) { viewModel.triggerGathererSenseAction() },
+                shape = RoundedCornerShape(t.radiusSm),
+                color = when {
+                    senseActive -> RpgColors.Gold.copy(alpha = 0.22f)
+                    senseReady -> RpgColors.EmeraldLight.copy(alpha = 0.16f)
+                    else -> t.bgElevated.copy(alpha = 0.84f)
+                },
+                border = BorderStroke(
+                    1.dp,
+                    when {
+                        senseActive -> senseTint.copy(alpha = 0.92f)
+                        senseReady -> senseTint.copy(alpha = 0.85f)
+                        else -> t.borderSubtle
+                    },
+                ),
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.TrackChanges,
+                        contentDescription = "Gatherer Sense",
+                        tint = senseTint,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = when {
+                            !senseUnlocked -> "Lv15"
+                            senseActive -> "${ceil(uiState.gathererSenseActiveSec).toInt()}s"
+                            senseReady -> "Sense"
+                            else -> "${ceil(uiState.gathererSenseCooldownSec).toInt()}s"
+                        },
+                        color = senseTint,
+                        fontFamily = JakartaFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }
@@ -1546,14 +1611,13 @@ private fun BottomNavDock(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Surface(
+            RpgHudSurface(
                 modifier = Modifier
                     .defaultMinSize(minHeight = 44.dp)
                     .testTag("dock_expand_button")
                     .clickable(onClick = onToggleCollapse),
-                shape = RoundedCornerShape(t.radiusMd),
-                color = t.bgHud.copy(alpha = 0.90f),
-                border = BorderStroke(1.2.dp, t.borderStrong),
+                backgroundColor = t.bgHud.copy(alpha = 0.90f),
+                borderColor = t.borderStrong,
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -1565,14 +1629,14 @@ private fun BottomNavDock(
                 }
             }
             if (nearForge) {
-                Surface(
+                RpgHudSurface(
                     modifier = Modifier
                         .defaultMinSize(minHeight = 44.dp)
                         .testTag("dock_forge_quick")
                         .clickable(onClick = onOpenForge),
-                    shape = RoundedCornerShape(t.radiusMd),
-                    color = t.accentSubtle,
-                    border = BorderStroke(1.2.dp, t.accentBorder),
+                    backgroundColor = t.accentSubtle,
+                    borderColor = t.accentBorder,
+                    accented = true,
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -1588,11 +1652,11 @@ private fun BottomNavDock(
         return
     }
 
-    Surface(
+    RpgHudSurface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(t.radiusMd),
-        color = t.bgHud.copy(alpha = 0.92f),
-        border = BorderStroke(1.dp, t.borderStrong),
+        backgroundColor = t.bgHud.copy(alpha = 0.92f),
+        borderColor = t.borderStrong,
+        borderWidth = 1.dp,
     ) {
         Row(
             modifier = Modifier
@@ -1643,35 +1707,37 @@ private fun DockBtn(
     onClick: () -> Unit,
 ) {
     val t = LocalUiTokens.current
-    Surface(
+    Column(
         modifier = Modifier
             .defaultMinSize(minWidth = 58.dp, minHeight = 46.dp)
+            .rpgThemedButton(
+                tokens = t,
+                fillColor = if (highlighted) t.accentSubtle else t.bgElevated.copy(alpha = 0.80f),
+                borderColor = if (highlighted) t.accentBorder else t.borderSubtle,
+                kind = ThemedButtonKind.TAB,
+                selected = highlighted,
+                cornerRadius = t.radiusSm,
+            )
             .testTag(tag)
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(t.radiusSm),
-        color = if (highlighted) t.accentSubtle else t.bgElevated.copy(alpha = 0.76f),
-        border = BorderStroke(1.dp, if (highlighted) t.accentBorder else t.borderSubtle),
+            .clickable(onClick = onClick)
+            .padding(horizontal = 9.dp, vertical = 5.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = if (highlighted) t.accentText else t.textSecondary,
-                modifier = Modifier.size(18.dp),
-            )
-            Text(
-                text = label,
-                color = if (highlighted) t.accentText else t.textPrimary,
-                fontFamily = JakartaFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 11.5.sp,
-                maxLines = 1,
-            )
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (highlighted) t.accentText else t.textSecondary,
+            modifier = Modifier.size(18.dp),
+        )
+        Text(
+            text = label,
+            color = if (highlighted) t.accentText else t.textPrimary,
+            fontFamily = JakartaFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 11.5.sp,
+            maxLines = 1,
+        )
     }
 }
 
@@ -1698,7 +1764,7 @@ private fun BossHealthPhaseBanner(
         else -> "PHASE I"
     }
 
-    Surface(
+    RpgHudSurface(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("boss_health_banner")
@@ -1732,9 +1798,10 @@ private fun BossHealthPhaseBanner(
                     ),
                 )
             },
-        shape = RoundedCornerShape(t.radiusMd),
-        color = t.bgHud.copy(alpha = 0.94f),
-        border = BorderStroke(1.5.dp, phaseBorder.copy(alpha = 0.85f)),
+        backgroundColor = t.bgHud.copy(alpha = 0.94f),
+        borderColor = phaseBorder.copy(alpha = 0.85f),
+        borderWidth = 1.5.dp,
+        accented = true,
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -2065,11 +2132,14 @@ private fun HudStatusChip(
     bg: Color,
     onClick: (() -> Unit)? = null,
 ) {
-    Surface(
+    val t = LocalUiTokens.current
+    val ink = readableInkColor(color, t.isLightSurface)
+    RpgHudSurface(
         modifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
-        shape = RoundedCornerShape(10.dp),
-        color = bg,
-        border = BorderStroke(1.dp, color.copy(alpha = 0.65f)),
+        backgroundColor = bg,
+        borderColor = ink.copy(alpha = 0.65f),
+        cornerRadius = t.radiusSm,
+        borderWidth = 1.dp,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.5.dp),
@@ -2098,7 +2168,7 @@ private fun HudStatusChip(
 private fun DungeonDelveStrip(delve: DungeonDelveHudInfo) {
     val t = LocalUiTokens.current
     val inspector = LocalInspectorController.current
-    Surface(
+    RpgHudSurface(
         modifier = Modifier
             .testTag("dungeon_delve_strip")
             .clickable {
@@ -2150,9 +2220,9 @@ private fun DungeonDelveStrip(delve: DungeonDelveHudInfo) {
                     ),
                 )
             },
-        shape = RoundedCornerShape(10.dp),
-        color = t.bgHud.copy(alpha = 0.90f),
-        border = BorderStroke(1.dp, RpgColors.Gold.copy(alpha = 0.55f)),
+        backgroundColor = t.bgHud.copy(alpha = 0.90f),
+        borderColor = readableInkColor(RpgColors.Gold, t.isLightSurface).copy(alpha = 0.65f),
+        borderWidth = 1.dp,
     ) {
         Row(
             modifier = Modifier
@@ -2209,11 +2279,10 @@ private fun ArenaTrialHudStrip(
 ) {
     val t = LocalUiTokens.current
     val tierCol = parseComposeColor(arena.tier.colorHex, RpgColors.Gold)
-    Surface(
+    RpgHudSurface(
         modifier = Modifier.testTag("hud_arena_strip"),
-        shape = RoundedCornerShape(10.dp),
-        color = t.bgHud.copy(alpha = 0.92f),
-        border = BorderStroke(1.2.dp, tierCol.copy(alpha = 0.72f)),
+        backgroundColor = t.bgHud.copy(alpha = 0.92f),
+        borderColor = tierCol.copy(alpha = 0.72f),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -2259,11 +2328,10 @@ private fun RiftTrialHudStrip(
     val t = LocalUiTokens.current
     val sc = getRiftTierScalars(rift.mythicTier)
     val tierCol = if (rift.bossDefeated) RpgColors.EmeraldLight else parseComposeColor(sc.colorHex, RpgColors.Violet)
-    Surface(
+    RpgHudSurface(
         modifier = Modifier.testTag("hud_rift_strip"),
-        shape = RoundedCornerShape(10.dp),
-        color = t.bgHud.copy(alpha = 0.92f),
-        border = BorderStroke(1.2.dp, tierCol.copy(alpha = 0.78f)),
+        backgroundColor = t.bgHud.copy(alpha = 0.92f),
+        borderColor = tierCol.copy(alpha = 0.78f),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -2320,11 +2388,11 @@ private fun RoadsideEventHudStrip(
 ) {
     val t = LocalUiTokens.current
     val accentCol = if (event.kind == RoadsideEventKind.CARAVAN_ESCORT) RpgColors.Gold else RpgColors.Orange
-    Surface(
+    RpgHudSurface(
         modifier = Modifier.testTag("hud_roadside_strip"),
-        shape = RoundedCornerShape(10.dp),
-        color = t.bgHud.copy(alpha = 0.90f),
-        border = BorderStroke(1.dp, accentCol.copy(alpha = 0.65f)),
+        backgroundColor = t.bgHud.copy(alpha = 0.90f),
+        borderColor = accentCol.copy(alpha = 0.65f),
+        borderWidth = 1.dp,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -2370,14 +2438,13 @@ private fun HomesteadPlacementOverlay(
         "Consumes 1 Homestead Deed"
     }
 
-    Surface(
+    RpgModalFrame(
         modifier = modifier
             .fillMaxWidth()
             .widthIn(max = 420.dp)
             .testTag("homestead_placement_overlay"),
-        shape = RoundedCornerShape(t.radiusLg),
-        color = t.modalBg.copy(alpha = 0.94f),
-        border = BorderStroke(1.5.dp, borderColor),
+        backgroundColor = t.modalBg.copy(alpha = 0.94f),
+        borderColor = borderColor,
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),

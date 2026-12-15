@@ -194,13 +194,15 @@ internal fun generateCoastZone(rng: SeededRng): ZoneData {
         val x = floor(rng.next() * (MAP_SIZE - 10)).toInt() + 5
         val y = floor(rng.next() * (MAP_SIZE - 10)).toInt() + 5
         if (!z.isClear(x, y)) continue
-        val isTree = rng.next() < 0.65
-        z.nodes += WorldNode(
-            id = "node_co_${count++}",
-            kind = if (isTree) NodeKind.TREE_OAK else NodeKind.HERB_PATCH,
-            name = if (isTree) "Coastal Oak" else "Moonleaf Patch",
-            x = x.toDouble(), y = y.toDouble(), hp = 24.0, maxHp = 24.0, biome = BiomeId.COAST, blocksMovement = isTree,
-        )
+        val r = rng.next()
+        when {
+            r < 0.24 -> z.nodes += WorldNode("node_co_${count++}", NodeKind.TREE_OAK, "Coastal Oak", x.toDouble(), y.toDouble(), 32.0, 32.0, 0.0, BiomeId.COAST, true)
+            r < 0.50 -> z.nodes += WorldNode("node_co_${count++}", NodeKind.TREE_ASHWOOD, "Silver Ashwood", x.toDouble(), y.toDouble(), 44.0, 44.0, 0.0, BiomeId.COAST, true)
+            r < 0.64 -> z.nodes += WorldNode("node_co_${count++}", NodeKind.ORE_IRON, "Sea-Cliff Iron", x.toDouble(), y.toDouble(), 52.0, 52.0, 0.0, BiomeId.COAST, true)
+            r < 0.78 -> z.nodes += WorldNode("node_co_${count++}", NodeKind.ORE_SILVER_CRYSTAL, "Silver-Crystal Seam", x.toDouble(), y.toDouble(), 66.0, 66.0, 0.0, BiomeId.COAST, true)
+            r < 0.84 -> z.nodes += WorldNode("node_co_${count++}", NodeKind.HERB_PATCH, "Moonleaf Patch", x.toDouble(), y.toDouble(), 20.0, 20.0, 0.0, BiomeId.COAST, false)
+            else -> z.nodes += WorldNode("node_co_${count++}", NodeKind.FLORA_SUNPETAL, "Sunpetal & Sea-Kelp", x.toDouble(), y.toDouble(), 26.0, 26.0, 0.0, BiomeId.COAST, false)
+        }
         z.markOcc(x, y)
     }
 
@@ -429,15 +431,14 @@ internal fun generateCalderaZone(rng: SeededRng): ZoneData {
         val x = floor(rng.next() * (MAP_SIZE - 10)).toInt() + 5
         val y = floor(rng.next() * (MAP_SIZE - 10)).toInt() + 5
         if (!z.isClear(x, y)) continue
-        val isMith = rng.next() < 0.48
-        z.nodes += WorldNode(
-            id = "node_cal_${count++}",
-            kind = if (isMith) NodeKind.ORE_MITHRIL else NodeKind.ORE_OBSIDIAN,
-            name = if (isMith) "Mithril Vein" else "Obsidian Spire",
-            x = x.toDouble(), y = y.toDouble(),
-            hp = if (isMith) 70.0 else 85.0, maxHp = if (isMith) 70.0 else 85.0,
-            biome = BiomeId.CALDERA, blocksMovement = true,
-        )
+        val r = rng.next()
+        when {
+            r < 0.28 -> z.nodes += WorldNode("node_cal_${count++}", NodeKind.ORE_MITHRIL, "Mithril Vein", x.toDouble(), y.toDouble(), 78.0, 78.0, 0.0, BiomeId.CALDERA, true)
+            r < 0.60 -> z.nodes += WorldNode("node_cal_${count++}", NodeKind.ORE_OBSIDIAN, "Obsidian Spire", x.toDouble(), y.toDouble(), 92.0, 92.0, 0.0, BiomeId.CALDERA, true)
+            r < 0.70 -> z.nodes += WorldNode("node_cal_${count++}", NodeKind.ORE_STAR_QUARTZ, "Star-Ore Vein", x.toDouble(), y.toDouble(), 108.0, 108.0, 0.0, BiomeId.CALDERA, true)
+            r < 0.82 -> z.nodes += WorldNode("node_cal_${count++}", NodeKind.TREE_IRONBARK, "Charred Ironbark", x.toDouble(), y.toDouble(), 78.0, 78.0, 0.0, BiomeId.CALDERA, true)
+            else -> z.nodes += WorldNode("node_cal_${count++}", NodeKind.FLORA_EMBERCAP, "Embercap Cinder-Moss", x.toDouble(), y.toDouble(), 46.0, 46.0, 0.0, BiomeId.CALDERA, false)
+        }
         z.markOcc(x, y)
     }
 
@@ -669,15 +670,14 @@ internal fun generateRuinsZone(rng: SeededRng): ZoneData {
         val y = floor(rng.next() * (MAP_SIZE - 10)).toInt() + 5
         if (x in 170..210 && y in 170..210) continue
         if (!z.isClear(x, y)) continue
-        val isObsidian = rng.next() < 0.65
-        z.nodes += WorldNode(
-            id = "node_ru_${count++}",
-            kind = if (isObsidian) NodeKind.ORE_OBSIDIAN else NodeKind.ORE_MITHRIL,
-            name = if (isObsidian) "Obsidian Spire" else "Mithril Vein",
-            x = x.toDouble(), y = y.toDouble(),
-            hp = if (isObsidian) 85.0 else 70.0, maxHp = if (isObsidian) 85.0 else 70.0,
-            biome = BiomeId.RUINS, blocksMovement = true,
-        )
+        val r = rng.next()
+        when {
+            r < 0.18 -> z.nodes += WorldNode("node_ru_${count++}", NodeKind.ORE_MITHRIL, "Mithril Vein", x.toDouble(), y.toDouble(), 78.0, 78.0, 0.0, BiomeId.RUINS, true)
+            r < 0.50 -> z.nodes += WorldNode("node_ru_${count++}", NodeKind.ORE_OBSIDIAN, "Obsidian Spire", x.toDouble(), y.toDouble(), 92.0, 92.0, 0.0, BiomeId.RUINS, true)
+            r < 0.66 -> z.nodes += WorldNode("node_ru_${count++}", NodeKind.ORE_STAR_QUARTZ, "Star-Ore Geode Vein", x.toDouble(), y.toDouble(), 108.0, 108.0, 0.0, BiomeId.RUINS, true)
+            r < 0.80 -> z.nodes += WorldNode("node_ru_${count++}", NodeKind.TREE_ELDERWOOD, "Elderwood Spire", x.toDouble(), y.toDouble(), 92.0, 92.0, 0.0, BiomeId.RUINS, true)
+            else -> z.nodes += WorldNode("node_ru_${count++}", NodeKind.FLORA_ASTRAL_LOTUS, "Astral Lotus Bloom", x.toDouble(), y.toDouble(), 54.0, 54.0, 0.0, BiomeId.RUINS, false)
+        }
         z.markOcc(x, y)
     }
 

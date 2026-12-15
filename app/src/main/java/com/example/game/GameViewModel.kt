@@ -186,6 +186,12 @@ data class GameUiSnapshot(
     val primaryBombColorHex: String? = null,
     // Cartography & Treasure Hunting state
     val spyglassCooldownSec: Double = 0.0,
+    val gathererSenseUnlocked: Boolean = false,
+    val gathererSenseCooldownSec: Double = 0.0,
+    val gathererSenseActiveSec: Double = 0.0,
+    val activePickaxeName: String? = null,
+    val activeHatchetName: String? = null,
+    val activeSickleName: String? = null,
     val treasureClueCount: Int = 0,
     val treasureHuntsCompleted: Int = 0,
     val activeZoneCompletionPct: Int = 0,
@@ -444,17 +450,38 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         applyAudioSettings(next)
     }
 
+    fun applyVisualTheme(theme: UiVisualTheme) {
+        val defaultPalette = SettingsManager.presetById(theme.defaultPresetId)
+        updateSettings {
+            it.copy(
+                uiVisualTheme = theme,
+                uiThemePreset = defaultPalette.id,
+                uiSurfaceHue = defaultPalette.surfaceHue,
+                uiSurfaceSaturation = defaultPalette.surfaceSat,
+                uiSurfaceLightness = defaultPalette.surfaceLight,
+                uiBorderContrast = defaultPalette.borderContrast,
+                uiBackgroundOpacity = defaultPalette.bgOpacity,
+                uiCornerStyle = defaultPalette.cornerStyle,
+                uiFontStyle = defaultPalette.fontStyle,
+                uiTextTone = defaultPalette.textTone,
+                uiAccentHue = defaultPalette.hue,
+                uiAccentSaturation = defaultPalette.sat,
+                uiAccentLightness = defaultPalette.light,
+            )
+        }
+        sfx.click()
+    }
+
     fun applyThemePreset(preset: UiThemePreset) {
         updateSettings {
             it.copy(
+                // Strictly color-only override — preserves active uiVisualTheme, corner geometry & font style!
                 uiThemePreset = preset.id,
                 uiSurfaceHue = preset.surfaceHue,
                 uiSurfaceSaturation = preset.surfaceSat,
                 uiSurfaceLightness = preset.surfaceLight,
                 uiBorderContrast = preset.borderContrast,
                 uiBackgroundOpacity = preset.bgOpacity,
-                uiCornerStyle = preset.cornerStyle,
-                uiFontStyle = preset.fontStyle,
                 uiTextTone = preset.textTone,
                 uiAccentHue = preset.hue,
                 uiAccentSaturation = preset.sat,
@@ -462,6 +489,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         sfx.click()
+    }
+
+    fun resetActiveThemeDefaults() {
+        applyVisualTheme(_settings.value.uiVisualTheme)
     }
 
     private fun refreshSlotMetadata() {
@@ -1528,6 +1559,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         emitUiNow()
     }
 
+    fun triggerGathererSenseAction() {
+        triggerGathererSense(session)
+        emitUiNow()
+    }
+
     fun claimRealmMilestoneReward(zoneId: BiomeId, tierPct: Int) {
         claimRealmMilestone(session, zoneId, tierPct, simCallbacks)
         emitUiNow()
@@ -2204,6 +2240,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             primaryBombName = getPrimaryOwnedBomb(p)?.name,
             primaryBombColorHex = getPrimaryOwnedBomb(p)?.colorHex,
             spyglassCooldownSec = p.spyglassCooldownSec,
+            gathererSenseUnlocked = computeGathererSenseStats(p).unlocked,
+            gathererSenseCooldownSec = p.gathererSenseCooldownSec,
+            gathererSenseActiveSec = session.gathererSenseHighlightTimer,
+            activePickaxeName = findBestPackTool(p, GatheringToolFamily.PICKAXE)?.name,
+            activeHatchetName = findBestPackTool(p, GatheringToolFamily.HATCHET)?.name,
+            activeSickleName = findBestPackTool(p, GatheringToolFamily.SICKLE)?.name,
             treasureClueCount = p.treasureClues.size,
             treasureHuntsCompleted = p.treasureHuntsCompleted,
             activeZoneCompletionPct = cachedActiveZoneCompletionPct,

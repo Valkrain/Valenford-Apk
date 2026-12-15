@@ -49,11 +49,8 @@ fun SettingsModal(
             .padding(10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Surface(
+        RpgModalFrame(
             modifier = Modifier.fillMaxSize().widthIn(max = 680.dp),
-            shape = RoundedCornerShape(t.radiusLg),
-            color = t.modalBg,
-            border = BorderStroke(1.5.dp, t.accentBorder),
         ) {
             Column(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -244,144 +241,8 @@ private fun GraphicsSettingsTab(viewModel: GameViewModel, settings: GameSettings
     }
 }
 
-@Composable
-private fun ThemeSettingsTab(viewModel: GameViewModel, settings: GameSettings) {
-    val t = LocalUiTokens.current
-    val inspector = LocalInspectorController.current
-    LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "UI Theme Presets",
-                    color = t.accentText,
-                    fontFamily = CinzelFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp,
-                    modifier = Modifier.weight(1f),
-                )
-                InspectInfoButton(
-                    onClick = {
-                        inspector.show(
-                            buildGenericInfoDetail(
-                                title = "UI Theme & Typography Studio",
-                                subtitle = "Presets, Color Sliders & Window Geometry",
-                                accentHex = "#C084FC",
-                                monogram = "❖",
-                                paragraphs = listOf(
-                                    "Customize every panel, border, typography style, and popout dossier across Valenford with instant live preview.",
-                                ),
-                                sections = listOf(
-                                    DetailSection(
-                                        heading = "Customization Layers",
-                                        rows = listOf(
-                                            DetailRow("Theme Presets", "One-tap curated palettes (Obsidian Gold, Royal Sapphire, Sylvan Jade, Crimson Ember, etc.).", DetailTone.GOLD),
-                                            DetailRow("Hue & Saturation", "Fine-tune accent trim and surface backdrop color temperatures.", DetailTone.ACCENT),
-                                            DetailRow("Panel Opacity & Lightness", "Balance world-canvas see-through clarity against high-contrast text legibility.", DetailTone.POSITIVE),
-                                            DetailRow("Corner, Font & Tone", "Switch between beveled/chamfered/crisp corners, Serif/Mono/Modern headings, and text warmth.", DetailTone.MAGIC),
-                                        ),
-                                    ),
-                                ),
-                            ),
-                        )
-                    },
-                    contentDescription = "Inspect Theme Settings",
-                    modifier = Modifier.testTag("settings_theme_info_button"),
-                )
-            }
-        }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                SettingsManager.UI_PRESETS.forEach { preset ->
-                    val selected = settings.uiThemePreset == preset.id
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("theme_preset_${preset.id.wire}")
-                            .clickable { viewModel.applyThemePreset(preset) },
-                        shape = RoundedCornerShape(t.radiusMd),
-                        color = if (selected) t.accentSubtle else t.bgSurface,
-                        border = BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) t.accentBorder else t.borderDefault),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Box(Modifier.size(16.dp).clip(CircleShape).background(preset.previewSurfaceColor).border(1.dp, preset.previewBorderColor, CircleShape))
-                                Box(Modifier.size(16.dp).clip(CircleShape).background(preset.previewAccentColor))
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(preset.name, color = if (selected) t.accentText else t.textPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                Text(preset.tagline, color = t.textMuted, fontSize = 11.sp)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        item {
-            RpgPanelCard {
-                Text("Fine-Tune Appearance", color = t.accentText, fontFamily = CinzelFamily, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
-                Spacer(Modifier.height(6.dp))
-                SettingSliderRow("Accent Hue", settings.uiAccentHue, 0..359, "°") { v ->
-                    viewModel.updateSettings { it.copy(uiAccentHue = v) }
-                }
-                SettingSliderRow("Accent Saturation", settings.uiAccentSaturation, 20..100, "%") { v ->
-                    viewModel.updateSettings { it.copy(uiAccentSaturation = v) }
-                }
-                SettingSliderRow("Surface Hue", settings.uiSurfaceHue, 0..359, "°") { v ->
-                    viewModel.updateSettings { it.copy(uiSurfaceHue = v) }
-                }
-                SettingSliderRow("Surface Lightness", settings.uiSurfaceLightness, 5..24, "%") { v ->
-                    viewModel.updateSettings { it.copy(uiSurfaceLightness = v) }
-                }
-                SettingSliderRow("Panel Opacity", settings.uiBackgroundOpacity, 60..100, "%") { v ->
-                    viewModel.updateSettings { it.copy(uiBackgroundOpacity = v) }
-                }
-                Spacer(Modifier.height(6.dp))
-                Text("Corner Geometry", color = t.textSecondary, fontSize = 11.5.sp)
-                Spacer(Modifier.height(4.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    UiCornerStyle.entries.forEach { cs ->
-                        RpgOutlineButton(
-                            text = cs.wire.replaceFirstChar { it.uppercase() },
-                            selected = settings.uiCornerStyle == cs,
-                            compact = true,
-                            onClick = { viewModel.updateSettings { it.copy(uiCornerStyle = cs) } },
-                        )
-                    }
-                }
-                Spacer(Modifier.height(6.dp))
-                Text("Display Font Style", color = t.textSecondary, fontSize = 11.5.sp)
-                Spacer(Modifier.height(4.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    UiFontStyle.entries.forEach { fs ->
-                        RpgOutlineButton(
-                            text = fs.wire.replaceFirstChar { it.uppercase() },
-                            selected = settings.uiFontStyle == fs,
-                            compact = true,
-                            onClick = { viewModel.updateSettings { it.copy(uiFontStyle = fs) } },
-                        )
-                    }
-                }
-                Spacer(Modifier.height(6.dp))
-                Text("Text Tone", color = t.textSecondary, fontSize = 11.5.sp)
-                Spacer(Modifier.height(4.dp))
-                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    UiTextTone.entries.forEach { tt ->
-                        RpgOutlineButton(
-                            text = tt.wire.replaceFirstChar { it.uppercase() },
-                            selected = settings.uiTextTone == tt,
-                            compact = true,
-                            onClick = { viewModel.updateSettings { it.copy(uiTextTone = tt) } },
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
+// ThemeSettingsTab extracted to ThemeSettingsTab.kt
+
 
 @Composable
 internal fun SettingSwitchRow(label: String, checked: Boolean, testTag: String, onCheckedChange: (Boolean) -> Unit) {
