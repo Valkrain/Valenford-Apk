@@ -41,9 +41,9 @@ data class LoadedSaveBundle(
 )
 
 object SaveRepository {
+    const val SAVE_SCHEMA_VERSION: Int = CURRENT_SAVE_SCHEMA_VERSION
     const val MAX_SAVE_SLOTS = 3
     private const val PREFS_NAME = "valenford_saves_v1"
-    private const val LEGACY_SAVE_KEY = "valenford_rpg_save_v1"
     private const val ACTIVE_SLOT_KEY = "valenford_active_save_slot_v1"
     private const val TRACKED_SKILL_KEY = "valenford_tracked_skill_v1"
     private const val OPENING_CUTSCENE_SEEN_KEY = "valenford_opening_cutscene_seen_v1"
@@ -54,26 +54,21 @@ object SaveRepository {
     private fun slotMetaKey(slotIndex: Int): String =
         "valenford_rpg_meta_slot_${slotIndex.coerceIn(1, MAX_SAVE_SLOTS)}"
 
-    fun ensureLegacySaveMigrated(context: Context) {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val legacyRaw = prefs.getString(LEGACY_SAVE_KEY, null) ?: return
-        val s1Key = slotKey(1)
-        if (!prefs.contains(s1Key)) {
-            val editor = prefs.edit().putString(s1Key, legacyRaw)
-            buildSlotMetaFromRawJson(1, legacyRaw)?.let { metaJson ->
-                editor.putString(slotMetaKey(1), metaJson.toString())
-            }
-            if (!prefs.contains(ACTIVE_SLOT_KEY)) {
-                editor.putInt(ACTIVE_SLOT_KEY, 1)
-            }
-            editor.remove(LEGACY_SAVE_KEY).apply()
-        } else {
-            prefs.edit().remove(LEGACY_SAVE_KEY).apply()
-        }
+    private fun clearSlotRaw(prefs: android.content.SharedPreferences, slotIndex: Int) {
+        val sIdx = slotIndex.coerceIn(1, MAX_SAVE_SLOTS)
+        prefs.edit()
+            .remove(slotKey(sIdx))
+            .remove(slotMetaKey(sIdx))
+            .apply()
+    }
+
+    private fun hasValidSchema(raw: String): Boolean = try {
+        JSONObject(raw).optInt("saveSchemaVersion", -1) == SAVE_SCHEMA_VERSION
+    } catch (_: Throwable) {
+        false
     }
 
     fun getActiveSlotIndex(context: Context): Int {
-        ensureLegacySaveMigrated(context)
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val raw = prefs.getInt(ACTIVE_SLOT_KEY, 1)
         return raw.coerceIn(1, MAX_SAVE_SLOTS)
@@ -87,23 +82,27 @@ object SaveRepository {
     }
 
     fun hasSave(context: Context, slotIndex: Int = getActiveSlotIndex(context)): Boolean {
-        ensureLegacySaveMigrated(context)
-        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .contains(slotKey(slotIndex))
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val sIdx = slotIndex.coerceIn(1, MAX_SAVE_SLOTS)
+        val raw = prefs.getString(slotKey(sIdx), null) ?: return false
+        if (!hasValidSchema(raw)) {
+            clearSlotRaw(prefs, sIdx)
+            return false
+        }
+        return true
     }
 
-    fun hasAnySave(context: Context): Boolean {
-        ensureLegacySaveMigrated(context)
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        return (1..MAX_SAVE_SLOTS).any { prefs.contains(slotKey(it)) }
-    }
+    fun hasAnySave(context: Context): Boolean =
+        (1..MAX_SAVE_SLOTS).any { hasSave(context, it) }
 
     fun loadAllSlotSummaries(context: Context): List<SaveSlotSummary> {
-        ensureLegacySaveMigrated(context)
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         return (1..MAX_SAVE_SLOTS).map { idx ->
             val rawSave = prefs.getString(slotKey(idx), null)
             if (rawSave == null) {
+                SaveSlotSummary(slotIndex = idx, occupied = false)
+            } else if (!hasValidSchema(rawSave)) {
+                clearSlotRaw(prefs, idx)
                 SaveSlotSummary(slotIndex = idx, occupied = false)
             } else {
                 val metaRaw = prefs.getString(slotMetaKey(idx), null)
@@ -116,7 +115,8 @@ object SaveRepository {
                         prefs.edit().putString(slotMetaKey(idx), rebuilt.toString()).apply()
                         decodeSlotSummaryJson(idx, rebuilt)
                     } else {
-                        SaveSlotSummary(slotIndex = idx, occupied = true, characterName = "Slot $idx Traveler")
+                        clearSlotRaw(prefs, idx)
+                        SaveSlotSummary(slotIndex = idx, occupied = false)
                     }
                 }
             }
@@ -135,13 +135,8 @@ object SaveRepository {
     }
 
     fun clearSave(context: Context, slotIndex: Int = getActiveSlotIndex(context)) {
-        ensureLegacySaveMigrated(context)
-        val sIdx = slotIndex.coerceIn(1, MAX_SAVE_SLOTS)
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .remove(slotKey(sIdx))
-            .remove(slotMetaKey(sIdx))
-            .apply()
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        clearSlotRaw(prefs, slotIndex)
     }
 
     fun loadTrackedSkill(context: Context): SkillId {
@@ -248,7 +243,21 @@ object SaveRepository {
     ): Boolean {
         return try {
             val sIdx = slotIndex.coerceIn(1, MAX_SAVE_SLOTS)
+            val progress = WorldRegistry.buildSaveProgress(player, quests)
             val root = JSONObject().apply {
+                put("saveSchemaVersion", progress.saveSchemaVersion)
+                put("activeQuestSteps", JSONObject().apply {
+                    for ((qId, stepIdx) in progress.activeQuestSteps) put(qId, stepIdx)
+                })
+                put("completedQuestIds", JSONArray().apply {
+                    for (qId in progress.completedQuestIds) put(qId)
+                })
+                put("unlockedLoreIds", JSONArray().apply {
+                    for (lId in progress.unlockedLoreIds) put(lId)
+                })
+                put("worldFlags", JSONArray().apply {
+                    for (flag in progress.worldFlags) put(flag)
+                })
                 put("worldFormat", "separated_biomes_v1")
                 put("mapSize", MAP_SIZE)
                 put("player", encodePlayer(player))
@@ -346,14 +355,21 @@ object SaveRepository {
     }
 
     fun loadSave(context: Context, slotIndex: Int = getActiveSlotIndex(context)): LoadedSaveBundle? {
+        val sIdx = slotIndex.coerceIn(1, MAX_SAVE_SLOTS)
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         return try {
-            ensureLegacySaveMigrated(context)
-            val sIdx = slotIndex.coerceIn(1, MAX_SAVE_SLOTS)
-            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             val raw = prefs.getString(slotKey(sIdx), null) ?: return null
-            prefs.edit().putInt(ACTIVE_SLOT_KEY, sIdx).apply()
             val root = JSONObject(raw)
-            val playerObj = root.optJSONObject("player") ?: return null
+            // Strict schema check: wipe outdated/incompatible saves cleanly with no legacy migration.
+            if (root.optInt("saveSchemaVersion", -1) != SAVE_SCHEMA_VERSION) {
+                clearSlotRaw(prefs, sIdx)
+                return null
+            }
+            prefs.edit().putInt(ACTIVE_SLOT_KEY, sIdx).apply()
+            val playerObj = root.optJSONObject("player") ?: run {
+                clearSlotRaw(prefs, sIdx)
+                return null
+            }
             val player = decodePlayer(playerObj)
 
             val savedZone = BiomeId.fromWire(root.optString("currentZone", "valenford"))
@@ -441,18 +457,31 @@ object SaveRepository {
                 }
             }
 
-            val quests = createInitialQuests().toMutableList()
+            val quests = WorldRegistry.createInitialQuests()
+            val questById = quests.associateBy { it.id }
+
+            // Rehydrate lightweight ID/step progress from the canonical schema arrays.
+            root.optJSONObject("activeQuestSteps")?.let { stepObj ->
+                val keys = stepObj.keys()
+                while (keys.hasNext()) {
+                    val qId = keys.next()
+                    questById[qId]?.stage = stepObj.optInt(qId, 0)
+                }
+            }
+            root.optJSONArray("completedQuestIds")?.let { doneArr ->
+                for (i in 0 until doneArr.length()) {
+                    val qId = doneArr.optString(i)
+                    questById[qId]?.stage = 99
+                }
+            }
             val qArr = root.optJSONArray("quests")
             if (qArr != null) {
                 for (i in 0 until qArr.length()) {
                     val o = qArr.optJSONObject(i) ?: continue
                     val qId = o.optString("id")
-                    val target = quests.firstOrNull { it.id == qId }
-                    if (target != null) {
-                        target.stage = o.optInt("stage", 0)
-                        target.branch = if (o.isNull("branch")) null else o.optString("branch", "").ifEmpty { null }
-                        target.subProgress = o.optInt("subProgress", 0)
-                    }
+                    val target = questById[qId] ?: continue
+                    target.branch = if (o.isNull("branch")) null else o.optString("branch", "").ifEmpty { null }
+                    target.subProgress = o.optInt("subProgress", 0)
                 }
             }
 
@@ -515,6 +544,7 @@ object SaveRepository {
                     dungeonEncounterCooldowns = dungeonCooldowns,
                 )
         } catch (_: Throwable) {
+            clearSlotRaw(prefs, sIdx)
             null
         }
     }

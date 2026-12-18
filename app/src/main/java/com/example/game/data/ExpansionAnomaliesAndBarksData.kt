@@ -65,7 +65,7 @@ val WORLD_ANOMALY_DEFS: Map<WorldAnomalyKind, WorldAnomalyDef> = mapOf(
         title = "Amber Blossom Drift",
         subtitle = "Luminous Petals & Golden Pollen",
         loreNote = "Warm valley currents lift fragrant blossom petals and golden spores across the roads, gentling wildlife and brightening herbal yields.",
-        effectSummary = "+25% Flora/Herbalism yield · +20% Stamina Regen · +15% Taming Calm",
+        effectSummary = "+25% Flora & Apothecary yield · +20% Stamina Regen · +15% Taming Calm",
         shelterAdvice = "Ideal cozy hour for gathering, taming companions, or traveling light.",
         validBiomes = setOf(BiomeId.VALENFORD, BiomeId.WOODS),
         validSeasons = setOf(Season.SPRING, Season.AUTUMN),
@@ -74,7 +74,7 @@ val WORLD_ANOMALY_DEFS: Map<WorldAnomalyKind, WorldAnomalyDef> = mapOf(
         durationSec = 160.0,
         tintColorRgb = Triple(251, 191, 36),
         tintAlpha = 0.08f,
-        rareDropTemplateId = "moonleaf_herb",
+        rareDropTemplateId = "arcane_herb",
         rareDropLabel = "Gilded Pollen & Moonleaf",
     ),
     WorldAnomalyKind.THUNDER_CHARGE to WorldAnomalyDef(

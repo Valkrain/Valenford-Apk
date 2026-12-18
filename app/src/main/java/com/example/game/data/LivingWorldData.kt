@@ -379,7 +379,7 @@ val LIVING_WORLD_NPC_PROFILES: Map<String, NpcProfile> = mapOf(
     "traveler_pilgrim_healer" to NpcProfile(
         id = "traveler_pilgrim_healer",
         title = "Wayfaring Sun-Pilgrim",
-        faction = "Order of the Dawn Hearth",
+        faction = "Order of Light",
         dispositionNote = "Gentle, tireless, tends wounds of travelers far from Valenford.",
         mannerism = "Warms hands over an alabaster sun-censer hung from her belt.",
         gender = CharacterGender.FEMALE,
@@ -406,7 +406,7 @@ val LIVING_WORLD_NPC_PROFILES: Map<String, NpcProfile> = mapOf(
     "traveler_campfire_minstrel" to NpcProfile(
         id = "traveler_campfire_minstrel",
         title = "Wandering Hearth-Minstrel",
-        faction = "Highroad Troubadours",
+        faction = "Hearthstone Players",
         dispositionNote = "Theatrical storyteller who trades camp songs by day and ghost tales after dusk.",
         mannerism = "Plucks a carved yew lute while glancing slyly toward the shadows.",
         gender = CharacterGender.MALE,
@@ -431,7 +431,7 @@ val LIVING_WORLD_NPC_PROFILES: Map<String, NpcProfile> = mapOf(
     "traveler_bounty_hunter" to NpcProfile(
         id = "traveler_bounty_hunter",
         title = "Iron-Writ Hunter",
-        faction = "Frontier Bounty Guild",
+        faction = "Free Road Guild",
         dispositionNote = "Pragmatic tracker hunting elites, ambushers, and dungeon beasts.",
         mannerism = "Checks notched bolts in a steel quiver while scanning tracks in the dirt.",
         gender = CharacterGender.MALE,
@@ -454,7 +454,7 @@ val LIVING_WORLD_NPC_PROFILES: Map<String, NpcProfile> = mapOf(
     "traveler_rival_ranger" to NpcProfile(
         id = "traveler_rival_ranger",
         title = "Dawnblade Rival",
-        faction = "Independent Pathfinder",
+        faction = "Free Road Guild",
         dispositionNote = "Competitive, sharp-eyed adventurer racing you to chart realms and bosses.",
         mannerism = "Spins a silver-quenched dagger and grins at your equipped gear.",
         gender = CharacterGender.FEMALE,

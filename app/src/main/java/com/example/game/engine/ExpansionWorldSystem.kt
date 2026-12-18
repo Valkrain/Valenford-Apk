@@ -272,7 +272,7 @@ private fun spawnAnomalyBonusLootOrNodes(session: GameWorldSession, kind: WorldA
         WorldAnomalyKind.STARFALL -> "fey_dust" to 2
         WorldAnomalyKind.KING_TIDE -> "fish_moonbass" to 1
         WorldAnomalyKind.EMBER_STORM -> "obsidian_shard" to 1
-        WorldAnomalyKind.BLOSSOM_DRIFT -> "moonleaf_herb" to 2
+        WorldAnomalyKind.BLOSSOM_DRIFT -> "arcane_herb" to 2
         else -> null
     }
     if (dropSpec != null) {

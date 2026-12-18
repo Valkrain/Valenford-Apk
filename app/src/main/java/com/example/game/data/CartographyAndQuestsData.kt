@@ -993,7 +993,7 @@ fun attemptLockpick(lockTier: Int, tinkeringSkill: Double): LockpickAttemptResul
     )
 }
 
-fun createInitialQuests(): MutableList<QuestProgress> = buildExpandedInitialQuests()
+fun createInitialQuests(): MutableList<QuestProgress> = WorldRegistry.createInitialQuests()
 
 fun rollBountyContracts(
     existingIds: List<String> = emptyList(),

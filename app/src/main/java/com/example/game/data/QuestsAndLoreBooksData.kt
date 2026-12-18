@@ -27,14 +27,14 @@ val LORE_BOOKS: Map<String, LoreBookEntry> = mapOf(
         id = "book_town_toll_ledger",
         title = "Silverwind River-Bridge & Tariff Roll",
         subtitle = "Municipal Record Shelf · Years 24–112",
-        author = "Bursar Aldric the Elder",
+        author = "Bursar Aldric I \"the Elder\"",
         location = "Valenford Town Hall Archive",
         unlocksChronicleId = "chronicle_sunken_mint",
         unlocksRumorId = "mira_ledger_interest",
         insightSkill = SkillId.MERCANTILE,
         pages = listOf(
             "Spring Melt, Year 24: The old stone bridge across Silverwind Brook collapsed under floodwaters. Four ironbound mint coffers and the bronze Bridge-Toll Bell sank downstream toward Westfield bend.",
-            "Autumn Audit, Year 116: Uncollected tariffs from the eastern Ironcrag road now exceed 1,400 crowns. Mayor Aldric dispatched a sealed ledger south with an armed courier—no word has returned from the Haunted Ruins border.",
+            "Autumn Audit, Year 116 (in Mayor Aldric III's hand): Uncollected tariffs from the eastern Ironcrag road now exceed 1,400 crowns. Dispatched a sealed ledger south with an armed courier—no word has returned from the Haunted Ruins border.",
             "Handwritten Slip Tucked Inside: Old Barnaby down by the brook swears the bronze toll bell still rings beneath the current whenever rain swells Silverwind Brook.",
         ),
     ),
@@ -165,12 +165,12 @@ val EXPANDED_QUEST_LOCATION_HINTS: Map<String, QuestLocationHint> = mapOf(
     ),
     "sanctuary_vigil" to QuestLocationHint(
         patronLocation = "Sanctuary of Light — SW Capital Plaza (181, 200)",
-        destinationHint = "Read the Vigil Lectern in the Sanctuary, carry Consecrated Oil to Wandering Healer Talia (West Valenford, 102, 186) & Healer Galen (Whispering Woods, 180, 228).",
+        destinationHint = "Read the Vigil Lectern in the Sanctuary, carry Consecrated Oil to Wandering Healer Linnea (West Valenford, 102, 186) & Healer Galen (Whispering Woods, 180, 228).",
         relatedRumors = listOf("resurrection_corpse_rules"),
     ),
     "chronicle_of_stones" to QuestLocationHint(
         patronLocation = "Valenford Town Hall Archive — Chronicler Orin (199, 183)",
-        destinationHint = "Attune at least 4 Waystones across the six realms and study 3 Town Bookshelves/Lecterns, then report to Chronicler Orin.",
+        destinationHint = "Attune at least 4 Waystones across the six realms and study 3 Lore Bookshelves/Lecterns anywhere in the realms, then report to Chronicler Orin.",
         relatedRumors = listOf("frontier_highways", "old_forge_accord"),
     ),
     "timberwatch_wolf_bane" to QuestLocationHint(
@@ -180,7 +180,7 @@ val EXPANDED_QUEST_LOCATION_HINTS: Map<String, QuestLocationHint> = mapOf(
     ),
     "trapper_snare_line" to QuestLocationHint(
         patronLocation = "Brookside Camp — Central Whispering Woods (186, 174)",
-        destinationHint = "Tame any wild creature companion and collect 2x Fey Dust or Cured Hides for Trapper Yara.",
+        destinationHint = "Bond at least 1 tamed companion and deliver either 3x Cured Hide (170g + 3x Silken Snare) or 2x Fey Dust (210g + 2x Rune Tether) to Trapper Yara.",
         relatedRumors = listOf("taming_lures_secrets"),
     ),
     "smugglers_beacon" to QuestLocationHint(
@@ -195,7 +195,7 @@ val EXPANDED_QUEST_LOCATION_HINTS: Map<String, QuestLocationHint> = mapOf(
     ),
     "borins_obsidian_temper" to QuestLocationHint(
         patronLocation = "Caldera Forge Outpost — Central Ashen Caldera (190, 182)",
-        destinationHint = "Harvest Obsidian Shards & Wyvern Scales across Ashen Caldera ridges (274, 88) and return to Hermit Smith Borin.",
+        destinationHint = "Gather 1x Cinderheart Scale—or defeat Ignis the Cinder-Tyrant (274, 88) and bring 2x Obsidian Shards—to Hermit Smith Borin.",
         relatedRumors = listOf("caldera_volcanic_anvil"),
     ),
     "veyras_sealed_tomes" to QuestLocationHint(
@@ -245,7 +245,7 @@ fun getQuestStageWaypoint(q: QuestProgress): CustomWaypoint? {
         "apprentice_reagents" -> if (q.stage == 1) CustomWaypoint(BiomeId.VALENFORD, 199.0, 200.0, "Mira's Apothecary Lab")
             else CustomWaypoint(BiomeId.VALENFORD, 199.0, 200.0, "Report to Alchemist Mira")
         "sanctuary_vigil" -> when (q.stage) {
-            1 -> CustomWaypoint(BiomeId.VALENFORD, 102.0, 186.0, "Wandering Healer Talia")
+            1 -> CustomWaypoint(BiomeId.VALENFORD, 102.0, 186.0, "Wandering Healer Linnea")
             2 -> CustomWaypoint(BiomeId.WOODS, 180.0, 228.0, "Wandering Healer Galen")
             else -> CustomWaypoint(BiomeId.VALENFORD, 181.0, 200.0, "Healer Elara (Sanctuary)")
         }
@@ -424,7 +424,7 @@ fun buildExpandedInitialQuests(): MutableList<QuestProgress> = mutableListOf(
         summary = "Healer Elara asks you to carry consecrated lantern oil to the Order's wandering healers along the outer roads.",
         objectives = mapOf(
             0 to "Speak with Healer Elara inside the Sanctuary of Light (SW Valenford Square).",
-            1 to "Deliver Consecrated Oil to Wandering Healer Talia along Valenford's western road (102, 186).",
+            1 to "Deliver Consecrated Oil to Wandering Healer Linnea along Valenford's western road (102, 186).",
             2 to "Carry the remaining Consecrated Oil north to Wandering Healer Galen in Whispering Woods (180, 228).",
             3 to "Return to Healer Elara inside Valenford's Sanctuary of Light.",
             99 to "The Order's highway lanterns burn steadily across the valley and northern woods.",
@@ -440,7 +440,7 @@ fun buildExpandedInitialQuests(): MutableList<QuestProgress> = mutableListOf(
         summary = "Chronicler Orin is compiling a new valley atlas and needs Waystone attunements and library transcriptions.",
         objectives = mapOf(
             0 to "Speak with Chronicler Orin inside Valenford Town Hall.",
-            1 to "Attune at least 4 Waystones across the realms and read 3 lore bookshelves/lecterns in Valenford.",
+            1 to "Attune at least 4 Waystones across the realms and read 3 lore bookshelves/lecterns anywhere in the realms.",
             2 to "Bring your completed cartography findings back to Chronicler Orin.",
             99 to "Orin inscribed your surveys into the Great Valenford Atlas.",
         ),
@@ -468,10 +468,10 @@ fun buildExpandedInitialQuests(): MutableList<QuestProgress> = mutableListOf(
         stage = 0,
         category = QuestCategory.SIDE_QUEST,
         region = BiomeId.WOODS,
-        summary = "Trapper Yara wants proof of true woodland craft: a tamed companion at your side and fresh fey-dust.",
+        summary = "Trapper Yara wants proof of true woodland craft: a tamed companion at your side and hides or fey-dust.",
         objectives = mapOf(
             0 to "Speak with Trapper Yara at Whispering Brook Camp (186, 174).",
-            1 to "Tame at least 1 wild creature companion and carry 2x Fey Dust or 3x Cured Hide.",
+            1 to "Tame at least 1 wild creature companion and carry either 3x Cured Hide (Silken Snare reward) or 2x Fey Dust (Rune Tether reward).",
             2 to "Return to Trapper Yara to trade woodland lore and collect your ranger bounty.",
             99 to "Yara welcomed you among the free trappers of Whispering Brook.",
         ),
@@ -514,10 +514,10 @@ fun buildExpandedInitialQuests(): MutableList<QuestProgress> = mutableListOf(
         stage = 0,
         category = QuestCategory.SIDE_QUEST,
         region = BiomeId.CALDERA,
-        summary = "Master Torin's old mentor challenges you to gather volcanic obsidian and wyvern scales under Caldera heat.",
+        summary = "Master Torin's old mentor challenges you to claim a Cinderheart Scale—or slay Ignis and bring volcanic obsidian—under Caldera heat.",
         objectives = mapOf(
             0 to "Seek out Hermit Smith Borin at the Caldera Forge Outpost (190, 182).",
-            1 to "Gather 2x Obsidian Shards and 1x Wyvern Scale (or defeat Ignis the Cinder-Tyrant on the NE Magma Ridge).",
+            1 to "Deliver 1x Cinderheart Scale, OR defeat Ignis the Cinder-Tyrant (274, 88) and bring 2x Obsidian Shards.",
             2 to "Present the volcanic trophies to Hermit Smith Borin at his outpost anvil.",
             99 to "Borin acknowledged your mastery of volcanic tempering.",
         ),

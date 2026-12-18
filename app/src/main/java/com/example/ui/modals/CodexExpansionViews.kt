@@ -364,7 +364,7 @@ fun DispatchesCodexView(
     val t = LocalUiTokens.current
     val inspector = LocalInspectorController.current
     val player = viewModel.session.player
-    val received = HEARTH_LETTERS.filter { it.id in player.receivedLetters }
+    val received = WorldRegistry.letters().filter { it.id in player.receivedLetters }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (received.isEmpty()) {

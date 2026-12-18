@@ -145,7 +145,7 @@ fun unlockChronicle(session: GameWorldSession, chronicleId: String) {
     val p = session.player
     if (chronicleId !in p.knownChronicles) {
         p.knownChronicles += chronicleId
-        val entry = WORLD_CHRONICLE_ENTRIES.firstOrNull { it.id == chronicleId }
+        val entry = WorldRegistry.chronicle(chronicleId)
         if (entry != null) {
             spawnFloatingText(session, p.x, p.y - 1.4, "Chronicle Recorded", "#c89b3c", 1.4)
         }
@@ -560,13 +560,13 @@ fun handleEnemyDeath(
             if (p.inventory.none { it.templateId == "tidecaller_nav_seal" }) {
                 addInventoryItem(session, createItemFromTemplate("tidecaller_nav_seal", 1))
                 spawnFloatingText(session, en.x, en.y - 1.4, "Tidecaller Seal!", "#38bdf8", 2.0)
-                setStatus(session, "Recovered the Tidecaller Navigation Seal! Bring it to Harbor Master Orin.")
+                setStatus(session, "Recovered the Tidecaller Navigation Seal! Bring it to Chronicler Orin at Valenford Town Hall.")
             }
         } else if (saga.stage == 4 && en.zoneId == BiomeId.IRONCRAG && (en.eliteId == "elite_grimjaw_golem" || en.isBoss || en.isElite)) {
             if (p.inventory.none { it.templateId == "highland_stone_heart" }) {
                 addInventoryItem(session, createItemFromTemplate("highland_stone_heart", 1))
                 spawnFloatingText(session, en.x, en.y - 1.4, "Highland Stone-Heart!", "#fb923c", 2.0)
-                setStatus(session, "Claimed the Highland Stone-Heart! Bring it to Master Torin at Valenford Smithy.")
+                setStatus(session, "Claimed the Highland Stone-Heart! Bring it to Chronicler Orin at Valenford Town Hall.")
             }
         }
     }
@@ -580,7 +580,7 @@ fun handleEnemyDeath(
         }
         smugglerQ.stage = 2
         spawnFloatingText(session, en.x, en.y - 1.4, "Smuggler Cipher Found!", "#38bdf8", 1.8)
-        setStatus(session, "Captured the Smuggler Beacon Cipher! Return to Harbor Master Orin at Saltreach.")
+        setStatus(session, "Captured the Smuggler Signal Cipher! Return to Tide-Watch Mirella or Mariner Corin on Sunlit Coast.")
     }
 
     val veyraQ = session.quests.firstOrNull { it.id == "veyras_sealed_tomes" }
@@ -2304,7 +2304,7 @@ fun discoverStructureAndChronicle(
             awardFame(session, 8, "discovering ${b.name}")
             sfx.landmark()
         }
-        val chronTitle = chronId?.let { cid -> WORLD_CHRONICLE_ENTRIES.firstOrNull { it.id == cid }?.title }
+        val chronTitle = chronId?.let { cid -> WorldRegistry.chronicle(cid)?.title }
         if (!entered) {
             spawnFloatingText(session, p.x, p.y - 1.45, "Discovered: ${b.name}!", "#fbbf24", 1.9)
             setStatus(
@@ -2352,7 +2352,7 @@ fun enterBuilding(
         spawnFloatingText(session, p.x, p.y - 1.4, enc.title, enc.colorHex, 2.1)
     }
     val chronTitle = if (chronNew) {
-        WORLD_CHRONICLE_ENTRIES.firstOrNull { it.id == b.discoveryChronicleId }?.title
+        b.discoveryChronicleId?.let { WorldRegistry.chronicle(it)?.title }
     } else null
     setStatus(
         session,

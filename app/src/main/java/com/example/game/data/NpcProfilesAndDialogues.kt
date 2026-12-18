@@ -7,7 +7,7 @@ val NPC_PROFILES: Map<String, NpcProfile> = mapOf(
     "npc_crier" to NpcProfile(
         id = "npc_crier",
         title = "Voice of the Plaza",
-        faction = "Valenford Civic Watch",
+        faction = "Valenford Civic Council",
         dispositionNote = "Quick-tongued, observant, always half-listening to caravan gossip.",
         mannerism = "Adjusts his rolled proclamation parchment and scans every approaching traveler.",
         gender = CharacterGender.MALE,
@@ -37,7 +37,7 @@ val NPC_PROFILES: Map<String, NpcProfile> = mapOf(
     "npc_torin" to NpcProfile(
         id = "npc_torin",
         title = "Master of the First Anvil",
-        faction = "Valenford Smiths Guild",
+        faction = "Guild of the First Anvil",
         dispositionNote = "Blunt, proud of honest steel, slow to forget broken bargains.",
         mannerism = "Tests the heft of a soot-darkened hammer against his scarred palm.",
         gender = CharacterGender.MALE,
@@ -62,7 +62,7 @@ val NPC_PROFILES: Map<String, NpcProfile> = mapOf(
     "npc_aldric" to NpcProfile(
         id = "npc_aldric",
         title = "Mayor of Valenford",
-        faction = "Valenford Council",
+        faction = "Valenford Civic Council",
         dispositionNote = "Burdened by dwindling coffers, torn between law and survival.",
         mannerism = "Fingers a heavy brass signet beside stacks of unsealed tax writs.",
         gender = CharacterGender.MALE,
@@ -88,7 +88,7 @@ val NPC_PROFILES: Map<String, NpcProfile> = mapOf(
     "npc_orin_archivist" to NpcProfile(
         id = "npc_orin_archivist",
         title = "Keeper of the Accord",
-        faction = "Valenford Council Archive",
+        faction = "Valenford Civic Council",
         dispositionNote = "Gentle scholar fascinated by maps, charters, and forgotten ruins.",
         mannerism = "Traces inked valley routes along a weathered parchment scroll.",
         gender = CharacterGender.MALE,
@@ -155,7 +155,7 @@ val NPC_PROFILES: Map<String, NpcProfile> = mapOf(
     "npc_lyra" to NpcProfile(
         id = "npc_lyra",
         title = "Captain of the North Gate",
-        faction = "Valenford Border Rangers",
+        faction = "Silverwind Rangers",
         dispositionNote = "Vigilant, crisp, deeply protective of the northern woods.",
         mannerism = "Scans the northern treeline with one gloved hand on her hilt.",
         gender = CharacterGender.FEMALE,
@@ -182,7 +182,7 @@ val NPC_PROFILES: Map<String, NpcProfile> = mapOf(
     "npc_bramwell" to NpcProfile(
         id = "npc_bramwell",
         title = "Master of the Hearthstone",
-        faction = "Valenford Taverners",
+        faction = "Hearthstone Players",
         dispositionNote = "Booming laugh, generous ladle, keeps an ear on every caravan road.",
         mannerism = "Wipes a warm stoneware mug with a flour-dusted linen apron.",
         gender = CharacterGender.MALE,
@@ -283,7 +283,7 @@ val NPC_PROFILES: Map<String, NpcProfile> = mapOf(
     "npc_merrick" to NpcProfile(
         id = "npc_merrick",
         title = "South Gate Watchman",
-        faction = "Valenford Civic Watch",
+        faction = "Valenford Civic Council",
         dispositionNote = "Steady, neighborly sentry who knows every house and highway around town.",
         mannerism = "Rests a gauntleted hand on his iron pommel while greeting passersby.",
         gender = CharacterGender.MALE,
@@ -312,7 +312,7 @@ val NPC_PROFILES: Map<String, NpcProfile> = mapOf(
     "npc_yara_woods" to NpcProfile(
         id = "npc_yara_woods",
         title = "Brookside Outfitter",
-        faction = "Free Trappers",
+        faction = "Silverwind Rangers",
         dispositionNote = "Cheerfully self-reliant woodsman who prefers pines to stone walls.",
         mannerism = "Checks the tension on a bundled snare cord by her campfire.",
         gender = CharacterGender.FEMALE,
@@ -338,7 +338,7 @@ val NPC_PROFILES: Map<String, NpcProfile> = mapOf(
     "npc_kaelen_woods" to NpcProfile(
         id = "npc_kaelen_woods",
         title = "Timberwatch Sentinel",
-        faction = "Valenford Border Rangers",
+        faction = "Silverwind Rangers",
         dispositionNote = "Weather-beaten scout who knows every hollow oak and warren track.",
         mannerism = "Peers out through the watchtower slit toward the northern ridges.",
         gender = CharacterGender.MALE,
@@ -388,7 +388,7 @@ val NPC_PROFILES: Map<String, NpcProfile> = mapOf(
     "npc_durn_ironcrag" to NpcProfile(
         id = "npc_durn_ironcrag",
         title = "Highland Camp Prospector",
-        faction = "Independent Miners",
+        faction = "Ironcrag Miners",
         dispositionNote = "Grit-toothed veteran who stayed behind at the crossroads anvil.",
         mannerism = "Knocks grey rock dust from his leather gloves.",
         gender = CharacterGender.MALE,
@@ -414,7 +414,7 @@ val NPC_PROFILES: Map<String, NpcProfile> = mapOf(
     "npc_corin" to NpcProfile(
         id = "npc_corin",
         title = "Harbor Chandlery Master",
-        faction = "Sunlit Harbor Mariners",
+        faction = "Sunlit Mariners Guild",
         dispositionNote = "Salt-seasoned quartermaster with a keen eye for smugglers.",
         mannerism = "Taps a brass harbor ledger against a coil of hemp line.",
         gender = CharacterGender.MALE,
@@ -440,7 +440,7 @@ val NPC_PROFILES: Map<String, NpcProfile> = mapOf(
     "npc_mirella_coast" to NpcProfile(
         id = "npc_mirella_coast",
         title = "Cliffside Beacon Keeper",
-        faction = "Sunlit Harbor Mariners",
+        faction = "Sunlit Mariners Guild",
         dispositionNote = "Sharp-eyed watcher charting coves, tides, and eastern ruin patrols.",
         mannerism = "Polishes a brass spyglass beside the lighthouse parapet.",
         gender = CharacterGender.FEMALE,
@@ -463,7 +463,7 @@ val NPC_PROFILES: Map<String, NpcProfile> = mapOf(
     "npc_borin" to NpcProfile(
         id = "npc_borin",
         title = "Volcanic Forgemaster",
-        faction = "Old Accord Smiths",
+        faction = "Guild of the First Anvil",
         dispositionNote = "Gruff elder artisan who remembers the caldera before the Sundering.",
         mannerism = "Wipes ash from his white beard with a heat-blackened sleeve.",
         gender = CharacterGender.MALE,
@@ -486,7 +486,7 @@ val NPC_PROFILES: Map<String, NpcProfile> = mapOf(
     "npc_vesper_ruins" to NpcProfile(
         id = "npc_vesper_ruins",
         title = "Watchfire Relic Peddler",
-        faction = "Free Reliquarians",
+        faction = "Free Road Guild",
         dispositionNote = "Wry, unshakeable merchant who camps boldly beside the Ruins gate.",
         mannerism = "Counts obsidian shards with calm, ink-stained fingers.",
         gender = CharacterGender.FEMALE,
@@ -512,7 +512,7 @@ val NPC_PROFILES: Map<String, NpcProfile> = mapOf(
     "npc_veyra_ruins" to NpcProfile(
         id = "npc_veyra_ruins",
         title = "Archivist of the Sealed Wing",
-        faction = "Silverwind Arcanists",
+        faction = "Silverwind Collegium",
         dispositionNote = "Haunted but resolute mage preserving Malakor’s pre-fall chronicles.",
         mannerism = "Holds an obsidian-bound grimoire open over a faint ward rune.",
         gender = CharacterGender.FEMALE,
@@ -661,7 +661,7 @@ val NPC_PROFILES: Map<String, NpcProfile> = mapOf(
     "npc_aurelia_festival" to NpcProfile(
         id = "npc_aurelia_festival",
         title = "Keeper of the Seasonal Pavilion",
-        faction = "Valenford Civic Festival Guild",
+        faction = "Valenford Civic Council",
         dispositionNote = "Radiant, welcoming organizer who dresses the square for every turn of the year.",
         mannerism = "Ties silk seasonal ribbons onto the pavilion posts and checks spiced hampers.",
         gender = CharacterGender.FEMALE,
@@ -689,7 +689,7 @@ val NPC_PROFILES: Map<String, NpcProfile> = mapOf(
     "npc_gareth_arena" to NpcProfile(
         id = "npc_gareth_arena",
         title = "Master of the Proving Grounds",
-        faction = "Valenford Duelists Guild",
+        faction = "Valenford Civic Council",
         dispositionNote = "Booming-voiced pit veteran who tests contenders fairly and keeps healers ringside.",
         mannerism = "Rests a notched steel halberd across his gauntlet and chalks wave tallies.",
         gender = CharacterGender.MALE,
@@ -707,6 +707,64 @@ val NPC_PROFILES: Map<String, NpcProfile> = mapOf(
                 "Defeat waves cleanly, earn Arena Marks, and Arena Healers catch every fall.",
             ),
             night = listOf("Torches burn round the ring whenever challengers seek glory."),
+        ),
+    ),
+    "npc_vex_fence" to NpcProfile(
+        id = "npc_vex_fence",
+        title = "Back-Alley Broker",
+        faction = "The Silkhand Network",
+        dispositionNote = "Velvet-voiced fixer who launders hot merchandise behind The Hearthstone and knows every bribed Watch clerk by name.",
+        mannerism = "Turns a silver coin across gloved knuckles while watching the end of the tavern alley.",
+        gender = CharacterGender.MALE,
+        hairStyle = HairStyle.SWEPT,
+        facialHair = FacialHairStyle.GOATEE,
+        chestArchetype = ItemArchetype.JERKIN,
+        chestMaterial = MaterialId.LEATHER,
+        chestTrim = TrimStyle.AZURE,
+        headArchetype = ItemArchetype.HOOD,
+        headMaterial = MaterialId.LEATHER,
+        headDye = "#1e1b4b",
+        cloakColor = "#1e1b4b",
+        weaponArchetype = ItemArchetype.DAGGER,
+        weaponMaterial = MaterialId.STEEL,
+        ambientBarks = NpcAmbientBarks(
+            day = listOf(
+                "Keep moving until the Watchman passes—then show me what fell off the wagon.",
+                "Clean coin, scrubbed marks, no names on the ledger.",
+            ),
+            night = listOf(
+                "Lanterns make good shadows behind Bramwell's corner.",
+                "Bounty heat on your neck? My clerk at Town Hall takes quiet silver.",
+            ),
+        ),
+    ),
+    "npc_mirek_fence" to NpcProfile(
+        id = "npc_mirek_fence",
+        title = "Smuggler's Cove Quartermaster",
+        faction = "The Silkhand Network",
+        dispositionNote = "Salt-hardened contrabandist who moves hot cargo off Sunlit Coast long before the harbor bell rings.",
+        mannerism = "Checks a waxed manifest against a shuttered red cove lantern.",
+        gender = CharacterGender.MALE,
+        hairStyle = HairStyle.SHORT,
+        facialHair = FacialHairStyle.STUBBLE,
+        chestArchetype = ItemArchetype.JERKIN,
+        chestMaterial = MaterialId.LEATHER,
+        chestTrim = TrimStyle.BRASS,
+        headArchetype = ItemArchetype.CAP,
+        headMaterial = MaterialId.LEATHER,
+        headDye = "#1e1b4b",
+        cloakColor = "#1e1b4b",
+        weaponArchetype = ItemArchetype.SHORTSWORD,
+        weaponMaterial = MaterialId.IRON,
+        ambientBarks = NpcAmbientBarks(
+            day = listOf(
+                "No customs clerks down in Smuggler's Cove—just fair tides and quiet trade.",
+                "Forged Watch Writs and fresh smoke pellets, straight off the skiff.",
+            ),
+            night = listOf(
+                "Keep your lantern shuttered near the cove stones after dark.",
+                "Best cargo lands when the fog hides Tidewatch's beam.",
+            ),
         ),
     ),
 ) + FRONTIER_NPC_PROFILES + MINOR_SITE_NPC_PROFILES + LIVING_WORLD_NPC_PROFILES

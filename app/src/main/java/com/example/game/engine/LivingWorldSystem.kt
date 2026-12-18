@@ -48,7 +48,7 @@ private fun findSafeOverworldPoint(
 }
 
 fun ensureLoreShrinesInSession(session: GameWorldSession) {
-    for (spec in HIDDEN_LORE_SHRINES) {
+    for (spec in WorldRegistry.shrines()) {
         val zone = session.world[spec.biome] ?: continue
         if (zone.nodes.any { it.id == spec.id }) continue
         val (sx, sy) = findSafeOverworldPoint(session, zone, spec.anchorX, spec.anchorY, maxRadius = 20)
@@ -350,7 +350,7 @@ fun interactWithLoreShrine(
     callbacks: SimulationCallbacks? = null,
 ) {
     val p = session.player
-    val spec = HIDDEN_LORE_SHRINES.firstOrNull { it.id == node.id }
+    val spec = WorldRegistry.shrine(node.id)
     val firstDiscovery = node.id !in p.resolvedLoreShrines
     if (firstDiscovery) {
         p.resolvedLoreShrines += node.id

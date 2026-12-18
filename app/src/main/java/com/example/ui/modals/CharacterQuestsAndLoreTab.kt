@@ -69,7 +69,7 @@ fun QuestsAndBountiesTab(
             val sagaDone = mainSaga.stage >= 99
             val actNum = if (sagaDone) 9 else mainSaga.stage.coerceIn(0, 9)
             val actTitle = mainSaga.actLabels[mainSaga.stage] ?: if (sagaDone) "Epilogue: Accord Reforged" else "Speak with Mayor Aldric"
-            val hint = QUEST_LOCATION_HINTS[mainSaga.id]
+            val hint = WorldRegistry.questLocationHint(mainSaga.id)
             val stageWaypoint = if (sagaStarted && !sagaDone) getQuestStageWaypoint(mainSaga) else null
 
             RpgPanelCard(
@@ -190,7 +190,7 @@ fun QuestsAndBountiesTab(
             } else {
                 val sortedSide = activeSideQuests + completedSideQuests
                 sortedSide.forEach { q ->
-                    val hint = QUEST_LOCATION_HINTS[q.id]
+                    val hint = WorldRegistry.questLocationHint(q.id)
                     val wp = if (q.stage in 1..98) getQuestStageWaypoint(q) else null
                     val statusColor = if (q.stage >= 99) RpgColors.EmeraldLight else RpgColors.Gold
                     val statusLabel = if (q.stage >= 99) "Completed" else "Stage ${q.stage}"
@@ -466,11 +466,12 @@ fun LoreAndCompendiumTab(
     var subTab by remember { mutableStateOf(if (uiState.claimableDeedsCount > 0) "deeds" else "chronicles") }
     var deedCatFilter by remember { mutableStateOf<HeroicDeedCategory?>(null) }
 
-    val discoveredChronicles = WORLD_CHRONICLE_ENTRIES.filter { it.id in player.knownChronicles }
-    val knownRumors = RUMOR_ENTRIES.filter { it.id in player.knownRumors }
-    val readBooks = LORE_BOOKS.values.filter { it.id in player.readLoreBooks }
-    val metPeople = NPC_DIRECTORY.filter { it.id in player.metNpcs }
-    val knownRealms = REALM_LORE_ENTRIES.filter { it.id in player.discoveredRealms }
+    val discoveredChronicles = WorldRegistry.chronicles().filter { it.id in player.knownChronicles }
+    val knownRumors = WorldRegistry.rumors().filter { it.id in player.knownRumors }
+    val allBooks = WorldRegistry.books()
+    val readBooks = allBooks.values.filter { it.id in player.readLoreBooks }
+    val metPeople = WorldRegistry.npcDirectory().filter { it.id in player.metNpcs }
+    val knownRealms = WorldRegistry.realms().filter { it.id in player.discoveredRealms }
 
     val subTabs = listOf(
         "mysteries" to "Mysteries (${uiState.solvedMysteriesCount}/${MYSTERY_DEFINITIONS.size})${if (uiState.readyMysteriesCount > 0) " ★" else ""}",
@@ -480,7 +481,7 @@ fun LoreAndCompendiumTab(
         "dispatches" to "Letters (${player.receivedLetters.size})${if (uiState.unreadLettersCount > 0) " •" else ""}",
         "chronicles" to "Chronicles (${1 + discoveredChronicles.size})",
         "deeds" to "Deeds (${uiState.claimedDeeds.size}/${HEROIC_DEEDS.size})${if (uiState.claimableDeedsCount > 0) " ★" else ""}",
-        "books" to "Books (${readBooks.size}/${LORE_BOOKS.size})",
+        "books" to "Books (${readBooks.size}/${allBooks.size})",
         "rumors" to "Rumors (${knownRumors.size})",
         "angler" to "Angler (${player.fishingStats.species.size})",
         "npcs" to "People (${metPeople.size})",

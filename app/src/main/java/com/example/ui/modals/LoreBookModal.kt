@@ -18,7 +18,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.game.data.LORE_BOOKS
+import com.example.game.data.WorldRegistry
 import com.example.game.data.getSkillDisplayName
 import com.example.ui.theme.*
 
@@ -28,7 +28,7 @@ fun LoreBookModal(
     onClose: () -> Unit,
 ) {
     val t = LocalUiTokens.current
-    val book = LORE_BOOKS[bookId ?: "book_valenford_founding"] ?: LORE_BOOKS.values.first()
+    val book = WorldRegistry.book(bookId ?: "book_valenford_founding") ?: WorldRegistry.books().values.first()
     var pageIdx by remember(book.id) { mutableIntStateOf(0) }
     val clampedPage = pageIdx.coerceIn(0, (book.pages.size - 1).coerceAtLeast(0))
 

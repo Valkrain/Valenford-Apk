@@ -149,14 +149,14 @@ val FRONTIER_LORE_BOOKS: Map<String, LoreBookEntry> = mapOf(
         insightSkill = SkillId.ARCHERY,
         pages = listOf(
             "14th of Leaf-Fall: Wolf packs driven south from the Hollowroot ravine no longer flee torchlight. Trackers spotted moss-grown iron portcullises deep inside the warren—relics of the Old Accord ranger caches.",
-            "21st of Leaf-Fall: Fletcher Rowan tested yew-shaft venom arrows along the northern creek. Remind all recruits: hold your bow draw until the golden Sweet-Spot glint before releasing, and never march into the warren without checking the east and west wall alcoves.",
+            "21st of Leaf-Fall: Fletcher Oswin tested yew-shaft venom arrows along the northern creek. Remind all recruits: hold your bow draw until the golden Sweet-Spot glint before releasing, and never march into the warren without checking the east and west wall alcoves.",
         ),
     ),
     "book_hollowroot_field_notes" to LoreBookEntry(
         id = "book_hollowroot_field_notes",
         title = "Field Notes on the Hollowroot Warren",
         subtitle = "Pinned Survey Folio",
-        author = "Fletcher Rowan",
+        author = "Fletcher Oswin",
         location = "Timberwatch Ranger Tower",
         unlocksRumorId = "woods_shrine_choice",
         insightSkill = SkillId.SURVIVAL,
@@ -376,7 +376,7 @@ val FRONTIER_NPC_PROFILES: Map<String, NpcProfile> = mapOf(
     "npc_halia_harbor" to NpcProfile(
         id = "npc_halia_harbor",
         title = "Harbor Provisioner & Apothecary",
-        faction = "Sunlit Harbor Guild",
+        faction = "Sunlit Mariners Guild",
         dispositionNote = "Warm, salt-savvy quartermaster who brews sea-mist salves and hot fish chowder.",
         mannerism = "Stirs a copper pot of saffron bisque while tallying harbor barrels.",
         gender = CharacterGender.FEMALE,
@@ -397,7 +397,7 @@ val FRONTIER_NPC_PROFILES: Map<String, NpcProfile> = mapOf(
     "npc_orla_ironcrag" to NpcProfile(
         id = "npc_orla_ironcrag",
         title = "Highland Garrison Quartermaster",
-        faction = "Ironcrag Watch",
+        faction = "Ironcrag Miners",
         dispositionNote = "No-nonsense veteran smith-soldier keeping the Eastern Watchtower armed and supplied.",
         mannerism = "Tests the balance of a heavy steel warhammer against her gauntlet.",
         gender = CharacterGender.FEMALE,
@@ -423,7 +423,7 @@ val FRONTIER_NPC_PROFILES: Map<String, NpcProfile> = mapOf(
     "npc_talia_caldera" to NpcProfile(
         id = "npc_talia_caldera",
         title = "Volcanic Blade-Oil Alchemist",
-        faction = "Caldera Forge Circle",
+        faction = "Guild of the First Anvil",
         dispositionNote = "Intense, inventive alchemist distilling frost-wards and ember-oils beside Borin's anvil.",
         mannerism = "Swirls a glowing vial of azure Rime Oil over the stone distillation rack.",
         gender = CharacterGender.FEMALE,
@@ -539,19 +539,19 @@ fun buildFrontierNpcDialogueTree(
         "npc_rowan_timberwatch" -> mapOf(
             "root" to DialogueNode(
                 id = "root",
-                speaker = "Fletcher Rowan",
+                speaker = "Fletcher Oswin",
                 text = "${weatherLine}${civicAck}Welcome to Timberwatch Ranger Tower, $charName. Kaelen watches the northern trails while I keep our fletching bench, stew hearth, and bunk cot ready for any scout braving Whispering Woods.",
                 choices = listOf(
                     DialogueChoice("What awaits inside Hollowroot Warren?", nextNodeId = "warren_tips", effect = DialogueEffect(unlockRumorId = "timberwatch_hollowroot")),
                     DialogueChoice("Tell me about the tower's working stations.", nextNodeId = "hub_tour"),
                     DialogueChoice("How do I get the most out of bows and spears?", nextNodeId = "martial_tips"),
                 ) + shelterEveningChoices("tavern_crown_and_bones") + listOf(
-                    DialogueChoice("Safe watch, Rowan."),
+                    DialogueChoice("Safe watch, Oswin."),
                 ),
             ),
             "warren_tips" to DialogueNode(
                 id = "warren_tips",
-                speaker = "Fletcher Rowan",
+                speaker = "Fletcher Oswin",
                 text = "Hollowroot Warren's been expanded by the old Accord tunnels: pull the West Lever and step on the East Pressure Rune to raise the northern Boss Vault gate! Watch for timed floor spikes in the wing passages, and strike the cracked eastern stone wall—there's a hidden smuggler alcove behind it. Once the Elderroot Alpha falls, the Inner Sanctum behind its lair will unseal!",
                 choices = listOf(
                     DialogueChoice("Pin Hollowroot Warren on my Atlas.", nextNodeId = "root", effect = DialogueEffect(pinWaypoint = CustomWaypoint(BiomeId.WOODS, 96.0, 128.0, "Hollowroot Warren"))),
@@ -560,18 +560,18 @@ fun buildFrontierNpcDialogueTree(
             ),
             "hub_tour" to DialogueNode(
                 id = "hub_tour",
-                speaker = "Fletcher Rowan",
+                speaker = "Fletcher Oswin",
                 text = "Feel free to use everything here: my Fletching Bench crafts special arrows and leather gear (+15% XP), the Ranger Hearth cooks hot rations, the Rain Barrel refills hydration, and the Ranger Bunk Cot lets you rest right here without hiking back to Valenford. Read our Patrol Log and Field Notes on the shelves too!",
-                choices = listOf(DialogueChoice("Appreciated, Rowan.", nextNodeId = "root")),
+                choices = listOf(DialogueChoice("Appreciated, Oswin.", nextNodeId = "root")),
             ),
             "martial_tips" to DialogueNode(
                 id = "martial_tips",
-                speaker = "Fletcher Rowan",
+                speaker = "Fletcher Oswin",
                 text = "Hold Strike with a bow until the golden Sweet-Spot bar shines—that weak-spot release punches straight through armor! And if you find the Elderroot Spear hidden in the Warren's Inner Sanctum, its Skewer technique pierces whole packs in a line.",
                 choices = listOf(DialogueChoice("Good advice.", nextNodeId = "root")),
             ),
         ) + shelterEveningNodes(
-            speaker = "Fletcher Rowan",
+            speaker = "Fletcher Oswin",
             flavorStay = "Our dry cedar bunks and hot venison broth are ready beside the arrow-hearth.",
             flavorSong = "My scouts still whistle Minstrel Barden's Border Ranger Ballad while stringing yew bows!",
         )

@@ -628,7 +628,7 @@ private fun buildNewValenfordNpcTree(
             return mapOf(
                 "root" to DialogueNode(
                     id = "root",
-                    speaker = "Vex \"Silkhand\" Corvus",
+                    speaker = "Vex \"Silkhand\" Locke",
                     text = "${atmos}Keep your voice low, $charName. Honest merchants won't touch hot goods marked STOLEN—but my shadow ledger buys every lifted pouch, scrubs ownership marks clean, and keeps Watch clerks looking the other way.",
                     choices = listOf(
                         DialogueChoice("How do stolen goods, laundering & Watch bribes work?", nextNodeId = "vex_rules"),
@@ -638,13 +638,13 @@ private fun buildNewValenfordNpcTree(
                 ),
                 "vex_rules" to DialogueNode(
                     id = "vex_rules",
-                    speaker = "Vex \"Silkhand\" Corvus",
+                    speaker = "Vex \"Silkhand\" Locke",
                     text = "Open my Shadow Market tab to sell STOLEN goods outright, or pay a small laundering fee to wipe the stolen mark clean so you can keep or resell them anywhere. If Watchman Merrick has a bounty on your head, use my Bribe Watch Ledger button—cheaper than paying the Watch, and you keep every stolen treasure in your pack.",
                     choices = listOf(DialogueChoice("Back.", nextNodeId = "root"), DialogueChoice("Good to know, Vex.")),
                 ),
                 "vex_tips" to DialogueNode(
                     id = "vex_tips",
-                    speaker = "Vex \"Silkhand\" Corvus",
+                    speaker = "Vex \"Silkhand\" Locke",
                     text = "Toggle Sneak before approaching a mark—dusk, night, and light shadow-cloth keep your Stealth Eye closed while heavy plate clanks loud. Strike from stealth for a guaranteed Ambush Crit, lift rich targets via the Cutpurse timing sweep, and always keep Shadow Smoke Pellets on hand to vanish mid-fight!",
                     choices = listOf(DialogueChoice("Back.", nextNodeId = "root"), DialogueChoice("See you in the dark.")),
                 ),
@@ -848,7 +848,7 @@ fun resolveExpandedDialogueTree(
                     extraNodes["stones_offer"] = DialogueNode(
                         id = "stones_offer",
                         speaker = "Chronicler Orin",
-                        text = "Desperately! Attune at least 4 glowing Waystones across the six realms and study 3 Bookshelves or Lecterns in Valenford's halls and cottages, then bring me your field surveys.",
+                        text = "Desperately! Attune at least 4 glowing Waystones across the six realms and study 3 Lore Bookshelves or Lecterns anywhere across the realms, then bring me your field surveys.",
                         choices = listOf(
                             DialogueChoice("Accept \"Echoes of the Six Waystones\"", nextNodeId = "root", effect = DialogueEffect(questId = "chronicle_of_stones", setQuestStage = 1)),
                             DialogueChoice("Later, Orin.", nextNodeId = "root"),
@@ -875,7 +875,7 @@ fun resolveExpandedDialogueTree(
                         extraNodes["stones_done"] = DialogueNode(
                             id = "stones_done",
                             speaker = "Chronicler Orin",
-                            text = "Four Waystones attuned and Valenford's archives catalogued! Take 240 gold and four Waystone Aether-Charges—may your leaps across the valley always land true.",
+                            text = "Four Waystones attuned and three realm volumes catalogued! Take 240 gold and four Waystone Aether-Charges—may your leaps across the valley always land true.",
                             choices = listOf(DialogueChoice("Happy to chart the realm.")),
                         )
                     } else {
@@ -886,7 +886,7 @@ fun resolveExpandedDialogueTree(
                         extraNodes["stones_prog"] = DialogueNode(
                             id = "stones_prog",
                             speaker = "Chronicler Orin",
-                            text = "You've attuned $wsDone of 4 Waystones and read $booksDone of 3 Valenford bookshelves or lecterns. Check the Smithy, Sanctuary, Apothecary, Tavern, Fenna's Cottage, and Barnaby's Shack for readable volumes!",
+                            text = "You've attuned $wsDone of 4 Waystones and read $booksDone of 3 Lore Bookshelves or Lecterns. Check Town Hall, the Smithy, Sanctuary, Apothecary, Tavern, Fenna's Cottage, Barnaby's Shack, or any frontier outpost!",
                             choices = listOf(DialogueChoice("Back.", nextNodeId = "root")),
                         )
                     }
@@ -1150,7 +1150,7 @@ fun resolveExpandedDialogueTree(
                     extraNodes["vigil_offer"] = DialogueNode(
                         id = "vigil_offer",
                         speaker = "Healer Elara",
-                        text = "Bless you for asking! Carry these two flasks of Consecrated Vigil Oil—first to Wandering Healer Talia along Valenford's western road (102, 186), then north to Wandering Healer Galen in Whispering Woods (180, 228). Their ward-staves dim fast on stormy nights.",
+                        text = "Bless you for asking! Carry these two flasks of Consecrated Vigil Oil—first to Wandering Healer Linnea along Valenford's western road (102, 186), then north to Wandering Healer Galen in Whispering Woods (180, 228). Their ward-staves dim fast on stormy nights.",
                         choices = listOf(
                             DialogueChoice(
                                 label = "Accept \"Lanterns Against the Dusk\"",
@@ -1159,7 +1159,7 @@ fun resolveExpandedDialogueTree(
                                     questId = "sanctuary_vigil",
                                     setQuestStage = 1,
                                     giveItem = ItemQuantity("consecrated_oil", 2),
-                                    pinWaypoint = CustomWaypoint(BiomeId.VALENFORD, 102.0, 186.0, "Wandering Healer Talia"),
+                                    pinWaypoint = CustomWaypoint(BiomeId.VALENFORD, 102.0, 186.0, "Wandering Healer Linnea"),
                                 ),
                             ),
                             DialogueChoice("Perhaps later, Elara.", nextNodeId = "root"),
@@ -1168,7 +1168,7 @@ fun resolveExpandedDialogueTree(
                 }
                 3 -> {
                     extraChoices += DialogueChoice(
-                        label = "[Side Quest] \"Both Talia and Galen received the Consecrated Vigil Oil!\"",
+                        label = "[Side Quest] \"Both Linnea and Galen received the Consecrated Vigil Oil!\"",
                         nextNodeId = "vigil_done",
                         effect = DialogueEffect(
                             questId = "sanctuary_vigil",
@@ -1233,7 +1233,7 @@ fun resolveExpandedDialogueTree(
                 )
                 extraNodes["talia_oil"] = DialogueNode(
                     id = "talia_oil",
-                    speaker = "Wandering Healer Talia",
+                    speaker = "Wandering Healer Linnea",
                     text = "Ah, fresh consecrated oil from Elara! My road lantern already glows twice as warm. Carry the second flask north into Whispering Woods to Wandering Healer Galen (180, 228)!",
                     choices = listOf(DialogueChoice("North to Galen next.")),
                 )
@@ -1640,17 +1640,41 @@ fun resolveExpandedDialogueTree(
                     choices = listOf(DialogueChoice("North to Ashen Caldera.")),
                 )
             }
+            if (sagaStage == 6) {
+                extraChoices += DialogueChoice(
+                    label = "[Main Saga · Act VI] Pledge the Reforged Accord to the Frontier Charter (Chief Vane & Freebooters)",
+                    nextNodeId = "saga_act6_frontier_vane",
+                    requiresItem = ItemQuantity("reforged_anvil_core", 1),
+                    effect = DialogueEffect(
+                        questId = "main_accord_saga",
+                        setQuestStage = 7,
+                        branchChoice = "frontier_charter",
+                        giveGold = 380,
+                        giveFame = 70,
+                        giveReputation = -5,
+                        giveItem = ItemQuantity("waystone_charge", 3),
+                        pinWaypoint = CustomWaypoint(BiomeId.RUINS, 92.0, 282.0, "Act VII: Scholar Veyra (Ruins)"),
+                    ),
+                )
+                extraNodes["saga_act6_frontier_vane"] = DialogueNode(
+                    id = "saga_act6_frontier_vane",
+                    speaker = "Chief Vane",
+                    text = "Now THAT'S a council worth sitting on—freebooters, prospectors, and frontier steel with a real seat at the First Anvil! My scouts clear the highland roads for you from here out. Take 380 gold and three Waystone Charges—march south to Scholar Veyra in the Haunted Ruins (92, 282)!",
+                    choices = listOf(DialogueChoice("The frontier stands together!")),
+                )
+            }
         }
 
         "npc_borin" -> {
             val qBorin = qMap["borins_obsidian_temper"]
+            val hasIgnis = "elite_ignis_wyvern" in ctx.defeatedElites
             when (qBorin?.stage ?: 0) {
                 0 -> {
                     extraChoices += DialogueChoice("[Side Quest] \"Master Torin says you still temper volcanic blades here.\"", nextNodeId = "borin_q_offer")
                     extraNodes["borin_q_offer"] = DialogueNode(
                         id = "borin_q_offer",
                         speaker = "Hermit Smith Borin",
-                        text = "Torin still remembers his old master, eh? Prove you can stand Caldera heat: gather 2x Obsidian Shards and 1x Wyvern Scale from the magma ridges (or slay Ignis at 274, 88), and I'll share my volcanic tempering secrets!",
+                        text = "Torin still remembers his old master, eh? Prove you can stand Caldera heat: bring me 1x Cinderheart Scale from the ash wyverns—or fell Ignis on the NE Magma Ridge (274, 88) and bring 2x Obsidian Shards—and I'll share my volcanic tempering secrets!",
                         choices = listOf(
                             DialogueChoice(
                                 label = "Accept \"Trial of the Volcanic Anvil\"",
@@ -1666,15 +1690,32 @@ fun resolveExpandedDialogueTree(
                     )
                 }
                 1 -> {
+                    if (hasIgnis) {
+                        extraChoices += DialogueChoice(
+                            label = "[Side Quest] Present 2x Obsidian Shards (Ignis Slain!)",
+                            nextNodeId = "borin_q_done",
+                            requiresItem = ItemQuantity("obsidian_shard", 2),
+                            effect = DialogueEffect(
+                                questId = "borins_obsidian_temper",
+                                setQuestStage = 99,
+                                completeQuest = true,
+                                takeItem = ItemQuantity("obsidian_shard", 2),
+                                giveGold = 320,
+                                giveFame = 75,
+                                giveItem = ItemQuantity("caldera_cinder_chili", 2),
+                                giveSkillXp = SkillId.BLACKSMITHING to 4.5,
+                            ),
+                        )
+                    }
                     extraChoices += DialogueChoice(
-                        label = "[Side Quest] Present 2x Obsidian Shards to Borin",
+                        label = "[Side Quest] Present 1x Cinderheart Scale to Borin",
                         nextNodeId = "borin_q_done",
-                        requiresItem = ItemQuantity("obsidian_shard", 2),
+                        requiresItem = ItemQuantity("wyvern_scale", 1),
                         effect = DialogueEffect(
                             questId = "borins_obsidian_temper",
                             setQuestStage = 99,
                             completeQuest = true,
-                            takeItem = ItemQuantity("obsidian_shard", 2),
+                            takeItem = ItemQuantity("wyvern_scale", 1),
                             giveGold = 320,
                             giveFame = 65,
                             giveItem = ItemQuantity("caldera_cinder_chili", 2),
@@ -1684,7 +1725,7 @@ fun resolveExpandedDialogueTree(
                     extraNodes["borin_q_done"] = DialogueNode(
                         id = "borin_q_done",
                         speaker = "Hermit Smith Borin",
-                        text = "Clean volcanic glass without a hairline crack! You've got forge-sense to match Torin in his prime. Take 320 gold and two bowls of Caldera Cinder Chili—and swing my outpost anvil anytime!",
+                        text = "True volcanic temper without a hairline crack! You've got forge-sense to match Torin in his prime. Take 320 gold and two bowls of Caldera Cinder Chili—and swing my outpost anvil anytime!",
                         choices = listOf(DialogueChoice("An honor, Master Borin.")),
                     )
                 }

@@ -100,7 +100,7 @@ val RUMOR_ENTRIES: List<RumorEntry> = listOf(
         title = "Living Off the Land & Well-Kept Bonus",
         category = RumorCategory.TRADE_CRAFT,
         region = BiomeId.VALENFORD,
-        sourceHint = "Ask Herald Rowan, Trapper Yara, or Wandering Healer Talia",
+        sourceHint = "Ask Herald Rowan, Trapper Yara, or Wandering Healer Linnea",
         text = "Drink near any brook, river, or freshwater spring in any realm for free water (north Silverwind River on the Coast is fresh too). Open Field Craft anywhere for tailoring, potions, lures, and campfire smelting, and visit outdoor anvils and frontier peddlers across the wilds.",
     ),
     RumorEntry(
@@ -193,11 +193,11 @@ val RUMOR_ENTRIES: List<RumorEntry> = listOf(
     ),
     RumorEntry(
         id = "valenford_camp_homestead",
-        title = "Southeast Plot: From Camp to Grand Manor",
+        title = "Homestead Land Deeds & Frontier Estates",
         category = RumorCategory.TRADE_CRAFT,
         region = BiomeId.VALENFORD,
-        sourceHint = "Inspect the Southeast Homestead Plot beside The Hearthstone Tavern",
-        text = "East of Hearthstone Tavern sits an open civic plot you can claim for just 60 gold—or craft with Oak Timber, Cured Hide, and Copper Ingots—to pitch a customizable Wayfarer Camp and eventually build a full multi-wing Valenford Manor.",
+        sourceHint = "Speak with Mayor Aldric in Town Hall or check Field Craft (Tinkering 25+)",
+        text = "Acquire a sealed Homestead Land Deed—purchased for 100,000g+ from Mayor Aldric in Town Hall or Field-Crafted at Tinkering 25+ from bulk timber, steel, hides, coal, and jade—and use it outdoors to claim a private 9×9 plot anywhere outside the 9 formal settlement exclusion zones.",
     ),
 ) + MINOR_SITE_RUMORS + HIDDEN_SPELL_RUMORS.map { r ->
     RumorEntry(
@@ -256,7 +256,7 @@ val WORLD_CHRONICLE_ENTRIES: List<StoryChronicleEntry> = listOf(
         region = BiomeId.RUINS,
         excerpt = "Valenford’s foremost mage sought an edge against death—and left the southern citadel in bone and shadow.",
         paragraphs = listOf(
-            "Arch-Arcanist Malakor once sat beside Mayor Aldric’s father on the civic council. Fearing the valley’s wards were fading, he descended into the Pale Crown Catacombs seeking pre-Accord sorcery that could preserve life indefinitely.",
+            "Arch-Arcanist Malakor once sat beside Aldric II—Mayor Aldric III's father, grandson of Bursar Aldric I \"the Elder\"—on the civic council. Fearing the valley’s wards were fading, he descended into the Pale Crown Catacombs seeking pre-Accord sorcery that could preserve life indefinitely.",
             "Instead, the Pale Crown hollowed his humanity. When his apprentices tried to seal the scriptorium above him, Malakor’s risen knights overran the southern citadel—turning a thriving garrison town into the Haunted Ruins. Only Scholar Veyra still lingers inside the barricaded Scriptorium to record what remains.",
         ),
     ),

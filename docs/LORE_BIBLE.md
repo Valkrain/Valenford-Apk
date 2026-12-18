@@ -14,8 +14,8 @@
   2. **Year 24–94 (`chronicle_sunken_mint`, `book_town_toll_ledger`):** Spring meltwaters collapsed the old stone river-bridge across Silverwind Brook, sinking four ironbound mint coffers and the bronze Bridge-Toll Bell downstream toward Westfield bend.
   3. **63 Years Past (`chronicle_sunken_storm_log`):** The Great Squall wrecked three merchant barques off Sunlit Coast after crews ignored scarlet tide-lanterns, scattering copper chests, astrolabes, and tackle across the outer reef.
   4. **The Ember Years · 42 Years Past (`chronicle_caldera` — Chapter II: *The Sundering of Ashen Caldera*):** Greedy guild miners pierced living magma beneath the northern peaks; ash choked the sky for seven days, waking stone golems and ember-scaled drakes. Only **Hermit Smith Borin** (Torin's old mentor) stayed at the volcanic vents.
-  5. **19 Years Past (`chronicle_sunken_abyss`):** Tidewatcher's Abyssal Warning cautions against ringing drowned ship-bells and haunted sea-relies hauled from deep ruins waters.
-  6. **The Fracture · 14 Years Past (`chronicle_malakor` — Chapter III: *Malakor and the Pale Crown*):** Arch-Arcanist **Malakor** (once sitting on the civic council beside Mayor Aldric's father) descended into the Pale Crown Catacombs seeking pre-Accord sorcery to sustain the valley's fading wards and defy death. The **Pale Crown** hollowed his humanity, binding guard captain **Lord Marshal Vaelor** and turning the southern garrison town into the Haunted Ruins. Only **Scholar Veyra** still holds the barricaded Scriptorium.
+  5. **19 Years Past (`chronicle_sunken_abyss`):** Tidewatcher's Abyssal Warning cautions against ringing drowned ship-bells and haunted sea-relics hauled from deep ruins waters.
+  6. **The Fracture · 14 Years Past (`chronicle_malakor` — Chapter III: *Malakor and the Pale Crown*):** Arch-Arcanist **Malakor** (once sitting on the civic council beside **Aldric II**, father of Mayor **Aldric III** and grandson of Bursar **Aldric I "the Elder"**) descended into the Pale Crown Catacombs seeking pre-Accord sorcery to sustain the valley's fading wards and defy death. The **Pale Crown** hollowed his humanity, binding guard captain **Lord Marshal Vaelor** and turning the southern garrison town into the Haunted Ruins. Only **Scholar Veyra** still holds the barricaded Scriptorium.
   7. **Recent Months (`chronicle_blight` — Chapter IV: *Shadows Over Whispering Woods*):** Dark sap bleeds from northern oaks along root-lines carrying foul residue from the Ruins up toward the Ancient Grove Shrine. Wolves howl at midday.
   8. **This Turn of the Season (`chronicle_ironcrag` — Chapter V: *Chief Vane's Highland Toll*):** Former quartermaster **Vane** broke away with half the eastern wagon escort after Mayor Aldric raised tariffs and guards failed to return from the south. He holds Torin's Dwarven Ember-Coal hostage at Ironcrag Stockade.
   9. **Today · Day 1 (`chronicle_crossroads` — Chapter VI: *Strangers at the Square*):** All three immediate crises converge as the player arrives in Valenford Square.
@@ -55,46 +55,24 @@ Key product and worldbuilding decisions established across our conversation hist
 
 ## 3. Factions, Guilds & Civic Reputation Ranks
 
-### Every Faction String Defined Across Project Files
+### Consolidated Canonical Factions (14 Total)
 
-| Faction Name | Source File | Known Members / Representatives |
+| Faction Name | Source File(s) | Known Members / Representatives |
 |---|---|---|
-| `Valenford Council` | `NpcProfilesAndDialogues.kt` | Mayor Aldric |
-| `Valenford Council Archive` | `NpcProfilesAndDialogues.kt` | Chronicler Orin |
-| `Valenford Civic Watch` | `NpcProfilesAndDialogues.kt` | Herald Rowan, Watchman Merrick |
-| `Valenford Smiths Guild` | `NpcProfilesAndDialogues.kt` | Master Torin |
+| `Order of Light` | `NpcProfilesAndDialogues.kt`, `DungeonAndFrontierData.kt`, `MinorSitesData.kt`, `LivingWorldData.kt` | Healer Elara, Warden-Paladin Cassian, Scout-Initiate Pell, Pilgrim Mireth, Wandering Healers Linnea, Galen, Dain, Bram, Lyssa, Soren |
+| `Valenford Civic Council` | `NpcProfilesAndDialogues.kt`, `MinorSitesData.kt` | Mayor Aldric, Chronicler Orin, Herald Rowan, Watchman Merrick, Steward Aurelia, Arena Master Gareth, Old Shepherd Tomas |
+| `Silverwind Rangers` | `NpcProfilesAndDialogues.kt`, `DungeonAndFrontierData.kt`, `MinorSitesData.kt` | Captain Lyra, Watch-Scout Kaelen, Fletcher Oswin, Trapper Yara, Old Woodsman Garret, Ash-Scout Veylan |
+| `Sunlit Mariners Guild` | `NpcProfilesAndDialogues.kt`, `DungeonAndFrontierData.kt`, `MinorSitesData.kt` | Mariner Corin, Tide-Watch Mirella, Quartermaster Halia, Fisherwoman Maris |
+| `Free Road Guild` | `NpcProfilesAndDialogues.kt`, `LivingWorldData.kt` | Merchant Varik, Relic Peddler Vesper, Bounty-Tracker Kael, Pathfinder Sera |
+| `Guild of the First Anvil` | `NpcProfilesAndDialogues.kt`, `DungeonAndFrontierData.kt` | Master Torin, Hermit Smith Borin, Ember-Alchemist Talia |
+| `Ironcrag Miners` | `NpcProfilesAndDialogues.kt`, `DungeonAndFrontierData.kt`, `MinorSitesData.kt` | Prospector Durn, Quartermaster Orla, Retired Assayer Halvard |
+| `Hearthstone Players` | `NpcProfilesAndDialogues.kt`, `LivingWorldData.kt` | Innkeeper Bramwell, Minstrel Barden, Bard Corvus |
+| `Silverwind Collegium` | `NpcProfilesAndDialogues.kt`, `LivingWorldData.kt` | Scholar Veyra, Scholar Lyris |
+| `The Silkhand Network` | `NpcProfilesAndDialogues.kt` | Vex "Silkhand" Locke, Quartermaster Mirek |
 | `Apothecary Guild` | `NpcProfilesAndDialogues.kt` | Alchemist Mira |
-| `Order of Light` | `NpcProfilesAndDialogues.kt`, `DungeonAndFrontierData.kt` | Healer Elara, Warden-Paladin Cassian, Wandering Healers Talia, Galen, Dain, Bram, Lyssa, Soren |
-| `Order of Light Scouts` | `MinorSitesData.kt` | Scout-Initiate Pell |
-| `Order of the Dawn Hearth` | `LivingWorldData.kt` | Pilgrim Mireth |
-| `Valenford Border Rangers` | `NpcProfilesAndDialogues.kt` | Captain Lyra, Watch-Scout Kaelen |
-| `Silverwind Rangers` | `DungeonAndFrontierData.kt` | Fletcher Rowan |
-| `Valenford Taverners` | `NpcProfilesAndDialogues.kt` | Innkeeper Bramwell |
-| `Hearthstone Players` | `NpcProfilesAndDialogues.kt` | Minstrel Barden |
 | `Leather & Loom Guild` | `NpcProfilesAndDialogues.kt` | Fenna the Tanner |
 | `Brookside Anglers` | `NpcProfilesAndDialogues.kt` | Old Barnaby |
-| `Valenford Civic Festival Guild` | `NpcProfilesAndDialogues.kt` | Steward Aurelia |
-| `Valenford Duelists Guild` | `NpcProfilesAndDialogues.kt` | Arena Master Gareth |
-| `Free Trappers` | `NpcProfilesAndDialogues.kt` | Trapper Yara |
-| `Free Foresters` | `MinorSitesData.kt` | Old Woodsman Garret |
-| `Valenford Freeholders` | `MinorSitesData.kt` | Old Shepherd Tomas |
-| `Valenford Pathfinders` | `MinorSitesData.kt` | Ash-Scout Veylan |
 | `Ironcrag Freebooters` | `NpcProfilesAndDialogues.kt` | Chief Vane |
-| `Ironcrag Watch` | `DungeonAndFrontierData.kt` | Quartermaster Orla |
-| `Ironcrag Miners` | `MinorSitesData.kt` | Retired Assayer Halvard |
-| `Independent Miners` | `NpcProfilesAndDialogues.kt` | Prospector Durn |
-| `Sunlit Harbor Mariners` | `NpcProfilesAndDialogues.kt` | Mariner Corin, Tide-Watch Mirella |
-| `Sunlit Harbor Guild` | `DungeonAndFrontierData.kt` | Quartermaster Halia |
-| `Sunlit Coast Mariners` | `MinorSitesData.kt` | Fisherwoman Maris |
-| `Old Accord Smiths` | `NpcProfilesAndDialogues.kt` | Hermit Smith Borin |
-| `Caldera Forge Circle` | `DungeonAndFrontierData.kt` | Ember-Alchemist Talia |
-| `Free Reliquarians` | `NpcProfilesAndDialogues.kt` | Relic Peddler Vesper |
-| `Silverwind Arcanists` | `NpcProfilesAndDialogues.kt` | Scholar Veyra |
-| `Silverwind Collegium` | `LivingWorldData.kt` | Scholar Lyris |
-| `Free Road Guild` | `LivingWorldData.kt` | Merchant Varik |
-| `Highroad Troubadours` | `LivingWorldData.kt` | Bard Corvus |
-| `Frontier Bounty Guild` | `LivingWorldData.kt` | Bounty-Tracker Kael |
-| `Independent Pathfinder` | `LivingWorldData.kt` | Pathfinder Sera |
 
 ### Civic Reputation Tiers (`getCivicReputationPerks` in `SkillsAndStats.kt`)
 
@@ -111,7 +89,7 @@ Key product and worldbuilding decisions established across our conversation hist
 ### Act VI Main-Saga Pledge Factions (`main_accord_saga`)
 - **Guild Compact** (`guild_compact`) — Pledged to Master Torin or Mayor Aldric.
 - **Arcane Covenant** (`arcane_covenant`) — Pledged to Alchemist Mira.
-- **Frontier Charter** (`frontier_charter`) — Pledged to Captain Lyra. *(Note: Quest objective text also mentions Chief Vane, though only Lyra's dialogue sets `frontier_charter`.)*
+- **Frontier Charter** (`frontier_charter`) — Pledged to Captain Lyra (340g, +70 Fame) or Chief Vane (380g, +70 Fame, -5 Rep).
 
 ---
 
@@ -121,52 +99,52 @@ Key product and worldbuilding decisions established across our conversation hist
 
 | NPC ID | Name | Role / Title | Faction | Location | Disposition & Mannerism |
 |---|---|---|---|---|---|
-| `npc_torin` | Master Torin | Master of the First Anvil (`BLACKSMITH`) | Valenford Smiths Guild | Guild Smithy (interior) | Blunt, proud of honest steel, slow to forget broken bargains; tests soot-darkened hammer against scarred palm. |
-| `npc_aldric` | Mayor Aldric | Mayor of Valenford (`MAYOR`) | Valenford Council | Town Hall & Armory (interior) | Burdened by dwindling coffers; fingers brass signet beside unsealed tax writs. |
-| `npc_orin_archivist` | Chronicler Orin | Keeper of the Accord (`SCHOLAR`) | Valenford Council Archive | Town Hall & Armory (interior) | Gentle scholar fascinated by maps, charters, and ruins; traces inked valley routes. |
+| `npc_torin` | Master Torin | Master of the First Anvil (`BLACKSMITH`) | Guild of the First Anvil | Guild Smithy (interior) | Blunt, proud of honest steel, slow to forget broken bargains; tests soot-darkened hammer against scarred palm. |
+| `npc_aldric` | Mayor Aldric | Mayor of Valenford (`MAYOR`) | Valenford Civic Council | Town Hall & Armory (interior) | Burdened by dwindling coffers; fingers brass signet beside unsealed tax writs (Aldric III lineage). |
+| `npc_orin_archivist` | Chronicler Orin | Keeper of the Accord (`SCHOLAR`) | Valenford Civic Council | Town Hall & Armory (interior) | Gentle scholar fascinated by maps, charters, and ruins; traces inked valley routes. |
 | `npc_mira` | Alchemist Mira | Mistress of Tinctures (`ALCHEMIST`) | Apothecary Guild | Mira's Apothecary (interior) | Silky-voiced pragmatist prizing secrets above council etiquette; swirls violet vial. |
 | `npc_healer_town` | Healer Elara | Keeper of the Sanctuary (`HEALER`) | Order of Light | Sanctuary of Light (interior) | Calm, steadfast beside the Sanctuary font with a silvered oak staff. |
-| `npc_bramwell` | Innkeeper Bramwell | Master of the Hearthstone (`INNKEEPER`) | Valenford Taverners | The Hearthstone Tavern (interior) | Booming laugh, generous ladle, keeps ear on every caravan road. |
+| `npc_bramwell` | Innkeeper Bramwell | Master of the Hearthstone (`INNKEEPER`) | Hearthstone Players | The Hearthstone Tavern (interior) | Booming laugh, generous ladle, keeps ear on every caravan road. |
 | `npc_barden_minstrel` | Minstrel Barden | Hearthstone Balladeer (`MINSTREL`) | Hearthstone Players | The Hearthstone Tavern (interior) | Quick-witted lute player turning deeds and Crown & Bones upsets into song. |
 | `npc_fenna` | Fenna the Tanner | Valenford Master Tanner (`ARTISAN`) | Leather & Loom Guild | Fenna's Leather & Loom (interior) | Brisk perfectionist valuing durable stitching over ornament. |
 | `npc_barnaby` | Old Barnaby | Silverwind Veteran Angler (`ANGLER`) | Brookside Anglers | Old Barnaby's Angler Shack (interior) | Weathered storyteller who knows every eddy from brook to reef. |
-| `npc_lyra` | Captain Lyra | Captain of the North Gate (`RANGER`) | Valenford Border Rangers | North Gate `(189, 176)` | Vigilant, crisp, deeply protective of the northern woods. |
-| `npc_merrick` | Watchman Merrick | South Gate Watchman (`GUARD`) | Valenford Civic Watch | South Gate patrol `(191, 204)` | Steady, neighborly sentry who knows every house and highway; handles civic restitution fines. |
-| `npc_crier` | Herald Rowan | Voice of the Plaza (`HERALD`) | Valenford Civic Watch | Central Plaza `(192, 188)` | Quick-tongued, observant proclamation reader tracking caravan gossip. |
-| `npc_aurelia_festival` | Steward Aurelia | Keeper of the Seasonal Pavilion (`FESTIVAL_STEWARD`) | Valenford Civic Festival Guild | Central Plaza `(193, 194)` | Radiant organizer dressing the square for every season's fair. |
-| `npc_gareth_arena` | Arena Master Gareth | Master of the Proving Grounds (`ARENA_MASTER`) | Valenford Duelists Guild | East Gate Arena `(221, 189)` | Booming pit veteran running 3 tiers of Arena bouts. |
-| `npc_vex_fence` | Vex "Silkhand" Corvus | Shadow Fence (`FENCE`) | *(No NpcProfile entry)* | Behind Hearthstone `(177.5, 212.5)` | Buys stolen goods & underworld gear (subterfuge broker). |
-| `npc_healer_val_field` | Wandering Healer Talia | Meadow Warden (`HEALER`) | Order of Light | West road `(102, 186)` | Warm-hearted traveler tending the road to Westfield Waystone. |
-| `npc_tomas_shepherd` | Old Shepherd Tomas | Westfield Shepherd (`HERMIT`) | Valenford Freeholders | Westfield Shepherd's Shack (interior) | Gentle elder leaning on ash crook beside spiced cider stove. |
+| `npc_lyra` | Captain Lyra | Captain of the North Gate (`RANGER`) | Silverwind Rangers | North Gate `(189, 176)` | Vigilant, crisp, deeply protective of the northern woods. |
+| `npc_merrick` | Watchman Merrick | South Gate Watchman (`GUARD`) | Valenford Civic Council | South Gate patrol `(191, 204)` | Steady, neighborly sentry who knows every house and highway; handles civic restitution fines. |
+| `npc_crier` | Herald Rowan | Voice of the Plaza (`HERALD`) | Valenford Civic Council | Central Plaza `(192, 188)` | Quick-tongued, observant proclamation reader tracking caravan gossip. |
+| `npc_aurelia_festival` | Steward Aurelia | Keeper of the Seasonal Pavilion (`FESTIVAL_STEWARD`) | Valenford Civic Council | Central Plaza `(193, 194)` | Radiant organizer dressing the square for every season's fair. |
+| `npc_gareth_arena` | Arena Master Gareth | Master of the Proving Grounds (`ARENA_MASTER`) | Valenford Civic Council | East Gate Arena `(221, 189)` | Booming pit veteran running 3 tiers of Arena bouts. |
+| `npc_vex_fence` | Vex "Silkhand" Locke | Back-Alley Broker (`FENCE`) | The Silkhand Network | Behind Hearthstone `(177.5, 212.5)` | Velvet-voiced fixer laundering stolen goods & bribing Watch clerks. |
+| `npc_healer_val_field` | Wandering Healer Linnea | Meadow Warden (`HEALER`) | Order of Light | West road `(102, 186)` | Warm-hearted traveler tending the road to Westfield Waystone. |
+| `npc_tomas_shepherd` | Old Shepherd Tomas | Westfield Shepherd (`HERMIT`) | Valenford Civic Council | Westfield Shepherd's Shack (interior) | Gentle elder leaning on ash crook beside spiced cider stove. |
 
 ### B. Frontier Realms & Minor Sites
 
 | NPC ID | Name | Role / Title | Faction | Realm / Location | Key Note |
 |---|---|---|---|---|---|
-| `npc_yara_woods` | Trapper Yara | Brookside Outfitter (`MERCHANT`) | Free Trappers | Whispering Woods `(186, 174)` | Prefers pines to stone walls; sells lures & gives taming errand. |
-| `npc_kaelen_woods` | Watch-Scout Kaelen | Timberwatch Sentinel (`SCOUT`) | Valenford Border Rangers | Woods — Timberwatch Tower | Weather-beaten scout watching Hollowroot Warren. |
-| `npc_rowan_timberwatch` | Fletcher Rowan | Timberwatch Master Fletcher (`MERCHANT`) | Silverwind Rangers | Woods — Timberwatch Tower | Carves yew shafts & venom-tipped arrows; workbench/cot host. |
-| `npc_garret_woodsman` | Old Woodsman Garret | Fernhollow Woodsman (`HERMIT`) | Free Foresters | Woods — Fernhollow Hut | Quiet woodsman tending old-growth yew stands. |
+| `npc_yara_woods` | Trapper Yara | Brookside Outfitter (`MERCHANT`) | Silverwind Rangers | Whispering Woods `(186, 174)` | Prefers pines to stone walls; sells lures & gives taming errand. |
+| `npc_kaelen_woods` | Watch-Scout Kaelen | Timberwatch Sentinel (`SCOUT`) | Silverwind Rangers | Woods — Timberwatch Tower | Weather-beaten scout watching Hollowroot Warren. |
+| `npc_rowan_timberwatch` | Fletcher Oswin | Timberwatch Master Fletcher (`MERCHANT`) | Silverwind Rangers | Woods — Timberwatch Tower | Carves yew shafts & venom-tipped arrows; workbench/cot host. |
+| `npc_garret_woodsman` | Old Woodsman Garret | Fernhollow Woodsman (`HERMIT`) | Silverwind Rangers | Woods — Fernhollow Hut | Quiet woodsman tending old-growth yew stands. |
 | `npc_healer_wandering_1` | Wandering Healer Galen | Grove Pilgrim (`HEALER`) | Order of Light | Woods `(180, 228)` | Woodsman-cleric tending wolf wounds. |
-| `npc_vane` | Chief Vane | Ironcrag Stockade Commander (`BANDIT_CHIEF`) | Ironcrag Freebooters | Ironcrag Stockade `(285, 136)` | Cynical tactician respecting steel, coin, and nerve. |
-| `npc_durn_ironcrag` | Prospector Durn | Highland Camp Prospector (`MERCHANT`) | Independent Miners | Ironcrag Crossroads `(194, 183)` | Grit-toothed veteran driven from northern basalt vein. |
-| `npc_orla_ironcrag` | Quartermaster Orla | Highland Garrison Quartermaster (`BLACKSMITH`) | Ironcrag Watch | Ironcrag — Eastern Watchtower | No-nonsense smith-soldier keeping garrison supplied. |
+| `npc_vane` | Chief Vane | Ironcrag Stockade Commander (`BANDIT_CHIEF`) | Ironcrag Freebooters | Ironcrag Stockade `(285, 136)` | Cynical tactician respecting steel, coin, and nerve; Act VI Frontier Charter option. |
+| `npc_durn_ironcrag` | Prospector Durn | Highland Camp Prospector (`MERCHANT`) | Ironcrag Miners | Ironcrag Crossroads `(194, 183)` | Grit-toothed veteran driven from northern basalt vein. |
+| `npc_orla_ironcrag` | Quartermaster Orla | Highland Garrison Quartermaster (`BLACKSMITH`) | Ironcrag Miners | Ironcrag — Eastern Watchtower | No-nonsense smith-soldier keeping garrison supplied. |
 | `npc_halvard_assayer` | Retired Assayer Halvard | Retired Guild Assayer (`BLACKSMITH`) | Ironcrag Miners | Ironcrag — Old Assay Office | Sharp-eyed old mineralogist testing highland ore purity. |
 | `npc_healer_ironcrag` | Wandering Healer Dain | Crag Confessor (`HEALER`) | Order of Light | Ironcrag `(168, 214)` | Stoic cleric tending battered prospectors. |
-| `npc_corin` | Mariner Corin | Harbor Chandlery Master (`MERCHANT`) | Sunlit Harbor Mariners | Coast — Harbor Chandlery | Salt-seasoned quartermaster with a keen eye for smugglers. |
-| `npc_halia_harbor` | Quartermaster Halia | Harbor Provisioner & Apothecary (`ALCHEMIST`) | Sunlit Harbor Guild | Coast — Harbor Chandlery | Brews sea-mist salves & saffron bisque. |
-| `npc_mirella_coast` | Tide-Watch Mirella | Cliffside Beacon Keeper (`SCOUT`) | Sunlit Harbor Mariners | Coast — Tidewatch Tower | Sharp-eyed lighthouse keeper logging crimson flashes. |
-| `npc_maris_fisher` | Fisherwoman Maris | Tide-Mouth Fisherwoman (`ANGLER`) | Sunlit Coast Mariners | Coast — Driftwood Fisher's Hut | Netmender where Silverwind Brook meets surf. |
-| `npc_mirek_fence` | Quartermaster Mirek | Cove Fence (`FENCE`) | *(No NpcProfile entry)* | Coast — Smuggler's Cove `(51, 253)` | Shadow broker on the western shore. |
+| `npc_corin` | Mariner Corin | Harbor Chandlery Master (`MERCHANT`) | Sunlit Mariners Guild | Coast — Harbor Chandlery | Salt-seasoned quartermaster with a keen eye for smugglers. |
+| `npc_halia_harbor` | Quartermaster Halia | Harbor Provisioner & Apothecary (`ALCHEMIST`) | Sunlit Mariners Guild | Coast — Harbor Chandlery | Brews sea-mist salves & saffron bisque. |
+| `npc_mirella_coast` | Tide-Watch Mirella | Cliffside Beacon Keeper (`SCOUT`) | Sunlit Mariners Guild | Coast — Tidewatch Tower | Sharp-eyed lighthouse keeper logging crimson flashes. |
+| `npc_maris_fisher` | Fisherwoman Maris | Tide-Mouth Fisherwoman (`ANGLER`) | Sunlit Mariners Guild | Coast — Driftwood Fisher's Hut | Netmender where Silverwind Brook meets surf. |
+| `npc_mirek_fence` | Quartermaster Mirek | Smuggler's Cove Quartermaster (`FENCE`) | The Silkhand Network | Coast — Smuggler's Cove `(51, 253)` | Salt-hardened contrabandist moving hot cargo & Forged Writs. |
 | `npc_healer_wandering_4` | Wandering Healer Bram | Harbortide Almoner (`HEALER`) | Order of Light | Coast `(172, 168)` | Sea-weathered healer tending sailors. |
-| `npc_borin` | Hermit Smith Borin | Volcanic Forgemaster (`HERMIT`) | Old Accord Smiths | Caldera — Forge Outpost | Torin's gruff elder mentor remembering pre-Sundering caldera. |
-| `npc_talia_caldera` | Ember-Alchemist Talia | Volcanic Blade-Oil Alchemist (`ALCHEMIST`) | Caldera Forge Circle | Caldera — Forge Outpost | Distills Rime Oil & frost-wards beside Borin's anvil. |
-| `npc_veylan_scout` | Ash-Scout Veylan | Ashen Rim Scout (`SCOUT`) | Valenford Pathfinders | Caldera — Cinder-Scout's Refuge | Charts volcanic vents & salamander nests. |
+| `npc_borin` | Hermit Smith Borin | Volcanic Forgemaster (`HERMIT`) | Guild of the First Anvil | Caldera — Forge Outpost | Torin's gruff elder mentor remembering pre-Sundering caldera. |
+| `npc_talia_caldera` | Ember-Alchemist Talia | Volcanic Blade-Oil Alchemist (`ALCHEMIST`) | Guild of the First Anvil | Caldera — Forge Outpost | Distills Rime Oil & frost-wards beside Borin's anvil. |
+| `npc_veylan_scout` | Ash-Scout Veylan | Ashen Rim Scout (`SCOUT`) | Silverwind Rangers | Caldera — Cinder-Scout's Refuge | Charts volcanic vents & salamander nests. |
 | `npc_healer_wandering_3` | Wandering Healer Lyssa | Ash-Road Sister (`HEALER`) | Order of Light | Caldera `(168, 212)` | Ash-cloth medic tending explorers near caldera vents. |
-| `npc_vesper_ruins` | Relic Peddler Vesper | Watchfire Relic Peddler (`MERCHANT`) | Free Reliquarians | Ruins gate `(194, 41)` | Wry merchant camping boldly outside Haunted Ruins. |
-| `npc_veyra_ruins` | Scholar Veyra | Archivist of the Sealed Wing (`SCHOLAR`) | Silverwind Arcanists | Ruins — Sealed Scriptorium | Haunted mage preserving Malakor's pre-fall journals. |
+| `npc_vesper_ruins` | Relic Peddler Vesper | Watchfire Relic Peddler (`MERCHANT`) | Free Road Guild | Ruins gate `(194, 41)` | Wry merchant camping boldly outside Haunted Ruins. |
+| `npc_veyra_ruins` | Scholar Veyra | Archivist of the Sealed Wing (`SCHOLAR`) | Silverwind Collegium | Ruins — Sealed Scriptorium | Haunted mage preserving Malakor's pre-fall journals. |
 | `npc_cassian_ruins` | Warden-Paladin Cassian | Order of Light Vanguard (`GUARD`) | Order of Light | Ruins — Sealed Scriptorium | Steadfast paladin guarding Veyra with Argent Silver Oil. |
-| `npc_pell_scout` | Scout-Initiate Pell | Watch-Shack Initiate (`SCOUT`) | Order of Light Scouts | Ruins — Overrun Watch-Shack | Young scout refusing to yield NW ruins post. |
+| `npc_pell_scout` | Scout-Initiate Pell | Watch-Shack Initiate (`SCOUT`) | Order of Light | Ruins — Overrun Watch-Shack | Young scout refusing to yield NW ruins post. |
 | `npc_healer_wandering_2` | Wandering Healer Soren | Ruins Beacon Cleric (`HEALER`) | Order of Light | Ruins `(170, 102)` | Holds vigil beneath cursed air with raised ward-staff. |
 
 ### C. Roaming Traveling NPCs (`TRAVELING_NPC_SPECS`)
@@ -176,19 +154,19 @@ All six migrate between biome route anchors: Valenford `(174,191)`, Woods `(186,
 |---|---|---|---|---|
 | `traveler_caravan_merchant` | Merchant Varik | Silkroad Caravan Master | Free Road Guild | Opens `CARAVAN_EXCHANGE` market (gems, linings, artificer cores) |
 | `traveler_wandering_scholar` | Scholar Lyris | Itinerant Rune-Scholar | Silverwind Collegium | Teaches Rare Blueprints (`75g` -> unlocks blueprint or Runecraft XP + `gem_jade`); shrine lore; dusk ghost tale |
-| `traveler_pilgrim_healer` | Pilgrim Mireth | Wayfaring Sun-Pilgrim | Order of the Dawn Hearth | Free heal/restore (`+2 Rep`); survival tips (`survival_brook_rest`) |
-| `traveler_campfire_minstrel` | Bard Corvus | Wandering Hearth-Minstrel | Highroad Troubadours | Hearth Ballad buff (`+Rest`, `+Athletics`); dusk ghost story (`+8 Fame`, unlocks `chronicle_malakor` & `lich_citadel_ledger`) |
-| `traveler_bounty_hunter` | Bounty-Tracker Kael | Iron-Writ Hunter | Frontier Bounty Guild | Quarry notes (`+0.55 Tactics XP`, unlocks `reputation_fame_ways`) |
-| `traveler_rival_ranger` | Pathfinder Sera | Dawnblade Rival | Independent Pathfinder | Friendly rivalry (`+0.55 Cartography XP`, `+5 Fame`, unlocks `tidewatch_lighthouse_notes`) |
+| `traveler_pilgrim_healer` | Pilgrim Mireth | Wayfaring Sun-Pilgrim | Order of Light | Free heal/restore (`+2 Rep`); survival tips (`survival_brook_rest`) |
+| `traveler_campfire_minstrel` | Bard Corvus | Wandering Hearth-Minstrel | Hearthstone Players | Hearth Ballad buff (`+Rest`, `+Athletics`); dusk ghost story (`+8 Fame`, unlocks `chronicle_malakor` & `lich_citadel_ledger`) |
+| `traveler_bounty_hunter` | Bounty-Tracker Kael | Iron-Writ Hunter | Free Road Guild | Quarry notes (`+0.55 Tactics XP`, unlocks `reputation_fame_ways`) |
+| `traveler_rival_ranger` | Pathfinder Sera | Dawnblade Rival | Free Road Guild | Friendly rivalry (`+0.55 Cartography XP`, `+5 Fame`, unlocks `tidewatch_lighthouse_notes`) |
 
 ### D. Named Historical / Off-Screen Characters (Books & Lore)
-- **Bursar Aldric the Elder** — Author of *Silverwind River-Bridge & Tariff Roll* (`book_town_toll_ledger`).
+- **Bursar Aldric I "the Elder"** — Author of *Silverwind River-Bridge & Tariff Roll* (`book_town_toll_ledger`). Grandfather of Mayor Aldric III (via Aldric II).
 - **Miller Hobb** — Former miller of *Silverwind Old Millhouse Ruins* (`book_minor_val_mill`).
 - **Warden Hal** — Author of *Mossbank Road-Warden's Roster* (`book_minor_val_leanto`).
 - **Trapper Fennick** — Former keeper of *Briarbrook Trapper's Shack* (`book_minor_woods_trapper`).
-- **Quarrymaster Boren** — Issued lockdown order at *Golem-Shattered Quarry Ruin* (`book_minor_ironcrag_quarry`).
+- **Quarrymaster Thrain** — Issued lockdown order at *Golem-Shattered Quarry Ruin* (`book_minor_ironcrag_quarry`).
 - **Bell-Keeper Alden** — Author of *Bell-Keeper's Last Litany* (`book_minor_ruins_chapel`).
-- **Apprentice Corvus** — Author of *Apprentice's Warning on the Crown* (`book_minor_ruins_study`).
+- **Apprentice Veren** — Author of *Apprentice's Warning on the Crown* (`book_minor_ruins_study`).
 - **Grand Champion Kael-Vorn** — Elite Champion Arena boss (Wave 7 `LICH_LORD`).
 
 ### E. Named Elite Quarries & Bosses
@@ -380,7 +358,7 @@ Each grants a regional shrine blessing, unlocks its linked Chronicle + Rumor, an
 | `trapper_snare_line` | Furs & Fey-Dust | Trapper Yara | Talk to Yara (`stage 0→1`) | Stage 1: Deliver `3x cured_hide` **OR** `2x fey_dust` | **Hide:** +170g, +35 Fame, +3x `silken_snare`, +3.2 Taming XP. **Fey Dust:** +210g, +40 Fame, +2x `rune_tether`, +3.8 Taming XP. |
 | `smugglers_beacon` | Lanterns of Smuggler's Cove | Tide-Watch Mirella | Talk to Mirella (`stage 0→1`) | Stage 1: Defeat Coast Bandit/Tide Drake/boss OR loot Coast chest → grants `smuggler_cipher` (`stage→2`) | **`harbor_honor` (Mirella, `-1x smuggler_cipher`):** +230g, +45 Fame, +20 Rep, +2x `sunlit_saffron_bisque`, +3.0 Cartography XP. **`corin_deal` (Corin, `-1x smuggler_cipher`):** +290g, +35 Fame, **-8 Rep**, +2x `lure_mithril`, +3.0 Mercantile XP. |
 | `durns_mithril_claim` | The Lost Claim of Ironcrag | Prospector Durn | Talk to Durn (`stage 0→1`) | Stage 1: Slay 3 Ironcrag Golems/Bandits OR `elite_grimjaw_golem` (`subGoal=3`) + bring `2x iron_ingot` | Return to Durn (`-2x iron_ingot`, `stage→99`): **+250g, +50 Fame, +15 Rep, +2x `mithril_ingot`, +3.5 Mining XP** |
-| `borins_obsidian_temper` | Trial of the Volcanic Anvil | Hermit Smith Borin | Talk to Borin (`stage 0→1`) | Stage 1: Bring `2x obsidian_shard` *(summary mentions Wyvern Scale/Ignis too; dialogue only requires `2x obsidian_shard`)* | Return to Borin (`-2x obsidian_shard`, `stage→99`): **+320g, +65 Fame, +2x `caldera_cinder_chili`, +4.5 Blacksmithing XP** |
+| `borins_obsidian_temper` | Trial of the Volcanic Anvil | Hermit Smith Borin | Talk to Borin (`stage 0→1`) | Stage 1: Bring `1x wyvern_scale` (Cinderheart Scale) **OR** defeat `elite_ignis_wyvern` & bring `2x obsidian_shard` | Return to Borin (`stage→99`): **+320g, +65 Fame (+75 with Ignis), +2x `caldera_cinder_chili`, +4.5 Blacksmithing XP** |
 | `veyras_sealed_tomes` | Pages of the Fallen Arcanist | Scholar Veyra | Talk to Veyra (`stage 0→1`) | Stage 1: Defeat Vaelor/boss/Lich/Skeleton (45%) OR loot Ruins chest → grants `malakor_journal` (`stage→2`) | Return to Veyra (`-1x malakor_journal`, `stage→99`): **+380g, +80 Fame, +2x `ruins_astral_nectar`, +5.0 Magery XP, unlocks `chronicle_malakor`** |
 | `sanctums_of_the_six` | Vaults Beyond the Map | Chronicler Orin | Talk to Orin (`stage 0→1`) | Stage 1: Discover 2+ Secret Sanctums across frontier biomes | Return to Orin (`stage→99`): **+360g, +75 Fame, +3x `treasure_map`, +5.0 Cartography XP** |
 
@@ -399,7 +377,7 @@ Each grants a regional shrine blessing, unlocks its linked Chronicle + Rumor, an
 
 | Mystery ID | Tone / Region | 3 Clue Triggers | Choices → Aftermath Tag & Rewards | Letter Unlocked |
 |---|---|---|---|---|
-| `mystery_eastern_wellspring` | Grounded Mystery · Valenford | `book_mira_herbarium` (or `npc_mira`), enter `IRONCRAG`, `book_tavern_almanac` | **`well_expose` (`wellspring_exposed`):** +18 Rep, +35 Fame, +140g, +2.0 Mercantile. **`well_purify` (`wellspring_purified`):** +12 Rep, +30 Fame, +80g, +3.0 Alchemy, +3x `moonleaf_herb` *(fallback bug — see Audit Findings)*. **`well_conceal` (`wellspring_concealed`):** -10 Rep, +15 Fame, +310g, +2.5 Subterfuge, +2x `ectoplasm`. | `letter_mira_spring` |
+| `mystery_eastern_wellspring` | Grounded Mystery · Valenford | `book_mira_herbarium` (or `npc_mira`), enter `IRONCRAG`, `book_tavern_almanac` | **`well_expose` (`wellspring_exposed`):** +18 Rep, +35 Fame, +140g, +2.0 Mercantile. **`well_purify` (`wellspring_purified`):** +12 Rep, +30 Fame, +80g, +3.0 Alchemy, +3x `arcane_herb`. **`well_conceal` (`wellspring_concealed`):** -10 Rep, +15 Fame, +310g, +2.5 Subterfuge, +2x `ectoplasm`. | `letter_mira_spring` |
 | `mystery_silverwind_bell` | Cozy Adventure · Valenford | `book_town_toll_ledger`, `book_silverwind_tide_almanac`, enter `COAST` or witness `KING_TIDE` | **`bell_restore` (`bell_restored`):** +24 Rep, +48 Fame, +180g, +2.5 Fishing. **`bell_mint` (`bell_salvaged`):** -4 Rep, +22 Fame, +390g, +2.0 Cartography. | `letter_barnaby_bell` |
 | `mystery_red_tide_lanterns` | Dark Intrigue · Coast | `book_tavern_almanac`, enter `COAST`, `book_tanners_pattern_book` | **`red_watch` (`red_tide_broken`):** +20 Rep, +40 Fame, +210g, +2.0 Tactics. **`red_pact` (`red_tide_pact`):** -12 Rep, +25 Fame, +350g, +3.0 Subterfuge. | `letter_mirella_cove` |
 | `mystery_first_arcanist` | Mythic Lore · Ruins | `book_accord_charter`, `book_smithy_alloy_manual` or `CALDERA`, enter `RUINS` or witness `STARFALL` | **`arc_preserve` (`arcanist_archived`):** +16 Rep, +55 Fame, +175g, +3.0 Magery. **`arc_absorb` (`arcanist_absorbed`):** -6 Rep, +42 Fame, +120g, +3.5 Runecraft, +3x `fey_dust`. | `letter_orin_echoes` |
@@ -412,44 +390,30 @@ Each grants a regional shrine blessing, unlocks its linked Chronicle + Rumor, an
 
 ---
 
-## 9. Progression & Consistency Flags Reference (`PlayerState`)
+## 9. Progression & Save Schema Reference (`saveSchemaVersion = 1`)
 
-- `reputation` / `fame` / `bountyGold`
-- `knownRumors` (`List<String>`) & `knownChronicles` (`List<String>`)
-- `discoveredRealms` (`List<BiomeId>`), `discoveredStructures` (`List<String>`), `attunedWaystones` (`List<String>`)
-- `defeatedElites` (`List<String>`), `defeatedBosses` (`List<String>`), `claimedRelicChests` (`List<String>`)
-- `unlockedMechanisms` (`List<String>` — e.g., `gate_sanctum_interior_<dungeon>`)
-- `readLoreBooks` (`List<String>`), `resolvedLoreShrines` (`List<String>`)
-- `claimedRealmMilestones`, `unlockedCartographerRecipes`, `treasureHuntsCompleted`
-- `discoveredBlueprints`, `unlockedCraftingPerks`, `festivalsAttended`, `claimedDeeds` (31 total Heroic Deeds in `HEROIC_DEEDS`)
-- `mysteryProgress` (`Map<String, MysteryProgress>`), `worldAftermathTags` (`List<String>`), `bestiaryKills` (`Map<String, Int>`), `discoveredAnomalies` (`Map<String, AnomalyDiscoveryRecord>`), `receivedLetters` (`List<String>`)
+- **Immutable Compiled Registries (`com.example.game.data`):** `GameSchemas.kt`, `NpcData.kt`, `QuestData.kt`, `LoreData.kt`, and `WorldRegistry.kt` (with debug-only `validateIntegrity()`).
+- **Lightweight Save Progress Fields (`SaveRepository.kt`):**
+  - `saveSchemaVersion = 1` (strictly enforced — legacy/mismatched/corrupt saves are wiped and reinitialized cleanly)
+  - `activeQuestSteps` (`Map<String, Int>`), `completedQuestIds` (`Set<String>`), `unlockedLoreIds` (`Set<String>`), `worldFlags` (`Set<String>`)
+- **Runtime Progression Collections (`PlayerState`):**
+  - `reputation` / `fame` / `bountyGold`
+  - `knownRumors`, `knownChronicles`, `discoveredRealms`, `discoveredStructures`, `attunedWaystones`
+  - `defeatedElites`, `defeatedBosses`, `claimedRelicChests`, `unlockedMechanisms`
+  - `readLoreBooks`, `resolvedLoreShrines`, `claimedRealmMilestones`, `unlockedCartographerRecipes`, `treasureHuntsCompleted`
+  - `discoveredBlueprints`, `unlockedCraftingPerks`, `festivalsAttended`, `claimedDeeds`
+  - `mysteryProgress`, `worldAftermathTags`, `bestiaryKills`, `discoveredAnomalies`, `receivedLetters`
 
 ---
 
-## 10. Audit Findings & Inconsistencies to Address Later
+## 10. Audit Findings — Resolution Status
 
-The following concrete mismatches were uncovered during this read-only audit (left untouched per instructions):
-
-1. **Missing Item Template ID `"moonleaf_herb"`:**
-   - The real template ID for *Moonleaf Herb* in `ItemsAndLoadouts.kt` is **`"arcane_herb"`**.
-   - Both `ExpansionMysteriesData.kt` (`well_purify` reward) and `ExpansionAnomaliesAndBarksData.kt` (`BLOSSOM_DRIFT.rareDropTemplateId`) reference `"moonleaf_herb"`, causing `createItemFromTemplate()` to fall back to a generic `"Trade goods."` item valued at `5g`.
-2. **Stale Quest Turn-In Status Strings (`CombatAndActions.kt`):**
-   - Lines 563 & 583 direct the player to *"Harbor Master **Orin** at Saltreach"* (Orin is Chronicler Orin in Valenford Town Hall; Mariner Corin is at Saltreach/Sunlit Harbor).
-   - Line 569 directs the player to turn in `highland_stone_heart` to *"Master Torin at Valenford Smithy"*, whereas `ExpandedQuestDialogues.kt` actually accepts it at `npc_orin_archivist`.
-3. **Outdated Homestead Rumor Copy (`LoreAndDirectoryData.kt:196–200`):**
-   - `valenford_camp_homestead` still advertises claiming a plot *"for just 60 gold"* east of the Hearthstone Tavern, whereas `HomesteadAndDeedsData.kt` now gates homesteads behind the **Homestead Land Deed** (`100,000g+` from Mayor Aldric or high-tier Field Craft).
-4. **Overlapping Character Names:**
-   - **Rowan:** `npc_crier` (*Herald Rowan*) vs `npc_rowan_timberwatch` (*Fletcher Rowan*).
-   - **Corvus:** `traveler_campfire_minstrel` (*Bard Corvus*), `npc_vex_fence` (*Vex "Silkhand" Corvus*), and lore author *Apprentice Corvus*.
-   - **Talia:** `npc_healer_val_field` (*Wandering Healer Talia*) vs `npc_talia_caldera` (*Ember-Alchemist Talia*).
-   - **Borin / Boren:** `npc_borin` (*Hermit Smith Borin*) vs *Quarrymaster Boren* (`book_minor_ironcrag_quarry`).
-5. **Fragmented Faction Naming:**
-   - Related civic/guild bodies use distinct faction strings (e.g., `Valenford Border Rangers` vs `Silverwind Rangers`; `Sunlit Harbor Mariners` vs `Sunlit Harbor Guild` vs `Sunlit Coast Mariners`; `Order of Light` vs `Order of Light Scouts` vs `Order of the Dawn Hearth`; `Silverwind Arcanists` vs `Silverwind Collegium`; `Old Accord Smiths` vs `Valenford Smiths Guild`; `Independent Miners` vs `Ironcrag Miners`).
-6. **Missing `NpcProfile` Entries:**
-   - Both shadow fences (`npc_vex_fence` and `npc_mirek_fence`) spawn in the world without entries in `NPC_PROFILES`.
-7. **Quest Objective vs. Actual Requirement Gaps:**
-   - `main_accord_saga` Act VI mentions Chief Vane for `frontier_charter`, but only Captain Lyra offers that dialogue branch.
-   - `borins_obsidian_temper` summary asks for Obsidian Shards + Wyvern Scale / Ignis, whereas dialogue turn-in only checks `2x obsidian_shard`.
-   - `sanctums_of_the_six`, `chronicle_of_stones`, and `trapper_snare_line` describe multi-part prerequisites in objectives that should be cross-checked against dialogue turn-in checks if tightening quest gating later.
-8. **Herbalism Terminology Cleanup:**
-   - Herbalism is now merged into `SkillId.ALCHEMY`, though a few UI/lore notes still refer to "Herbalism" separately.
+All 8 audit items have been resolved in the Kotlin codebase:
+1. **`"moonleaf_herb"` → `"arcane_herb"`** fixed in `ExpansionMysteriesData.kt`, `ExpansionAnomaliesAndBarksData.kt`, and `ExpansionWorldSystem.kt`.
+2. **Stale turn-in status strings** fixed in `CombatAndActions.kt` (Tidecaller Seal & Highland Stone-Heart → Chronicler Orin; Smuggler Signal Cipher → Tide-Watch Mirella or Mariner Corin).
+3. **`valenford_camp_homestead` rumor** updated in `LoreAndDirectoryData.kt` to match the `homestead_deed` economy (`100,000g+` / Tinkering `25+`).
+4. **Overlapping names resolved:** `Fletcher Oswin`, `Vex "Silkhand" Locke`, `Apprentice Veren`, `Wandering Healer Linnea`, `Quarrymaster Thrain`; **Aldric I → II → III** lineage clarified.
+5. **Fragmented factions consolidated** into 14 canonical factions (including `The Silkhand Network`).
+6. **Missing `NpcProfile` entries** added for `npc_vex_fence` and `npc_mirek_fence`.
+7. **Quest objective/dialogue gates synced** (`main_accord_saga` Act VI on `npc_vane`, `borins_obsidian_temper` Ignis/Cinderheart Scale check, `chronicle_of_stones`, and `trapper_snare_line`).
+8. **Herbalism terminology cleaned up** (`Flora & Apothecary yield`).

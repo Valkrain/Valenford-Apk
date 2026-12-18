@@ -995,7 +995,7 @@ fun handleReadLoreBook(
     callbacks: SimulationCallbacks? = null,
 ) {
     val p = session.player
-    val book = LORE_BOOKS[bookId] ?: return
+    val book = WorldRegistry.book(bookId) ?: return
     sfx.parchmentRustle()
     val firstRead = bookId !in p.readLoreBooks
     if (firstRead) {

@@ -47,6 +47,7 @@ fun DialogueModal(
     val session = viewModel.session
     val player = session.player
 
+    val npcDef = remember(npc.id) { WorldRegistry.npc(npc.id) }
     val profile = remember(npc.id) { getNpcProfile(npc) }
     val renderSpec = remember(npc.id) { getNpcRenderSpec(npc) }
     val dayPhase = getDayPhaseInfo(uiState.timeOfDay).phase
@@ -106,21 +107,24 @@ fun DialogueModal(
                     }
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = t.formatTitle(node.speaker.ifBlank { npc.name }),
+                            text = t.formatTitle(node.speaker.ifBlank { npcDef?.name ?: npc.name }),
                             color = t.textTitle,
                             fontFamily = t.displayFontFamily(),
                             fontWeight = FontWeight.Bold,
                             fontSize = 17.sp,
                         )
-                        if (profile != null) {
+                        if (npcDef != null || profile != null) {
+                            val title = npcDef?.title ?: profile?.title.orEmpty()
+                            val faction = npcDef?.faction ?: profile?.faction.orEmpty()
+                            val mannerism = npcDef?.mannerism ?: profile?.mannerism.orEmpty()
                             Text(
-                                text = "${profile.title} · ${profile.faction}",
+                                text = "$title · $faction",
                                 color = t.accentText,
                                 fontFamily = JetBrainsMonoFamily,
                                 fontSize = 10.5.sp,
                             )
                             Text(
-                                text = profile.mannerism,
+                                text = mannerism,
                                 color = t.textMuted,
                                 fontStyle = FontStyle.Italic,
                                 fontSize = 11.sp,

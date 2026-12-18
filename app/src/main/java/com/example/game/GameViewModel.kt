@@ -1,6 +1,7 @@
 package com.example.game
 
 import android.app.Application
+import android.content.pm.ApplicationInfo
 import android.view.Choreographer
 import androidx.compose.runtime.MutableLongState
 import androidx.compose.runtime.mutableLongStateOf
@@ -429,6 +430,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     init {
+        val isDebugBuild = (appContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        if (isDebugBuild) {
+            WorldRegistry.validateIntegrity(isDebug = true)
+        }
         runCatching {
             sfx.setScreenSilent(false)
             applyAudioSettings(_settings.value)
