@@ -336,9 +336,7 @@ fun handleEnemyDeath(
     if (session.lockedEnemyId == en.id) session.lockedEnemyId = null
 
     p.kills++
-    if (en.kind !in p.encounteredCreatures) {
-        p.encounteredCreatures += en.kind
-    }
+    recordBestiaryKill(session, en.kind)
 
     val align = getEnemyAlignment(en)
     applyKillRewardAndReputation(

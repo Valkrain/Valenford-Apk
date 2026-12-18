@@ -152,6 +152,16 @@ class GameWorldSession(
     var activeBossPhase: Int = 0,
     // Day/night NPC schedule announcement tracker
     var lastScheduleSheltered: Boolean? = null,
+    // Expansion Phases A–D transient runtime state
+    var activeAnomaly: ActiveWorldAnomaly? = null,
+    var anomalyCheckCooldownSec: Double = 36.0,
+    val anomalySpawnedNodeIds: MutableList<String> = mutableListOf(),
+    val overheadBarks: MutableList<OverheadBark> = mutableListOf(),
+    val barkCooldownByEntity: MutableMap<String, Long> = mutableMapOf(),
+    var lastGlobalBarkAtMs: Long = 0L,
+    var barkTickTimerSec: Double = 4.5,
+    var lastBellChimeDay: Int = 0,
+    var lastBiomeThoughtZone: BiomeId? = null,
     // Cached partitions & collision grids per zone
     val partitions: MutableMap<BiomeId, ZoneScenePartition> = mutableMapOf(),
     val blockedOverworldGrids: MutableMap<BiomeId, ByteArray> = mutableMapOf(),

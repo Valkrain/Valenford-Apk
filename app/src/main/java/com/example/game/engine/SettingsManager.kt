@@ -453,6 +453,9 @@ object SettingsManager {
                 musicVolume = p.optInt("musicVolume", defaults.musicVolume).coerceIn(0, 100),
                 sfxVolume = p.optInt("sfxVolume", defaults.sfxVolume).coerceIn(0, 100),
                 ambientVolume = p.optInt("ambientVolume", defaults.ambientVolume).coerceIn(0, 100),
+                hearthVolume = p.optInt("hearthVolume", defaults.hearthVolume).coerceIn(0, 100),
+                anomalyVolume = p.optInt("anomalyVolume", defaults.anomalyVolume).coerceIn(0, 100),
+                barkFrequency = BarkFrequency.fromWire(p.optString("barkFrequency", defaults.barkFrequency.wire)),
                 musicEnabled = p.optBoolean("musicEnabled", defaults.musicEnabled),
                 muted = p.optBoolean("muted", defaults.muted),
                 lightingIntensity = p.optInt("lightingIntensity", defaults.lightingIntensity).coerceIn(50, 180),
@@ -489,6 +492,9 @@ object SettingsManager {
                 put("musicVolume", settings.musicVolume)
                 put("sfxVolume", settings.sfxVolume)
                 put("ambientVolume", settings.ambientVolume)
+                put("hearthVolume", settings.hearthVolume)
+                put("anomalyVolume", settings.anomalyVolume)
+                put("barkFrequency", settings.barkFrequency.wire)
                 put("musicEnabled", settings.musicEnabled)
                 put("muted", settings.muted)
                 put("lightingIntensity", settings.lightingIntensity)

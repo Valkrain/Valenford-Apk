@@ -26,6 +26,7 @@ data class ProximitySnapshot(
     val nearNpc: NPC? = null,
     val nearForge: Boolean = false,
     val nearAnvilOrBank: Boolean = false,
+    val stationContext: CraftingStationContext = CraftingStationContext(),
     val nearChest: WorldNode? = null,
     val nearShrine: WorldNode? = null,
     val nearWaystone: WorldNode? = null,
@@ -67,6 +68,8 @@ fun stepSimulation(
     inputVec: PlayerInputVector,
     nightSightSetting: Boolean = false,
     callbacks: SimulationCallbacks? = null,
+    barkFrequency: BarkFrequency = BarkFrequency.BALANCED,
+    freezeTime: Boolean = false,
 ): ProximitySnapshot {
     val p = session.player
     val zone = session.getZone()
@@ -1257,17 +1260,31 @@ fun stepSimulation(
         ),
     )
 
+    // 18b. Expansion Phases A–D: Mystery zone triggers, World Anomalies, Overhead Barks & Hearth Crackle
+    if (session.currentInterior == null) {
+        checkMysteryZoneTriggers(session, session.currentZone)
+        emitPlayerAtmosphereThought(session, barkFrequency)
+    } else if (Random.nextDouble() < dt * 0.65) {
+        // Subtle hearth crackle inside Valenford tavern, homes, or smithy
+        sfx.hearthCrackle(Random.nextFloat() * 0.4f - 0.2f)
+    }
+    tickWorldAnomalyDirector(session, dt, freezeTime)
+    tickOverheadBarks(session, dt, barkFrequency)
+
     // 19. Compute Proximity Snapshot for Context HUD
     val nearNpc = findClosestNpcInRange(session, 2.8)
-    val nearAnvilOrCamp = findClosestNodeInRange(session, 3.0) { it.kind == NodeKind.ANVIL_FORGE || it.kind == NodeKind.CAMPFIRE }
+    val nearAnvil = findClosestNodeInRange(session, 3.0) { it.kind == NodeKind.ANVIL_FORGE }
+    val nearCampfire = findClosestNodeInRange(session, 3.0) { it.kind == NodeKind.CAMPFIRE }
     val nearBankChest = findClosestNodeInRange(session, 2.8) { it.kind == NodeKind.BANK_CHEST }
     val nearBountyBoard = findClosestNodeInRange(session, 2.8) { it.kind == NodeKind.BOUNTY_BOARD }
     val nearDiceTable = findClosestNodeInRange(session, 2.6) { it.kind == NodeKind.DICE_TABLE }
     val nearChest = findClosestNodeInRange(session, 2.5) { it.kind == NodeKind.TREASURE_CHEST }
     val nearSupplyChest = findClosestNodeInRange(session, 2.5) { it.kind == NodeKind.SUPPLY_CHEST }
-    val nearStation = findClosestNodeInRange(session, 2.7) {
-        it.kind == NodeKind.COOKING_HEARTH || it.kind == NodeKind.ALCHEMY_TABLE || it.kind == NodeKind.CRAFTING_BENCH
-    }
+    val nearCookingHearth = findClosestNodeInRange(session, 2.7) { it.kind == NodeKind.COOKING_HEARTH }
+    val nearAlchemyTable = findClosestNodeInRange(session, 2.7) { it.kind == NodeKind.ALCHEMY_TABLE }
+    val nearWorkbench = findClosestNodeInRange(session, 2.7) { it.kind == NodeKind.CRAFTING_BENCH }
+    val nearStation = listOfNotNull(nearCookingHearth, nearAlchemyTable, nearWorkbench)
+        .minByOrNull { hypot(it.x - p.x, it.y - p.y) }
     val nearWaterBasin = findClosestNodeInRange(session, 2.5) { it.kind == NodeKind.WATER_BASIN }
     val nearLoreBook = findClosestNodeInRange(session, 2.5) { it.kind == NodeKind.BOOKSHELF || it.kind == NodeKind.LORE_LECTERN }
     val nearDungeonMech = findClosestNodeInRange(session, 2.5) {
@@ -1336,17 +1353,34 @@ fun stepSimulation(
         }
         nearSupplyChest != null -> "Open ${nearSupplyChest.name}"
         nearChest != null -> if ((nearChest.lockDifficulty ?: 0) > 0 && !nearChest.unlocked) "Unlock ${nearChest.name}" else "Open Chest"
-        nearAnvilOrCamp != null -> "Open Forge"
+        nearAnvil != null -> "Open Forge"
+        nearCampfire != null -> "Campfire"
         nearFriendly != null -> "Pet ${nearFriendly.name}"
         nearWater && p.hydration < 88.0 -> "Drink Water"
         nearResource != null -> "Gather"
         else -> null
     }
 
+    val hasAnvil = nearAnvil != null || nearNpc?.opensForge == true
+    val hasCookingHearth = nearCookingHearth != null
+    val hasCampfire = nearCampfire != null
+    val hasAlchemyTable = nearAlchemyTable != null
+    val hasWorkbench = nearWorkbench != null
+    val nearBankAccess = hasAnvil || nearBankChest != null || hasCookingHearth || hasAlchemyTable || hasWorkbench || nearNpc?.opensMarket != null
+    val stationCtx = CraftingStationContext(
+        hasAnvil = hasAnvil,
+        hasCookingHearth = hasCookingHearth,
+        hasCampfire = hasCampfire,
+        hasAlchemyTable = hasAlchemyTable,
+        hasWorkbench = hasWorkbench,
+        nearBankAccess = nearBankAccess,
+    )
+
     return ProximitySnapshot(
         nearNpc = nearNpc,
-        nearForge = nearAnvilOrCamp != null || nearNpc?.opensForge == true,
-        nearAnvilOrBank = nearAnvilOrCamp != null || nearBankChest != null || nearStation != null || nearNpc?.opensMarket != null || nearNpc?.opensForge == true,
+        nearForge = stationCtx.hasAnyStation,
+        nearAnvilOrBank = stationCtx.nearBankAccess,
+        stationContext = stationCtx,
         nearChest = nearChest,
         nearShrine = nearShrine,
         nearWaystone = nearWaystone,

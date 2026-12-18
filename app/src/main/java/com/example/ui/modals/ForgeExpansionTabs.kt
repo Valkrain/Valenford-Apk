@@ -99,6 +99,11 @@ private fun AugmentGearView(
             addAll(player.inventory.filter { it.category == ItemCategory.EQUIPMENT && !it.isUnidentified })
         }.distinctBy { it.id }
     }
+    val stationCtx = uiState.stationContext
+    val punchStationMet = stationCtx.matchesAny(getPunchSocketRequiredStations())
+    val socketStationMet = stationCtx.matchesAny(getSocketGemRequiredStations())
+    val quenchStationMet = stationCtx.matchesAny(getQuenchBladeRequiredStations())
+    val liningStationMet = stationCtx.matchesAny(getApplyLiningRequiredStations())
     var selectedGearId by remember { mutableStateOf(gearPool.firstOrNull()?.id) }
     val selectedGear = gearPool.firstOrNull { it.id == selectedGearId } ?: gearPool.firstOrNull()
     var lastResult by remember { mutableStateOf<SocketEnhancementResult?>(null) }
@@ -180,12 +185,15 @@ private fun AugmentGearView(
                 val coalNeed = if (bsLv >= 50.0) 1 else 2
                 val metalHave = getAvailableResourceQty(player, metalId, nearBank)
                 val coalHave = getAvailableResourceQty(player, "coal", nearBank)
-                val canPunch = selectedGear.sockets < 3 && masterLv >= reqLv && metalHave >= 1 && coalHave >= coalNeed
+                val canPunch = punchStationMet && selectedGear.sockets < 3 && masterLv >= reqLv && metalHave >= 1 && coalHave >= coalNeed
 
                 RpgPanelCard {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("2. Punch Socket (${selectedGear.sockets}/3)", color = t.accentText, fontFamily = CinzelFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("2. Punch Socket (${selectedGear.sockets}/3)", color = t.accentText, fontFamily = CinzelFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                if (!punchStationMet) RpgChipBadge("Needs Anvil/Bench", RpgColors.Orange)
+                            }
                             Text(
                                 text = if (selectedGear.sockets >= 3) "Maximum 3 sockets forged." else "Req Smithing/Tinkering $reqLv · 1x $metalName ($metalHave) + ${coalNeed}x Coal ($coalHave)",
                                 color = if (canPunch) RpgColors.EmeraldLight else t.textMuted,
@@ -194,7 +202,7 @@ private fun AugmentGearView(
                             )
                         }
                         RpgPrimaryButton(
-                            text = if (selectedGear.sockets >= 3) "Max" else "Punch",
+                            text = if (selectedGear.sockets >= 3) "Max" else if (!punchStationMet) "Needs Station" else "Punch",
                             enabled = canPunch,
                             compact = true,
                             onClick = { lastResult = viewModel.punchGearSocket(selectedGear) },
@@ -208,12 +216,15 @@ private fun AugmentGearView(
             item {
                 val freeSockets = (selectedGear.sockets - selectedGear.embeddedGems.size).coerceAtLeast(0)
                 RpgPanelCard {
-                    Text("3. Socket Gem (Open Slots: $freeSockets)", color = t.accentText, fontFamily = CinzelFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("3. Socket Gem (Open Slots: $freeSockets)", color = t.accentText, fontFamily = CinzelFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        if (!socketStationMet) RpgChipBadge("Needs Station", RpgColors.Orange)
+                    }
                     Spacer(Modifier.height(6.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         SOCKETABLE_GEMS.values.forEach { gem ->
                             val have = getAvailableResourceQty(player, gem.templateId, nearBank)
-                            val canSocket = freeSockets > 0 && have >= 1
+                            val canSocket = socketStationMet && freeSockets > 0 && have >= 1
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -226,9 +237,16 @@ private fun AugmentGearView(
                                                 item = gemItem,
                                                 player = player,
                                                 subtitleOverride = "Socketable Gem · Owned: $have",
-                                                extraRows = listOf(DetailRow("Socket Bonus", gem.bonusLabel, DetailTone.GOLD)),
+                                                extraRows = listOf(
+                                                    DetailRow("Socket Bonus", gem.bonusLabel, DetailTone.GOLD),
+                                                    DetailRow("Required Station", formatStationsLabel(getSocketGemRequiredStations()), if (socketStationMet) DetailTone.POSITIVE else DetailTone.WARNING),
+                                                ),
                                                 actions = listOf(
-                                                    DetailAction("Socket into ${selectedGear.name}", isPrimary = true, enabled = canSocket) {
+                                                    DetailAction(
+                                                        label = if (!socketStationMet) "Needs Crafting Station" else "Socket into ${selectedGear.name}",
+                                                        isPrimary = true,
+                                                        enabled = canSocket,
+                                                    ) {
                                                         lastResult = viewModel.socketGearGem(selectedGear, gem.templateId)
                                                     },
                                                 ),
@@ -244,7 +262,7 @@ private fun AugmentGearView(
                                     Text(gem.bonusLabel, color = t.textSecondary, fontFamily = JetBrainsMonoFamily, fontSize = 10.5.sp)
                                 }
                                 RpgOutlineButton(
-                                    text = "Socket",
+                                    text = if (!socketStationMet) "Needs Station" else "Socket",
                                     enabled = canSocket,
                                     compact = true,
                                     onClick = { lastResult = viewModel.socketGearGem(selectedGear, gem.templateId) },
@@ -261,12 +279,16 @@ private fun AugmentGearView(
             if (isWeapon) {
                 item {
                     RpgPanelCard {
-                        Text("4. Permanent Blade Quenching", color = RpgColors.Orange, fontFamily = CinzelFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("4. Permanent Blade Quenching", color = RpgColors.Orange, fontFamily = CinzelFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            if (!quenchStationMet) RpgChipBadge("Needs Anvil/Alchemy", RpgColors.Orange)
+                        }
                         Spacer(Modifier.height(6.dp))
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             BladeOilKind.entries.filter { it != BladeOilKind.NONE && it.templateId != null }.forEach { oil ->
                                 val tid = oil.templateId!!
                                 val have = getAvailableResourceQty(player, tid, nearBank)
+                                val canQuench = quenchStationMet && have >= 1
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -279,9 +301,16 @@ private fun AugmentGearView(
                                                     item = oilItem,
                                                     player = player,
                                                     subtitleOverride = "Permanent Quenching Oil · Owned: $have",
-                                                    extraRows = listOf(DetailRow("Elemental Imbuement", "Permanently infuses ${oil.shortLabel} onto ${selectedGear.name}", DetailTone.WARNING)),
+                                                    extraRows = listOf(
+                                                        DetailRow("Elemental Imbuement", "Permanently infuses ${oil.shortLabel} onto ${selectedGear.name}", DetailTone.WARNING),
+                                                        DetailRow("Required Station", formatStationsLabel(getQuenchBladeRequiredStations()), if (quenchStationMet) DetailTone.POSITIVE else DetailTone.WARNING),
+                                                    ),
                                                     actions = listOf(
-                                                        DetailAction("Quench ${selectedGear.name}", isPrimary = true, enabled = have >= 1) {
+                                                        DetailAction(
+                                                            label = if (!quenchStationMet) "Needs Anvil or Alchemy Table" else "Quench ${selectedGear.name}",
+                                                            isPrimary = true,
+                                                            enabled = canQuench,
+                                                        ) {
                                                             lastResult = viewModel.quenchGear(selectedGear, tid)
                                                         },
                                                     ),
@@ -297,8 +326,8 @@ private fun AugmentGearView(
                                         Text("Imbues permanent ${oil.shortLabel} element + bonus enchantment", color = t.textMuted, fontSize = 10.5.sp)
                                     }
                                     RpgOutlineButton(
-                                        text = "Quench",
-                                        enabled = have >= 1,
+                                        text = if (!quenchStationMet) "Needs Station" else "Quench",
+                                        enabled = canQuench,
                                         compact = true,
                                         onClick = { lastResult = viewModel.quenchGear(selectedGear, tid) },
                                         modifier = Modifier.heightIn(min = 48.dp).testTag("quench_${tid}"),
@@ -314,11 +343,15 @@ private fun AugmentGearView(
             if (selectedGear.slot in ARMOR_LINING_SLOTS) {
                 item {
                     RpgPanelCard {
-                        Text("4. Tailoring Armor Lining", color = RpgColors.Violet, fontFamily = CinzelFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("4. Tailoring Armor Lining", color = RpgColors.Violet, fontFamily = CinzelFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            if (!liningStationMet) RpgChipBadge("Needs Anvil/Bench", RpgColors.Orange)
+                        }
                         Spacer(Modifier.height(6.dp))
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             TAILORING_LININGS.values.forEach { lining ->
                                 val have = getAvailableResourceQty(player, lining.templateId, nearBank)
+                                val canSew = liningStationMet && have >= 1
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -331,9 +364,16 @@ private fun AugmentGearView(
                                                     item = linItem,
                                                     player = player,
                                                     subtitleOverride = "Tailored Armor Lining · Owned: $have",
-                                                    extraRows = listOf(DetailRow("Lining Bonus", lining.summary, DetailTone.MAGIC)),
+                                                    extraRows = listOf(
+                                                        DetailRow("Lining Bonus", lining.summary, DetailTone.MAGIC),
+                                                        DetailRow("Required Station", formatStationsLabel(getApplyLiningRequiredStations()), if (liningStationMet) DetailTone.POSITIVE else DetailTone.WARNING),
+                                                    ),
                                                     actions = listOf(
-                                                        DetailAction("Sew onto ${selectedGear.name}", isPrimary = true, enabled = have >= 1) {
+                                                        DetailAction(
+                                                            label = if (!liningStationMet) "Needs Anvil or Bench" else "Sew onto ${selectedGear.name}",
+                                                            isPrimary = true,
+                                                            enabled = canSew,
+                                                        ) {
                                                             lastResult = viewModel.applyGearLining(selectedGear, lining.templateId)
                                                         },
                                                     ),
@@ -349,8 +389,8 @@ private fun AugmentGearView(
                                         Text(lining.summary, color = t.textSecondary, fontFamily = JetBrainsMonoFamily, fontSize = 10.5.sp)
                                     }
                                     RpgOutlineButton(
-                                        text = "Sew",
-                                        enabled = have >= 1,
+                                        text = if (!liningStationMet) "Needs Station" else "Sew",
+                                        enabled = canSew,
                                         compact = true,
                                         onClick = { lastResult = viewModel.applyGearLining(selectedGear, lining.templateId) },
                                         modifier = Modifier.heightIn(min = 48.dp).testTag("lining_${lining.templateId}"),
@@ -375,14 +415,24 @@ private fun TransmuteView(
     val inspector = LocalInspectorController.current
     val player = viewModel.session.player
     val alchLv = player.skills[SkillId.ALCHEMY] ?: 0.0
+    val stationCtx = uiState.stationContext
+    val reqStations = getTransmuteRequiredStations()
+    val stationMet = stationCtx.matchesAny(reqStations)
 
     LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
-            RpgPanelCard(elevated = true) {
-                Text("Alchemical Transmutation", color = t.textTitle, fontFamily = CinzelFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            RpgPanelCard(elevated = true, accentBorder = !stationMet) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Alchemical Transmutation", color = t.textTitle, fontFamily = CinzelFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    RpgChipBadge(if (stationMet) "Alchemy Table Ready" else "Needs Alchemy Table", if (stationMet) RpgColors.EmeraldLight else RpgColors.Orange)
+                }
                 Text(
-                    text = "Alchemy ${alchLv.roundToInt()} · Lv 50 unlocks 25% double yield, Lv 100 preserves 30% of catalysts.",
-                    color = t.textMuted,
+                    text = if (stationMet) {
+                        "Alchemy ${alchLv.roundToInt()} · Lv 50 unlocks 25% double yield, Lv 100 preserves 30% of catalysts."
+                    } else {
+                        "Visit an Alchemy Table in town or at your Homestead to perform Alchemical Transmutations."
+                    },
+                    color = if (stationMet) t.textMuted else RpgColors.Orange,
                     fontSize = 11.sp,
                 )
             }
@@ -390,7 +440,7 @@ private fun TransmuteView(
         items(TRANSMUTE_RULES, key = { it.id }) { rule ->
             val inHave = getAvailableResourceQty(player, rule.inputId, nearBank)
             val secHave = rule.secondaryId?.let { getAvailableResourceQty(player, it, nearBank) } ?: 999
-            val canMake = alchLv >= rule.minAlchemy && inHave >= rule.inputQty && (rule.secondaryId == null || secHave >= rule.secondaryQty)
+            val canMake = stationMet && alchLv >= rule.minAlchemy && inHave >= rule.inputQty && (rule.secondaryId == null || secHave >= rule.secondaryQty)
 
             RpgPanelCard(
                 modifier = Modifier.clickable {
@@ -400,10 +450,15 @@ private fun TransmuteView(
                             player = player,
                             nearBank = nearBank,
                             actions = listOf(
-                                DetailAction("Transmute", isPrimary = true, enabled = canMake) {
+                                DetailAction(
+                                    label = if (!stationMet) "Needs Alchemy Table" else "Transmute",
+                                    isPrimary = true,
+                                    enabled = canMake,
+                                ) {
                                     viewModel.transmuteMaterialsAction(rule.id)
                                 },
                             ),
+                            stationCtx = stationCtx,
                         ),
                     )
                 },
@@ -422,7 +477,7 @@ private fun TransmuteView(
                         Text(statusLine, color = if (canMake) RpgColors.EmeraldLight else RpgColors.HpBright, fontFamily = JetBrainsMonoFamily, fontSize = 10.sp)
                     }
                     RpgPrimaryButton(
-                        text = "Transmute",
+                        text = if (!stationMet) "Needs Table" else "Transmute",
                         enabled = canMake,
                         compact = true,
                         onClick = { viewModel.transmuteMaterialsAction(rule.id) },

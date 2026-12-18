@@ -49,6 +49,8 @@ class PcmSynth {
     @Volatile var musicVolume: Float = 0.75f
     @Volatile var sfxVolume: Float = 0.9f
     @Volatile var ambientVolume: Float = 0.85f
+    @Volatile var hearthVolume: Float = 0.80f
+    @Volatile var anomalyVolume: Float = 0.85f
     @Volatile var muted: Boolean = false
     @Volatile var screenSilent: Boolean = false
     @Volatile var spiritMode: Boolean = false

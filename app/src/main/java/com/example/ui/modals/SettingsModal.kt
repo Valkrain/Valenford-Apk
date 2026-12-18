@@ -157,13 +157,54 @@ private fun AudioSettingsTab(viewModel: GameViewModel, settings: GameSettings) {
                 SettingSliderRow("Ambience Volume", settings.ambientVolume, 0..100, "%") { v ->
                     viewModel.updateSettings { it.copy(ambientVolume = v) }
                 }
+                SettingSliderRow("Hearth & Bell Volume", settings.hearthVolume, 0..100, "%") { v ->
+                    viewModel.updateSettings { it.copy(hearthVolume = v) }
+                }
+                SettingSliderRow("Sky Anomaly Chimes", settings.anomalyVolume, 0..100, "%") { v ->
+                    viewModel.updateSettings { it.copy(anomalyVolume = v) }
+                }
                 Spacer(Modifier.height(6.dp))
-                RpgOutlineButton(
-                    text = "Test Anvil Chime",
-                    compact = true,
-                    onClick = { sfx.anvilStrike(2) },
-                    modifier = Modifier.testTag("settings_test_audio_button"),
+                Text(
+                    text = "Character Bark Frequency",
+                    color = t.textPrimary,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
                 )
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    BarkFrequency.entries.forEach { freq ->
+                        RpgTabPill(
+                            label = freq.label,
+                            selected = settings.barkFrequency == freq,
+                            onClick = { viewModel.updateSettings { it.copy(barkFrequency = freq) } },
+                            modifier = Modifier.testTag("settings_bark_freq_${freq.wire}"),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    RpgOutlineButton(
+                        text = "Test Anvil",
+                        compact = true,
+                        onClick = { sfx.anvilStrike(2) },
+                        modifier = Modifier.testTag("settings_test_audio_button"),
+                    )
+                    RpgOutlineButton(
+                        text = "Test Starfall",
+                        compact = true,
+                        onClick = { sfx.starfallChime() },
+                        modifier = Modifier.testTag("settings_test_starfall_button"),
+                    )
+                    RpgOutlineButton(
+                        text = "Test Bell",
+                        compact = true,
+                        onClick = { sfx.bellToll(0.75f) },
+                        modifier = Modifier.testTag("settings_test_bell_button"),
+                    )
+                }
             }
         }
     }

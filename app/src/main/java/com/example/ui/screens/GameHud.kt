@@ -110,6 +110,7 @@ fun GameHudScreen(
                 clock = dayInfo.clock,
                 weatherLabel = weatherMeta.label,
                 weatherHint = weatherMeta.hint,
+                activeAnomaly = uiState.activeAnomaly,
                 zoneDisplayName = zoneMeta?.name ?: uiState.currentZone.wire,
                 muted = settings.muted,
                 musicEnabled = settings.musicEnabled,
@@ -1011,6 +1012,7 @@ private fun PlayTopHeader(
     clock: String,
     weatherLabel: String,
     weatherHint: String,
+    activeAnomaly: ActiveWorldAnomaly? = null,
     zoneDisplayName: String,
     muted: Boolean,
     musicEnabled: Boolean,
@@ -1154,6 +1156,33 @@ private fun PlayTopHeader(
                             )
                         },
                     )
+                    if (activeAnomaly != null) {
+                        val aDef = getWorldAnomalyDef(activeAnomaly.kind)
+                        Spacer(Modifier.width(6.dp))
+                        RpgChipBadge(
+                            text = "✦ ${activeAnomaly.kind.label} ${activeAnomaly.remainingSec.toInt()}s",
+                            color = parseComposeColor(activeAnomaly.kind.accentHex),
+                            fontSize = 10.5.sp,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clickable {
+                                    inspector.show(
+                                        buildGenericInfoDetail(
+                                            title = aDef?.title ?: activeAnomaly.kind.label,
+                                            subtitle = "${aDef?.subtitle ?: "Active Sky Anomaly"} · ${activeAnomaly.remainingSec.toInt()}s left",
+                                            accentHex = activeAnomaly.kind.accentHex,
+                                            monogram = "✦",
+                                            paragraphs = listOf(
+                                                aDef?.loreNote ?: "",
+                                                "Active Effect: ${aDef?.effectSummary ?: ""}",
+                                                "Advice: ${aDef?.shelterAdvice ?: ""}",
+                                            ),
+                                        ),
+                                    )
+                                }
+                                .testTag("hud_active_anomaly_chip"),
+                        )
+                    }
                 }
             }
 

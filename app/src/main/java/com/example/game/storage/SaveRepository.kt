@@ -675,6 +675,32 @@ object SaveRepository {
         put("totalRareHarvestEvents", p.totalRareHarvestEvents)
         put("totalToolsCrafted", p.totalToolsCrafted)
         put("gathererSenseCooldownSec", p.gathererSenseCooldownSec)
+        put("mysteryProgress", JSONObject().apply {
+            for ((k, mp) in p.mysteryProgress) {
+                put(k, JSONObject().apply {
+                    put("stage", mp.stage.wire)
+                    put("foundClues", JSONArray().apply { mp.foundClues.forEach { put(it) } })
+                    mp.chosenBranchId?.let { put("chosenBranchId", it) }
+                    put("solvedDay", mp.solvedDay)
+                })
+            }
+        })
+        put("bestiaryKills", JSONObject().apply {
+            for ((k, v) in p.bestiaryKills) put(k, v)
+        })
+        put("discoveredAnomalies", JSONObject().apply {
+            for ((k, rec) in p.discoveredAnomalies) {
+                put(k, JSONObject().apply {
+                    put("kind", rec.kind.wire)
+                    put("firstSeenDay", rec.firstSeenDay)
+                    put("sightings", rec.sightings)
+                    put("firstBiome", rec.firstBiome.wire)
+                })
+            }
+        })
+        put("receivedLetters", JSONArray().apply { p.receivedLetters.forEach { put(it) } })
+        put("readLetters", JSONArray().apply { p.readLetters.forEach { put(it) } })
+        put("worldAftermathTags", JSONArray().apply { p.worldAftermathTags.forEach { put(it) } })
     }
 
     private fun buildSlotMetaJson(
@@ -1222,6 +1248,71 @@ object SaveRepository {
             totalRareHarvestEvents = o.optInt("totalRareHarvestEvents", 0).coerceAtLeast(0),
             totalToolsCrafted = o.optInt("totalToolsCrafted", 0).coerceAtLeast(0),
             gathererSenseCooldownSec = o.optDouble("gathererSenseCooldownSec", 0.0).coerceAtLeast(0.0),
+            mysteryProgress = mutableMapOf<String, MysteryProgress>().apply {
+                o.optJSONObject("mysteryProgress")?.let { obj ->
+                    val keys = obj.keys()
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        val mObj = obj.optJSONObject(k) ?: continue
+                        val clues = mutableListOf<String>()
+                        mObj.optJSONArray("foundClues")?.let { arr ->
+                            for (i in 0 until arr.length()) arr.optString(i).takeIf { it.isNotBlank() }?.let { clues += it }
+                        }
+                        val chosen = mObj.optString("chosenBranchId", "").takeIf { it.isNotBlank() }
+                        this[k] = MysteryProgress(
+                            mysteryId = k,
+                            stage = MysteryStage.fromWire(mObj.optString("stage", "unseen")),
+                            foundClues = clues,
+                            chosenBranchId = chosen,
+                            solvedDay = mObj.optInt("solvedDay", 0).coerceAtLeast(0),
+                        )
+                    }
+                }
+            },
+            bestiaryKills = mutableMapOf<String, Int>().apply {
+                o.optJSONObject("bestiaryKills")?.let { obj ->
+                    val keys = obj.keys()
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        this[k] = obj.optInt(k, 0).coerceAtLeast(0)
+                    }
+                }
+            },
+            discoveredAnomalies = mutableMapOf<String, AnomalyDiscoveryRecord>().apply {
+                o.optJSONObject("discoveredAnomalies")?.let { obj ->
+                    val keys = obj.keys()
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        val aObj = obj.optJSONObject(k) ?: continue
+                        val kind = WorldAnomalyKind.fromWire(aObj.optString("kind", k)) ?: continue
+                        val biome = BiomeId.fromWire(aObj.optString("firstBiome", BiomeId.VALENFORD.wire)) ?: BiomeId.VALENFORD
+                        this[k] = AnomalyDiscoveryRecord(
+                            kind = kind,
+                            firstSeenDay = aObj.optInt("firstSeenDay", 1).coerceAtLeast(1),
+                            sightings = aObj.optInt("sightings", 1).coerceAtLeast(1),
+                            firstBiome = biome,
+                        )
+                    }
+                }
+            },
+            receivedLetters = mutableListOf<String>().apply {
+                val arr = o.optJSONArray("receivedLetters")
+                if (arr != null) {
+                    for (i in 0 until arr.length()) arr.optString(i).takeIf { it.isNotBlank() }?.let { add(it) }
+                } else {
+                    add("letter_bramwell_welcome")
+                }
+            },
+            readLetters = mutableListOf<String>().apply {
+                o.optJSONArray("readLetters")?.let { arr ->
+                    for (i in 0 until arr.length()) arr.optString(i).takeIf { it.isNotBlank() }?.let { add(it) }
+                }
+            },
+            worldAftermathTags = mutableListOf<String>().apply {
+                o.optJSONArray("worldAftermathTags")?.let { arr ->
+                    for (i in 0 until arr.length()) arr.optString(i).takeIf { it.isNotBlank() }?.let { add(it) }
+                }
+            },
         )
         normalizePlayerEquipment(player)
         return player

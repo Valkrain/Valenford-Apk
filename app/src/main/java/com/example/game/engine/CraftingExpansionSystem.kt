@@ -190,8 +190,15 @@ fun socketItemWithGem(
     gemTemplateId: String,
     nearAnvilOrBank: Boolean = false,
     callbacks: SimulationCallbacks? = null,
+    stationCtx: CraftingStationContext = CraftingStationContext(),
 ): SocketEnhancementResult {
     val p = session.player
+    val reqStations = getSocketGemRequiredStations()
+    if (!stationCtx.matchesAny(reqStations)) {
+        val msg = "Requires ${formatStationsLabel(reqStations)} nearby to socket gems."
+        setStatus(session, msg)
+        return SocketEnhancementResult(false, msg)
+    }
     if (equipmentItem.category != ItemCategory.EQUIPMENT || equipmentItem.isUnidentified) {
         return SocketEnhancementResult(false, "Select identified equipment to socket.")
     }
@@ -233,8 +240,15 @@ fun punchEquipmentSocket(
     equipmentItem: GameItem,
     nearAnvilOrBank: Boolean = false,
     callbacks: SimulationCallbacks? = null,
+    stationCtx: CraftingStationContext = CraftingStationContext(),
 ): SocketEnhancementResult {
     val p = session.player
+    val reqStations = getPunchSocketRequiredStations()
+    if (!stationCtx.matchesAny(reqStations)) {
+        val msg = "Requires ${formatStationsLabel(reqStations)} nearby to punch gear sockets."
+        setStatus(session, msg)
+        return SocketEnhancementResult(false, msg)
+    }
     if (equipmentItem.category != ItemCategory.EQUIPMENT || equipmentItem.isUnidentified) {
         return SocketEnhancementResult(false, "Select identified equipment.")
     }
@@ -284,8 +298,15 @@ fun quenchEquipment(
     oilTemplateId: String,
     nearAnvilOrBank: Boolean = false,
     callbacks: SimulationCallbacks? = null,
+    stationCtx: CraftingStationContext = CraftingStationContext(),
 ): SocketEnhancementResult {
     val p = session.player
+    val reqStations = getQuenchBladeRequiredStations()
+    if (!stationCtx.matchesAny(reqStations)) {
+        val msg = "Requires ${formatStationsLabel(reqStations)} nearby to permanently quench blades."
+        setStatus(session, msg)
+        return SocketEnhancementResult(false, msg)
+    }
     if (equipmentItem.category != ItemCategory.EQUIPMENT || equipmentItem.isUnidentified) {
         return SocketEnhancementResult(false, "Select identified weapons or offhands to quench.")
     }
@@ -331,8 +352,15 @@ fun applyTailoringLining(
     liningTemplateId: String,
     nearAnvilOrBank: Boolean = false,
     callbacks: SimulationCallbacks? = null,
+    stationCtx: CraftingStationContext = CraftingStationContext(),
 ): SocketEnhancementResult {
     val p = session.player
+    val reqStations = getApplyLiningRequiredStations()
+    if (!stationCtx.matchesAny(reqStations)) {
+        val msg = "Requires ${formatStationsLabel(reqStations)} nearby to sew armor linings."
+        setStatus(session, msg)
+        return SocketEnhancementResult(false, msg)
+    }
     if (equipmentItem.category != ItemCategory.EQUIPMENT || equipmentItem.isUnidentified) {
         return SocketEnhancementResult(false, "Select identified armor or a cloak to reinforce.")
     }
@@ -369,9 +397,15 @@ fun transmuteMaterials(
     ruleId: String,
     nearAnvilOrBank: Boolean = false,
     callbacks: SimulationCallbacks? = null,
+    stationCtx: CraftingStationContext = CraftingStationContext(),
 ): GameItem? {
     val p = session.player
     val rule = TRANSMUTE_RULES.firstOrNull { it.id == ruleId } ?: return null
+    val reqStations = getTransmuteRequiredStations()
+    if (!stationCtx.matchesAny(reqStations)) {
+        setStatus(session, "Requires ${formatStationsLabel(reqStations)} nearby for ${rule.title}.")
+        return null
+    }
     val alch = p.skills[SkillId.ALCHEMY] ?: 0.0
     if (alch < rule.minAlchemy) {
         setStatus(session, "Requires Alchemy ${rule.minAlchemy.toInt()} for ${rule.title}.")

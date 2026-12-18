@@ -36,6 +36,7 @@ import com.example.game.GameUiSnapshot
 import com.example.game.GameViewModel
 import com.example.game.data.*
 import com.example.game.engine.SOCKETABLE_GEMS
+import com.example.game.engine.getRepairOrSalvageRequiredStations
 import com.example.game.model.*
 import com.example.ui.canvas.ItemSpriteCanvas
 import com.example.ui.canvas.MagicItemSpriteCanvas
@@ -370,6 +371,7 @@ fun GearPaperdollTab(
         }
 
         // All 10 Equipment Slots
+        val canStationRepair = uiState.stationContext.matchesAny(getRepairOrSalvageRequiredStations())
         slots.forEach { slot ->
             val item = player.equipment[slot]
             val worn = isItemWorn(item)
@@ -385,7 +387,13 @@ fun GearPaperdollTab(
                                     subtitleOverride = "Equipped · ${slot.wire.uppercase()}",
                                     actions = buildList {
                                         if (item.maxDurability != null && (item.durability ?: item.maxDurability!!) < item.maxDurability!!) {
-                                            add(DetailAction("Repair", isPrimary = true) { viewModel.repairItem(item) })
+                                            add(
+                                                DetailAction(
+                                                    label = if (canStationRepair) "Repair" else "Repair (Needs Anvil/Bench)",
+                                                    isPrimary = true,
+                                                    enabled = canStationRepair,
+                                                ) { viewModel.repairItem(item) },
+                                            )
                                         }
                                         add(
                                             DetailAction("Remove to Pack", accentColorHex = "#FB923C") {
@@ -483,9 +491,11 @@ fun GearPaperdollTab(
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             if (item.maxDurability != null && (item.durability ?: item.maxDurability!!) < item.maxDurability!!) {
                                 RpgOutlineButton(
-                                    text = "Repair",
+                                    text = if (canStationRepair) "Repair" else "Needs Anvil",
+                                    enabled = canStationRepair,
                                     compact = true,
                                     onClick = { viewModel.repairItem(item) },
+                                    modifier = Modifier.heightIn(min = 48.dp),
                                 )
                             }
                             RpgOutlineButton(

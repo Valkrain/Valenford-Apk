@@ -76,9 +76,20 @@ fun isFenceMerchantId(session: GameWorldSession, merchantId: String?): Boolean {
     }
 }
 
-fun handleSmelt(session: GameWorldSession, recipeId: String, nearAnvilOrBank: Boolean, callbacks: SimulationCallbacks? = null): Boolean {
+fun handleSmelt(
+    session: GameWorldSession,
+    recipeId: String,
+    nearAnvilOrBank: Boolean,
+    callbacks: SimulationCallbacks? = null,
+    stationCtx: CraftingStationContext = CraftingStationContext(),
+): Boolean {
     val p = session.player
     val rec = SMELT_RECIPES.firstOrNull { it.id == recipeId } ?: return false
+    val reqStations = getSmeltRequiredStations()
+    if (!stationCtx.matchesAny(reqStations)) {
+        setStatus(session, "Requires ${formatStationsLabel(reqStations)} nearby to smelt ${rec.name}.")
+        return false
+    }
     val bs = p.skills[SkillId.BLACKSMITHING] ?: 0.0
     if (bs < rec.minSkill) {
         setStatus(session, "Requires Blacksmithing ${rec.minSkill.toInt()} to smelt ${rec.name}.")
@@ -108,13 +119,14 @@ fun handleCraftSupply(
     nearAnvilOrBank: Boolean,
     callbacks: SimulationCallbacks? = null,
     activeStation: HouseStationKind? = null,
+    stationCtx: CraftingStationContext = CraftingStationContext(),
 ): Boolean {
     val p = session.player
     val rec = FIELD_CRAFT_RECIPES.firstOrNull { it.id == recipeId } ?: return false
-    val sk = p.skills[rec.skillUsed] ?: 0.0
-    val blueprintUnlocked = rec.id in p.unlockedCartographerRecipes
-    if (!blueprintUnlocked && sk < rec.minSkill) {
-        setStatus(session, "Requires ${getSkillDisplayName(rec.skillUsed)} ${rec.minSkill.toInt()} for ${rec.name}.")
+    val effectiveCtx = stationCtx.withHouseStation(activeStation)
+    val elig = getFieldCraftEligibility(rec, p, effectiveCtx)
+    if (!elig.allowed) {
+        setStatus(session, elig.denialReason ?: "Cannot craft ${rec.name} here.")
         return false
     }
     for ((tid, _, qty) in rec.inputs) {
@@ -123,7 +135,10 @@ fun handleCraftSupply(
             return false
         }
     }
-    val stationMatches = when (activeStation) {
+    val rule = getFieldCraftAccessRule(rec)
+    val stationMatches = rule.allowedStations.any {
+        it != CraftingStationKind.CAMPFIRE && it in effectiveCtx.activeStations
+    } || when (activeStation) {
         HouseStationKind.COOKING_HEARTH -> rec.skillUsed == SkillId.COOKING || rec.skillUsed == SkillId.SURVIVAL || rec.categoryLabel.contains("Food", true) || rec.categoryLabel.contains("Camp", true)
         HouseStationKind.ALCHEMY_TABLE -> rec.skillUsed == SkillId.ALCHEMY || rec.skillUsed == SkillId.MAGERY || rec.skillUsed == SkillId.RUNECRAFT
         HouseStationKind.CRAFTING_BENCH -> rec.skillUsed in setOf(SkillId.TAILORING, SkillId.LUMBERJACKING, SkillId.TINKERING, SkillId.BLACKSMITHING, SkillId.SURVIVAL)
@@ -134,7 +149,7 @@ fun handleCraftSupply(
     var savedReagentName: String? = null
     for ((idx, inp) in rec.inputs.withIndex()) {
         val (tid, name, qty) = inp
-        val stationSave = activeStation == HouseStationKind.ALCHEMY_TABLE && stationMatches && idx == 0 && qty == 1 && Random.nextDouble() < 0.20
+        val stationSave = effectiveCtx.hasAlchemyTable && stationMatches && idx == 0 && qty == 1 && Random.nextDouble() < 0.20
         val cleanPruningSave = isAlchemyRecipe && alchLv >= 30.0 && idx == 0 && qty == 1 && Random.nextDouble() < 0.22
         if (stationSave || cleanPruningSave) {
             savedReagentName = name
@@ -180,8 +195,14 @@ fun handleForgeCustomItem(
     nearAnvilOrBank: Boolean,
     callbacks: SimulationCallbacks? = null,
     focus: ModularCraftFocus = ModularCraftFocus.BALANCED,
+    stationCtx: CraftingStationContext = CraftingStationContext(),
 ): GameItem? {
     val p = session.player
+    val reqStations = getForgeBlueprintRequiredStations(blueprint)
+    if (!stationCtx.matchesAny(reqStations)) {
+        setStatus(session, "Requires ${formatStationsLabel(reqStations)} nearby to forge ${blueprint.name}.")
+        return null
+    }
     if (materialId !in blueprint.allowedMaterials) return null
     val matDef = MATERIALS.getValue(materialId)
     val sk = p.skills[blueprint.craftSkill] ?: 0.0
@@ -568,7 +589,17 @@ fun handleUseItemFromPack(session: GameWorldSession, item: GameItem, callbacks: 
     }
 }
 
-fun handleRepairItem(session: GameWorldSession, item: GameItem, callbacks: SimulationCallbacks? = null): Boolean {
+fun handleRepairItem(
+    session: GameWorldSession,
+    item: GameItem,
+    callbacks: SimulationCallbacks? = null,
+    stationCtx: CraftingStationContext = CraftingStationContext(),
+): Boolean {
+    val reqStations = getRepairOrSalvageRequiredStations()
+    if (!stationCtx.matchesAny(reqStations)) {
+        setStatus(session, "Requires ${formatStationsLabel(reqStations)} nearby to repair gear (or use a Whetstone Repair Kit from Pack).")
+        return false
+    }
     val p = session.player
     val maxD = item.maxDurability ?: return false
     val curD = item.durability ?: maxD
@@ -586,7 +617,16 @@ fun handleRepairItem(session: GameWorldSession, item: GameItem, callbacks: Simul
     return true
 }
 
-fun handleRepairAll(session: GameWorldSession, callbacks: SimulationCallbacks? = null): Int {
+fun handleRepairAll(
+    session: GameWorldSession,
+    callbacks: SimulationCallbacks? = null,
+    stationCtx: CraftingStationContext = CraftingStationContext(),
+): Int {
+    val reqStations = getRepairOrSalvageRequiredStations()
+    if (!stationCtx.matchesAny(reqStations)) {
+        setStatus(session, "Requires ${formatStationsLabel(reqStations)} nearby for batch repairs.")
+        return 0
+    }
     val p = session.player
     var repairedCount = 0
     val allGear = p.equipment.values + p.inventory.filter { it.category == ItemCategory.EQUIPMENT }
@@ -594,7 +634,7 @@ fun handleRepairAll(session: GameWorldSession, callbacks: SimulationCallbacks? =
         val maxD = g.maxDurability ?: continue
         val curD = g.durability ?: maxD
         if (curD < maxD) {
-            if (handleRepairItem(session, g, callbacks)) repairedCount++ else break
+            if (handleRepairItem(session, g, callbacks, stationCtx)) repairedCount++ else break
         }
     }
     if (repairedCount > 0) setStatus(session, "Repaired $repairedCount item(s) to full durability.")
@@ -606,7 +646,17 @@ fun handleToggleLockItem(session: GameWorldSession, item: GameItem) {
     sfx.click()
 }
 
-fun handleSalvageItem(session: GameWorldSession, item: GameItem, callbacks: SimulationCallbacks? = null): Boolean {
+fun handleSalvageItem(
+    session: GameWorldSession,
+    item: GameItem,
+    callbacks: SimulationCallbacks? = null,
+    stationCtx: CraftingStationContext = CraftingStationContext(),
+): Boolean {
+    val reqStations = getRepairOrSalvageRequiredStations()
+    if (!stationCtx.matchesAny(reqStations)) {
+        setStatus(session, "Requires ${formatStationsLabel(reqStations)} nearby to salvage gear.")
+        return false
+    }
     val p = session.player
     if (item.locked || item.category != ItemCategory.EQUIPMENT || item.isUnidentified) return false
     if (!p.inventory.removeAll { it.id == item.id }) return false
@@ -618,7 +668,17 @@ fun handleSalvageItem(session: GameWorldSession, item: GameItem, callbacks: Simu
     return true
 }
 
-fun handleSalvageBatch(session: GameWorldSession, mode: String, callbacks: SimulationCallbacks? = null): Int {
+fun handleSalvageBatch(
+    session: GameWorldSession,
+    mode: String,
+    callbacks: SimulationCallbacks? = null,
+    stationCtx: CraftingStationContext = CraftingStationContext(),
+): Int {
+    val reqStations = getRepairOrSalvageRequiredStations()
+    if (!stationCtx.matchesAny(reqStations)) {
+        setStatus(session, "Requires ${formatStationsLabel(reqStations)} nearby to salvage gear.")
+        return 0
+    }
     val p = session.player
     val targets = p.inventory.filter { it ->
         it.category == ItemCategory.EQUIPMENT && !it.locked && !it.isUnidentified &&
@@ -626,7 +686,7 @@ fun handleSalvageBatch(session: GameWorldSession, mode: String, callbacks: Simul
     }
     var count = 0
     for (item in targets) {
-        if (handleSalvageItem(session, item, callbacks)) count++
+        if (handleSalvageItem(session, item, callbacks, stationCtx)) count++
     }
     if (count > 0) setStatus(session, "Batch-salvaged $count piece(s) of gear.")
     return count
@@ -653,7 +713,13 @@ fun handleEtchRune(
     recipe: RuneEtchRecipeDef,
     nearAnvilOrBank: Boolean,
     callbacks: SimulationCallbacks? = null,
+    stationCtx: CraftingStationContext = CraftingStationContext(),
 ): Boolean {
+    val reqStations = getRunecraftRequiredStations()
+    if (!stationCtx.matchesAny(reqStations)) {
+        setStatus(session, "Requires ${formatStationsLabel(reqStations)} nearby to etch runes.")
+        return false
+    }
     val p = session.player
     val rc = p.skills[SkillId.RUNECRAFT] ?: 0.0
     if (rc < recipe.minRunecraft) {
@@ -930,6 +996,7 @@ fun handleReadLoreBook(
 ) {
     val p = session.player
     val book = LORE_BOOKS[bookId] ?: return
+    sfx.parchmentRustle()
     val firstRead = bookId !in p.readLoreBooks
     if (firstRead) {
         p.readLoreBooks += bookId
@@ -945,6 +1012,7 @@ fun handleReadLoreBook(
     } else {
         setStatus(session, "Opened '${book.title}'.")
     }
+    checkMysteryBookTriggers(session, bookId)
     // Check quests unlocked or advanced by town records
     if (bookId == "book_town_toll_ledger") {
         val bellQ = session.quests.firstOrNull { it.id == "bell_of_silverwind" }

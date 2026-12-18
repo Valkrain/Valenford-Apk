@@ -473,6 +473,11 @@ fun LoreAndCompendiumTab(
     val knownRealms = REALM_LORE_ENTRIES.filter { it.id in player.discoveredRealms }
 
     val subTabs = listOf(
+        "mysteries" to "Mysteries (${uiState.solvedMysteriesCount}/${MYSTERY_DEFINITIONS.size})${if (uiState.readyMysteriesCount > 0) " ★" else ""}",
+        "era" to "Era",
+        "anomalies" to "Skies (${player.discoveredAnomalies.size}/${WORLD_ANOMALY_DEFS.size})",
+        "bestiary" to "Bestiary (${player.encounteredCreatures.size})",
+        "dispatches" to "Letters (${player.receivedLetters.size})${if (uiState.unreadLettersCount > 0) " •" else ""}",
         "chronicles" to "Chronicles (${1 + discoveredChronicles.size})",
         "deeds" to "Deeds (${uiState.claimedDeeds.size}/${HEROIC_DEEDS.size})${if (uiState.claimableDeedsCount > 0) " ★" else ""}",
         "books" to "Books (${readBooks.size}/${LORE_BOOKS.size})",
@@ -504,6 +509,11 @@ fun LoreAndCompendiumTab(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             when (subTab) {
+                "mysteries" -> MysteriesCodexView(viewModel, uiState)
+                "bestiary" -> BestiaryCodexView(viewModel, uiState)
+                "anomalies" -> AnomaliesCodexView(viewModel, uiState)
+                "dispatches" -> DispatchesCodexView(viewModel, uiState)
+                "era" -> EraChronicleView(viewModel, uiState)
                 "deeds" -> {
                     val deedsList = remember(uiState.revision) { evaluateHeroicDeeds(viewModel.session) }
                     val mastery = remember(uiState.revision) { computeHeroicDeedMasteryBonuses(player) }

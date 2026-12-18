@@ -24,11 +24,13 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import com.example.game.data.HOMESTEAD_PLOT_RADIUS
 import com.example.game.data.getSeasonForDay
+import com.example.game.data.getWorldAnomalyDef
 import com.example.game.data.isFloraNodeKind
 import com.example.game.engine.TrapPhase
 import com.example.game.engine.getDayPhaseInfo
 import com.example.game.engine.getTrapPhase
 import com.example.game.model.GameSettings
+import com.example.game.model.WorldAnomalyKind
 import com.example.game.engine.GameWorldSession
 import com.example.game.engine.isoToWorldRot
 import com.example.game.engine.rotateGrid
@@ -1790,6 +1792,53 @@ fun WorldSceneCanvas(
                 floatTextPaint.color = argbWithAlpha(parseHexColor(ft.color), alpha / 255f)
                 canvas.drawText(ft.text, fx, fy - 42f - lift, floatTextPaint)
             }
+
+            // Phase C: Contextual Overhead Speech-Bubble Barks
+            if (session.overheadBarks.isNotEmpty()) {
+                val zoneRef = session.getZone()
+                val activeEnemies = session.getActiveEnemies()
+                for (bark in session.overheadBarks) {
+                    val anchorPos: Pair<Double, Double>? = when (bark.anchorType) {
+                        "player" -> p.x to p.y
+                        "npc" -> zoneRef.npcs.firstOrNull { it.id == bark.anchorId }?.let { it.x to it.y }
+                        "pet" -> p.companions.firstOrNull { it.id == bark.anchorId }?.let { it.x to it.y }
+                        "enemy" -> activeEnemies.firstOrNull { it.id == bark.anchorId && !it.dead }?.let { it.x to it.y }
+                        else -> null
+                    }
+                    if (anchorPos != null) {
+                        val (bx, by) = entityIsoF(anchorPos.first, anchorPos.second)
+                        val lifeRatio = (bark.remainingSec / bark.durationSec.coerceAtLeast(0.1)).toFloat().coerceIn(0f, 1f)
+                        val alpha = (min(1f, min(lifeRatio * 4f, (1f - lifeRatio) * 10f + 0.1f)) * 235f).roundToInt().coerceIn(0, 235)
+                        val textW = floatTextPaint.measureText(bark.text).coerceAtLeast(48f)
+                        val padX = 10f
+                        val bubbleH = 22f
+                        val topY = by - 76f
+                        PixelPaints.tmpRectF.set(bx - textW * 0.5f - padX, topY - bubbleH, bx + textW * 0.5f + padX, topY)
+                        PixelPaints.fill.color = Color.argb((alpha * 0.85f).roundToInt(), 18, 16, 22)
+                        canvas.drawRoundRect(PixelPaints.tmpRectF, 8f, 8f, PixelPaints.fill)
+                        PixelPaints.stroke.color = argbWithAlpha(parseHexColor(bark.tone.accentHex), alpha / 255f)
+                        PixelPaints.stroke.strokeWidth = 1.4f
+                        canvas.drawRoundRect(PixelPaints.tmpRectF, 8f, 8f, PixelPaints.stroke)
+                        floatTextPaint.color = argbWithAlpha(parseHexColor(bark.tone.accentHex), alpha / 255f)
+                        canvas.drawText(bark.text, bx, topY - 7f, floatTextPaint)
+                    }
+                }
+            }
+
+            // Phase B: Thunderhead Lightning Telegraph Ring
+            val anomRing = session.activeAnomaly
+            if (activeBuilding == null && anomRing != null && anomRing.lightningTelegraphSec > 0.0) {
+                val tx = anomRing.lightningTargetX
+                val ty = anomRing.lightningTargetY
+                if (tx != null && ty != null) {
+                    val (lx, ly) = entityIsoF(tx, ty)
+                    val pulse = 0.65f + 0.35f * sin(time * 18f)
+                    PixelPaints.stroke.color = Color.argb((pulse * 220f).roundToInt(), 196, 181, 253)
+                    PixelPaints.stroke.strokeWidth = 2.5f
+                    PixelPaints.tmpRectF.set(lx - 38f, ly - 20f, lx + 38f, ly + 20f)
+                    canvas.drawOval(PixelPaints.tmpRectF, PixelPaints.stroke)
+                }
+            }
             canvas.restore()
 
             // 8. Dynamic Weather Overlay (outdoors) or Atmospheric Motes (indoors)
@@ -1951,6 +2000,58 @@ fun WorldSceneCanvas(
                             }
                         }
                     }
+                }
+            }
+
+            // 8c. Phase B: Dynamic World Anomaly Atmospheric Overlay
+            val activeAnom = if (activeBuilding == null) session.activeAnomaly else null
+            if (activeAnom != null && !p.isDead) {
+                val aDef = getWorldAnomalyDef(activeAnom.kind)
+                if (aDef != null) {
+                    val (r, g, b) = aDef.tintColorRgb
+                    PixelPaints.fill.color = Color.argb((aDef.tintAlpha * 255f).roundToInt().coerceIn(0, 120), r, g, b)
+                    canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), PixelPaints.fill)
+                }
+                val fw = width.toFloat()
+                val fh = height.toFloat()
+                when (activeAnom.kind) {
+                    WorldAnomalyKind.STARFALL -> {
+                        PixelPaints.stroke.color = Color.argb(190, 224, 242, 254)
+                        PixelPaints.stroke.strokeWidth = 2f
+                        for (i in 0 until 6) {
+                            val tCycle = (time * 0.55f + i * 0.31f) % 1.4f
+                            if (tCycle < 0.45f) {
+                                val sx = (((i * 277f + 80f) % (fw * 0.85f)) + tCycle * 320f)
+                                val sy = (((i * 113f) % (fh * 0.55f)) + tCycle * 220f)
+                                canvas.drawLine(sx, sy, sx - 36f, sy - 22f, PixelPaints.stroke)
+                            }
+                        }
+                    }
+                    WorldAnomalyKind.BLOSSOM_DRIFT -> {
+                        for (i in 0 until 26) {
+                            val bx = (((i * 199f + time * 48f + sin(time * 1.4f + i) * 28f) % fw) + fw) % fw
+                            val by = (((i * 241f + time * 26f) % fh) + fh) % fh
+                            PixelPaints.fill.color = if (i % 2 == 0) Color.argb(175, 253, 224, 71) else Color.argb(165, 251, 207, 232)
+                            canvas.drawRect(bx, by, bx + 3.2f, by + 2.4f, PixelPaints.fill)
+                        }
+                    }
+                    WorldAnomalyKind.EMBER_STORM -> {
+                        for (i in 0 until 32) {
+                            val ex = (((i * 163f + time * 85f) % fw) + fw) % fw
+                            val ey = (((i * 229f - time * 64f) % fh) + fh) % fh
+                            PixelPaints.fill.color = Color.argb(190, 251, 146, 60)
+                            canvas.drawRect(ex, ey, ex + 2.6f, ey + 2.6f, PixelPaints.fill)
+                        }
+                    }
+                    WorldAnomalyKind.KING_TIDE -> {
+                        for (i in 0 until 14) {
+                            val kx = (((i * 251f + time * 24f) % fw) + fw) % fw
+                            val ky = (((i * 187f + sin(time * 0.8f + i) * 18f) % fh) + fh) % fh
+                            PixelPaints.fill.color = Color.argb(72, 94, 234, 212)
+                            canvas.drawCircle(kx, ky, 4.5f, PixelPaints.fill)
+                        }
+                    }
+                    else -> {}
                 }
             }
 

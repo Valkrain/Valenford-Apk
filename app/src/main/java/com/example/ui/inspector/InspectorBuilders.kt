@@ -236,13 +236,26 @@ fun buildFieldCraftRecipeDetail(
     player: PlayerState,
     nearBank: Boolean,
     actions: List<DetailAction> = emptyList(),
+    stationCtx: CraftingStationContext = CraftingStationContext(),
 ): InspectableDetail {
+    val rule = getFieldCraftAccessRule(recipe)
+    val elig = getFieldCraftEligibility(recipe, player, stationCtx)
     val sk = player.skills[recipe.skillUsed] ?: 0.0
     val blueprintUnlocked = recipe.id in player.unlockedCartographerRecipes
-    val skillMet = sk >= recipe.minSkill || blueprintUnlocked
+    val skillMet = elig.skillMet
     val previewItem = createItemFromTemplate(recipe.outputId, recipe.outputQty)
 
     val reqRows = mutableListOf<DetailRow>()
+    reqRows += DetailRow(
+        label = "Required Station",
+        value = rule.stationRequirementLabel,
+        tone = if (elig.stationMet || elig.wildMet) DetailTone.POSITIVE else DetailTone.WARNING,
+    )
+    reqRows += DetailRow(
+        label = "Fieldcraft Tier",
+        value = rule.tier.label,
+        tone = if (elig.allowed) DetailTone.ACCENT else DetailTone.NEUTRAL,
+    )
     reqRows += DetailRow(
         label = "Skill Requirement",
         value = if (blueprintUnlocked) {
@@ -304,10 +317,18 @@ fun buildSmeltRecipeDetail(
     player: PlayerState,
     nearBank: Boolean,
     actions: List<DetailAction> = emptyList(),
+    stationCtx: CraftingStationContext = CraftingStationContext(),
 ): InspectableDetail {
     val bs = player.skills[SkillId.BLACKSMITHING] ?: 0.0
     val outputItem = createItemFromTemplate(recipe.outputId, 1)
+    val reqStations = getSmeltRequiredStations()
+    val stationMet = stationCtx.matchesAny(reqStations)
     val rows = mutableListOf(
+        DetailRow(
+            label = "Required Station",
+            value = formatStationsLabel(reqStations),
+            tone = if (stationMet) DetailTone.POSITIVE else DetailTone.WARNING,
+        ),
         DetailRow(
             label = "Skill Requirement",
             value = "Blacksmithing ${recipe.minSkill.toInt()}+ (You: ${bs.roundToInt()})",
@@ -344,11 +365,14 @@ fun buildForgeBlueprintDetail(
     nearBank: Boolean,
     isRare: Boolean = false,
     actions: List<DetailAction> = emptyList(),
+    stationCtx: CraftingStationContext = CraftingStationContext(),
 ): InspectableDetail {
     val matDef = MATERIALS.getValue(selectedMat)
     val resId = MATERIAL_TO_RESOURCE_ID[selectedMat] ?: ""
     val resQty = getAvailableResourceQty(player, resId, nearBank)
     val sk = player.skills[bp.craftSkill] ?: 0.0
+    val reqStations = getForgeBlueprintRequiredStations(bp)
+    val stationMet = stationCtx.matchesAny(reqStations)
     val odds = getCraftingMasteryOdds(sk, matDef.skillRequired)
     val ranges = getBlueprintAttributeRanges(bp.archetype, selectedMat, VisualStyle.CLASSIC, odds.tierSteps)
 
@@ -368,6 +392,11 @@ fun buildForgeBlueprintDetail(
     statRows += DetailRow("Bonus Enchantment Chance", "${(odds.enchantChance * 100).roundToInt()}%", DetailTone.MAGIC)
 
     val matRows = mutableListOf(
+        DetailRow(
+            label = "Required Station",
+            value = formatStationsLabel(reqStations),
+            tone = if (stationMet) DetailTone.POSITIVE else DetailTone.WARNING,
+        ),
         DetailRow(
             label = "Skill Required (${getSkillDisplayName(bp.craftSkill)})",
             value = "${matDef.skillRequired.toInt()}+ for ${matDef.name} (You: ${sk.roundToInt()})",
@@ -412,11 +441,14 @@ fun buildRuneRecipeDetail(
     player: PlayerState,
     nearBank: Boolean,
     actions: List<DetailAction> = emptyList(),
+    stationCtx: CraftingStationContext = CraftingStationContext(),
 ): InspectableDetail {
     val rcLevel = player.skills[SkillId.RUNECRAFT] ?: 0.0
     val blankStones = getAvailableResourceQty(player, "blank_runestone", nearBank)
     val extra = recipe.extraReagent
     val extraHave = extra?.let { getAvailableResourceQty(player, it.first, nearBank) } ?: 0
+    val reqStations = getRunecraftRequiredStations()
+    val stationMet = stationCtx.matchesAny(reqStations)
 
     val rows = mutableListOf(
         DetailRow("Target Equipment Type", recipe.targetType.replaceFirstChar { it.uppercase() }, DetailTone.ACCENT),
@@ -426,6 +458,11 @@ fun buildRuneRecipeDetail(
         rows += DetailRow("Special Rune Proc", proc, DetailTone.GOLD)
     }
     val costRows = mutableListOf(
+        DetailRow(
+            label = "Required Station",
+            value = formatStationsLabel(reqStations),
+            tone = if (stationMet) DetailTone.POSITIVE else DetailTone.WARNING,
+        ),
         DetailRow(
             label = "Runecraft Level",
             value = "${recipe.minRunecraft.toInt()}+ required (You: ${rcLevel.roundToInt()})",
@@ -467,13 +504,21 @@ fun buildTransmuteDetail(
     player: PlayerState,
     nearBank: Boolean,
     actions: List<DetailAction> = emptyList(),
+    stationCtx: CraftingStationContext = CraftingStationContext(),
 ): InspectableDetail {
     val alchLv = player.skills[SkillId.ALCHEMY] ?: 0.0
     val inHave = getAvailableResourceQty(player, rule.inputId, nearBank)
     val secHave = rule.secondaryId?.let { getAvailableResourceQty(player, it, nearBank) } ?: 0
     val outSample = createItemFromTemplate(rule.outputId, rule.outputQty)
+    val reqStations = getTransmuteRequiredStations()
+    val stationMet = stationCtx.matchesAny(reqStations)
 
     val rows = mutableListOf(
+        DetailRow(
+            label = "Required Station",
+            value = formatStationsLabel(reqStations),
+            tone = if (stationMet) DetailTone.POSITIVE else DetailTone.WARNING,
+        ),
         DetailRow(
             label = "Alchemy Level",
             value = "${rule.minAlchemy.toInt()}+ required (You: ${alchLv.roundToInt()})",
@@ -516,11 +561,14 @@ fun buildBossSetPieceDetail(
     player: PlayerState,
     nearBank: Boolean,
     actions: List<DetailAction> = emptyList(),
+    stationCtx: CraftingStationContext = CraftingStationContext(),
 ): InspectableDetail {
     val sk = player.skills[piece.craftSkill] ?: 0.0
     val trophyQty = getAvailableResourceQty(player, setDef.trophyId, nearBank)
     val eqCount = player.equipment.values.count { it.setId == setDef.setId }
     val vis = ItemVisuals(piece.archetype, piece.material, VisualStyle.RUNED, piece.trim, piece.dyeColor)
+    val reqStations = getBossSetPieceRequiredStations(piece)
+    val stationMet = stationCtx.matchesAny(reqStations)
 
     val statRows = mutableListOf<DetailRow>()
     piece.damage?.let { statRows += DetailRow("Base Damage", "$it", DetailTone.WARNING) }
@@ -530,6 +578,11 @@ fun buildBossSetPieceDetail(
     statRows += DetailRow("Max Durability", "${piece.durability}", DetailTone.NEUTRAL)
 
     val matRows = mutableListOf(
+        DetailRow(
+            label = "Required Station",
+            value = formatStationsLabel(reqStations),
+            tone = if (stationMet) DetailTone.POSITIVE else DetailTone.WARNING,
+        ),
         DetailRow(
             label = "Skill Required",
             value = "${getSkillDisplayName(piece.craftSkill)} ${piece.minSkill.toInt()}+ (You: ${sk.roundToInt()})",

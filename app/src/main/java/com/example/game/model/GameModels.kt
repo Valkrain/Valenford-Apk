@@ -428,6 +428,13 @@ data class PlayerState(
     var totalRareHarvestEvents: Int = 0,
     var totalToolsCrafted: Int = 0,
     var gathererSenseCooldownSec: Double = 0.0,
+    // Expansion Phases A–D: Mysteries, Bestiary Kills, World Anomalies, Hearth-Letters & Aftermath
+    val mysteryProgress: MutableMap<String, MysteryProgress> = mutableMapOf(),
+    val bestiaryKills: MutableMap<String, Int> = mutableMapOf(),
+    val discoveredAnomalies: MutableMap<String, AnomalyDiscoveryRecord> = mutableMapOf(),
+    val receivedLetters: MutableList<String> = mutableListOf("letter_bramwell_welcome"),
+    val readLetters: MutableList<String> = mutableListOf(),
+    val worldAftermathTags: MutableList<String> = mutableListOf(),
 )
 
 data class GathererSensePulse(
@@ -1253,6 +1260,9 @@ data class GameSettings(
     val musicVolume: Int = 75,
     val sfxVolume: Int = 90,
     val ambientVolume: Int = 85,
+    val hearthVolume: Int = 80,
+    val anomalyVolume: Int = 85,
+    val barkFrequency: BarkFrequency = BarkFrequency.BALANCED,
     val musicEnabled: Boolean = true,
     val muted: Boolean = false,
     val lightingIntensity: Int = 100,

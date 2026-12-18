@@ -99,6 +99,7 @@ data class GameUiSnapshot(
     val activeSaveSlot: Int = 1,
     val difficulty: DifficultyMode = DifficultyMode.CLASSIC,
     val proximity: ProximitySnapshot = ProximitySnapshot(),
+    val stationContext: CraftingStationContext = CraftingStationContext(),
     val autoMarchActive: Boolean = false,
     val isBlocking: Boolean = false,
     val isHoldingAttack: Boolean = false,
@@ -246,6 +247,11 @@ data class GameUiSnapshot(
     val pickpocketSuccessOdds: Int = 0,
     val activePickpocket: PickpocketSessionState? = null,
     val activeWatchConfrontation: WatchConfrontationState? = null,
+    // Expansion Phases A–D: Mysteries, Dispatches, Bestiary & Active World Anomaly
+    val activeAnomaly: ActiveWorldAnomaly? = null,
+    val unreadLettersCount: Int = 0,
+    val readyMysteriesCount: Int = 0,
+    val solvedMysteriesCount: Int = 0,
 )
 
 data class ActiveBossHudInfo(
@@ -335,6 +341,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         override fun onOpenForge() {
+            val st = currentStationContext()
+            if (!st.hasAnvil && (st.hasCampfire || st.hasCookingHearth || st.hasAlchemyTable || st.hasWorkbench)) {
+                forgeTab = ForgeTab.CRAFT
+            }
             activeModal = ActiveModal.FORGE
             emitUiNow()
         }
@@ -438,6 +448,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         sfx.setMusicVolume(s.musicVolume / 100f)
         sfx.setSfxVolume(s.sfxVolume / 100f)
         sfx.setAmbientVolume(s.ambientVolume / 100f)
+        sfx.setHearthVolume(s.hearthVolume / 100f)
+        sfx.setAnomalyVolume(s.anomalyVolume / 100f)
         sfx.setMuted(s.muted)
         sfx.setMusicEnabled(s.musicEnabled)
     }
@@ -744,6 +756,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 inputVec = PlayerInputVector(inputDx, inputDy),
                 nightSightSetting = false,
                 callbacks = simCallbacks,
+                barkFrequency = _settings.value.barkFrequency,
+                freezeTime = freezeTime,
             )
             if (freezeTime) {
                 session.timeOfDay = savedTod
@@ -834,8 +848,17 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun currentStationContext(): CraftingStationContext =
+        lastProximity.stationContext.withHouseStation(activeHouseStation)
+
     // --- Modal & Tab Routing ---
     fun openModal(modal: ActiveModal) {
+        if (modal == ActiveModal.FORGE) {
+            val st = currentStationContext()
+            if (!st.hasAnvil && st.hasCampfire) {
+                forgeTab = ForgeTab.CRAFT
+            }
+        }
         activeModal = modal
         inputDx = 0.0
         inputDy = 0.0
@@ -1295,17 +1318,20 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     // --- Modal Crafting / Inventory / Bank / Market / Quests / Map ---
     fun smelt(recipeId: String) {
-        handleSmelt(session, recipeId, lastProximity.nearAnvilOrBank, simCallbacks)
+        val ctx = currentStationContext()
+        handleSmelt(session, recipeId, ctx.nearBankAccess, simCallbacks, ctx)
         emitUiNow()
     }
 
     fun craftSupply(recipeId: String) {
-        handleCraftSupply(session, recipeId, lastProximity.nearAnvilOrBank, simCallbacks, activeHouseStation)
+        val ctx = currentStationContext()
+        handleCraftSupply(session, recipeId, ctx.nearBankAccess, simCallbacks, activeHouseStation, ctx)
         emitUiNow()
     }
 
     fun filletAllSurplusFish() {
-        filletAllSurplusFish(session, activeHouseStation, simCallbacks)
+        val ctx = currentStationContext()
+        filletAllSurplusFish(session, activeHouseStation, simCallbacks, ctx)
         emitUiNow()
     }
 
@@ -1315,7 +1341,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun forgeBossSetPiece(pieceId: String): GameItem? {
-        val forged = forgeBossSetPiece(session, pieceId, lastProximity.nearAnvilOrBank, simCallbacks)
+        val ctx = currentStationContext()
+        val forged = forgeBossSetPiece(session, pieceId, ctx.nearBankAccess, simCallbacks, ctx)
         emitUiNow()
         return forged
     }
@@ -1329,39 +1356,45 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         customName: String?,
         focus: ModularCraftFocus = ModularCraftFocus.BALANCED,
     ): GameItem? {
+        val ctx = currentStationContext()
         val crafted = handleForgeCustomItem(
-            session, blueprint, material, style, trim, dyeColor, customName, lastProximity.nearAnvilOrBank, simCallbacks, focus = focus
+            session, blueprint, material, style, trim, dyeColor, customName, ctx.nearBankAccess, simCallbacks, focus = focus, stationCtx = ctx
         )
         emitUiNow()
         return crafted
     }
 
     fun punchGearSocket(item: GameItem): SocketEnhancementResult {
-        val res = punchEquipmentSocket(session, item, lastProximity.nearAnvilOrBank, simCallbacks)
+        val ctx = currentStationContext()
+        val res = punchEquipmentSocket(session, item, ctx.nearBankAccess, simCallbacks, ctx)
         emitUiNow()
         return res
     }
 
     fun socketGearGem(item: GameItem, gemTemplateId: String): SocketEnhancementResult {
-        val res = socketItemWithGem(session, item, gemTemplateId, lastProximity.nearAnvilOrBank, simCallbacks)
+        val ctx = currentStationContext()
+        val res = socketItemWithGem(session, item, gemTemplateId, ctx.nearBankAccess, simCallbacks, ctx)
         emitUiNow()
         return res
     }
 
     fun quenchGear(item: GameItem, oilTemplateId: String): SocketEnhancementResult {
-        val res = quenchEquipment(session, item, oilTemplateId, lastProximity.nearAnvilOrBank, simCallbacks)
+        val ctx = currentStationContext()
+        val res = quenchEquipment(session, item, oilTemplateId, ctx.nearBankAccess, simCallbacks, ctx)
         emitUiNow()
         return res
     }
 
     fun applyGearLining(item: GameItem, liningTemplateId: String): SocketEnhancementResult {
-        val res = applyTailoringLining(session, item, liningTemplateId, lastProximity.nearAnvilOrBank, simCallbacks)
+        val ctx = currentStationContext()
+        val res = applyTailoringLining(session, item, liningTemplateId, ctx.nearBankAccess, simCallbacks, ctx)
         emitUiNow()
         return res
     }
 
     fun transmuteMaterialsAction(ruleId: String): GameItem? {
-        val out = transmuteMaterials(session, ruleId, lastProximity.nearAnvilOrBank, simCallbacks)
+        val ctx = currentStationContext()
+        val out = transmuteMaterials(session, ruleId, ctx.nearBankAccess, simCallbacks, ctx)
         emitUiNow()
         return out
     }
@@ -1455,12 +1488,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun repairItem(item: GameItem) {
-        handleRepairItem(session, item, simCallbacks)
+        handleRepairItem(session, item, simCallbacks, currentStationContext())
         emitUiNow()
     }
 
     fun repairAll() {
-        handleRepairAll(session, simCallbacks)
+        handleRepairAll(session, simCallbacks, currentStationContext())
         emitUiNow()
     }
 
@@ -1470,12 +1503,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun salvageItem(item: GameItem) {
-        handleSalvageItem(session, item, simCallbacks)
+        handleSalvageItem(session, item, simCallbacks, currentStationContext())
         emitUiNow()
     }
 
     fun salvageBatch(mode: String) {
-        handleSalvageBatch(session, mode, simCallbacks)
+        handleSalvageBatch(session, mode, simCallbacks, currentStationContext())
         emitUiNow()
     }
 
@@ -1485,7 +1518,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun etchRune(item: GameItem, recipe: RuneEtchRecipeDef) {
-        handleEtchRune(session, item, recipe, lastProximity.nearAnvilOrBank, simCallbacks)
+        val ctx = currentStationContext()
+        handleEtchRune(session, item, recipe, ctx.nearBankAccess, simCallbacks, ctx)
         emitUiNow()
     }
 
@@ -1552,6 +1586,38 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             setStatus(session, "Pinned quest waypoint: ${wp.label ?: quest.title} (${biomeName(wp.zoneId)}).")
             emitUiNow()
         }
+    }
+
+    fun pinMysteryWaypoint(mysteryId: String) {
+        val def = getMysteryDef(mysteryId) ?: return
+        val wp = getNextMysteryWaypoint(session.player, def) ?: return
+        session.player.customWaypoint = wp
+        sfx.click()
+        setStatus(session, "Pinned mystery lead: ${wp.label ?: def.title} (${biomeName(wp.zoneId)}).")
+        emitUiNow()
+    }
+
+    fun resolveMystery(mysteryId: String, choiceId: String) {
+        resolveMysteryChoice(session, mysteryId, choiceId)
+        emitUiNow()
+    }
+
+    fun markLetterRead(letterId: String) {
+        if (letterId !in session.player.readLetters) {
+            session.player.readLetters += letterId
+            sfx.parchmentRustle()
+            emitUiNow()
+        }
+    }
+
+    fun triggerWorldAnomalyNow(kind: WorldAnomalyKind) {
+        startWorldAnomaly(session, kind)
+        emitUiNow()
+    }
+
+    fun clearWorldAnomalyNow() {
+        clearActiveAnomaly(session)
+        emitUiNow()
     }
 
     fun triggerSurveySpyglass() {
@@ -2157,6 +2223,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             activeSaveSlot = activeSaveSlot,
             difficulty = p.difficulty,
             proximity = lastProximity,
+            stationContext = currentStationContext(),
             autoMarchActive = session.autoMarchActive,
             isBlocking = p.blocking,
             isHoldingAttack = session.isHoldingAttack,
@@ -2303,6 +2370,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             pickpocketSuccessOdds = ppOdds,
             activePickpocket = session.activePickpocket?.copy(),
             activeWatchConfrontation = session.activeWatchConfrontation?.copy(),
+            activeAnomaly = session.activeAnomaly?.copy(),
+            unreadLettersCount = p.receivedLetters.count { it !in p.readLetters },
+            readyMysteriesCount = p.mysteryProgress.values.count { it.stage == MysteryStage.DECISION_READY },
+            solvedMysteriesCount = p.mysteryProgress.values.count { it.stage == MysteryStage.SOLVED },
         )
     }
 

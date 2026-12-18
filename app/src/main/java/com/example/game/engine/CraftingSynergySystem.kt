@@ -49,7 +49,14 @@ fun filletAllSurplusFish(
     session: GameWorldSession,
     activeStation: HouseStationKind? = null,
     callbacks: SimulationCallbacks? = null,
+    stationCtx: CraftingStationContext = CraftingStationContext(),
 ): Int {
+    val effectiveCtx = stationCtx.withHouseStation(activeStation)
+    val reqStations = getFilletFishRequiredStations()
+    if (!effectiveCtx.matchesAny(reqStations)) {
+        setStatus(session, "Requires ${formatStationsLabel(reqStations)} nearby to fillet fish.")
+        return 0
+    }
     val p = session.player
     var freshOut = 0
     var choiceOut = 0
@@ -80,7 +87,8 @@ fun filletAllSurplusFish(
     if (choiceOut > 0) addInventoryItem(session, createItemFromTemplate("fillet_choice", choiceOut))
     if (apexOut > 0) addInventoryItem(session, createItemFromTemplate("fillet_apex", apexOut))
 
-    val hearthBonus = if (activeStation == HouseStationKind.COOKING_HEARTH) 1.15 else 1.0
+    val hasHearth = effectiveCtx.hasCookingHearth || activeStation == HouseStationKind.COOKING_HEARTH
+    val hearthBonus = if (hasHearth) 1.15 else 1.0
     val xpGain = min(3.5, (0.28 + totalFish * 0.14) * hearthBonus)
     gainSkill(session, SkillId.COOKING, xpGain, 0.0, callbacks)
     sfx.forge()
@@ -90,7 +98,7 @@ fun filletAllSurplusFish(
         if (choiceOut > 0) add("${choiceOut}x Choice")
         if (apexOut > 0) add("${apexOut}x Apex")
     }.joinToString(", ")
-    val stationNote = if (activeStation == HouseStationKind.COOKING_HEARTH) " (+15% Hearth XP)" else ""
+    val stationNote = if (hasHearth) " (+15% Hearth XP)" else ""
     spawnFloatingText(session, p.x, p.y - 1.25, "Filleted $totalFish fish!", "#fbbf24", 1.35)
     setStatus(session, "Filleted $totalFish fish into $parts Fillets!$stationNote")
     return totalFish
@@ -427,10 +435,16 @@ fun forgeBossSetPiece(
     pieceId: String,
     nearAnvilOrBank: Boolean,
     callbacks: SimulationCallbacks? = null,
+    stationCtx: CraftingStationContext = CraftingStationContext(),
 ): GameItem? {
     val p = session.player
     val piece = BOSS_LEGENDARY_SETS.flatMap { it.pieces }.firstOrNull { it.id == pieceId } ?: return null
     val setDef = BOSS_SET_BY_ID[piece.setId] ?: return null
+    val reqStations = getBossSetPieceRequiredStations(piece)
+    if (!stationCtx.matchesAny(reqStations)) {
+        setStatus(session, "Requires ${formatStationsLabel(reqStations)} nearby to forge ${piece.name}.")
+        return null
+    }
 
     val sk = p.skills[piece.craftSkill] ?: 0.0
     if (sk < piece.minSkill) {

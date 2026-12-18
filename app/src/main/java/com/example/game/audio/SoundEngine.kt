@@ -88,6 +88,8 @@ object sfx {
     fun setMusicVolume(v: Float) { synth.musicVolume = v.coerceIn(0f, 1.5f) }
     fun setSfxVolume(v: Float) { synth.sfxVolume = v.coerceIn(0f, 1.5f) }
     fun setAmbientVolume(v: Float) { synth.ambientVolume = v.coerceIn(0f, 1.5f) }
+    fun setHearthVolume(v: Float) { synth.hearthVolume = v.coerceIn(0f, 1.5f) }
+    fun setAnomalyVolume(v: Float) { synth.anomalyVolume = v.coerceIn(0f, 1.5f) }
     fun setMuted(muted: Boolean) { synth.muted = muted }
 
     fun setMusicEnabled(enabled: Boolean) {
@@ -1166,5 +1168,89 @@ object sfx {
 
     fun previewSfx() {
         forge()
+    }
+
+    fun parchmentRustle() {
+        synth.playTone(
+            waveform = Waveform.BUFFER,
+            freqStart = 1200f,
+            freqEnd = 1800f,
+            durationSec = 0.14f,
+            gain = 0.16f * synth.hearthVolume.coerceIn(0f, 1.5f),
+            attackSec = 0.02f,
+            filterType = FilterKind.BANDPASS,
+            filterFreq = 2200f,
+            filterQ = 1.6f,
+            bus = AudioBus.SFX,
+            buffer = synth.pinkNoise,
+        )
+    }
+
+    fun clueChime() {
+        val g = 0.18f
+        synth.playTone(waveform = Waveform.SINE, freqStart = 523.25f, freqEnd = 523.25f, durationSec = 0.28f, gain = g, attackSec = 0.015f, pan = -0.18f, bus = AudioBus.SFX)
+        synth.playTone(waveform = Waveform.TRIANGLE, freqStart = 659.25f, freqEnd = 659.25f, durationSec = 0.36f, gain = g * 0.9f, delaySec = 0.06f, attackSec = 0.02f, pan = 0.0f, bus = AudioBus.SFX)
+        synth.playTone(waveform = Waveform.SINE, freqStart = 783.99f, freqEnd = 783.99f, durationSec = 0.52f, gain = g * 0.85f, delaySec = 0.12f, attackSec = 0.025f, pan = 0.18f, bus = AudioBus.SFX)
+    }
+
+    fun starfallChime() {
+        val vol = synth.anomalyVolume.coerceIn(0f, 1.5f)
+        if (vol <= 0.01f) return
+        val base = 987.77f + Random.nextFloat() * 520f
+        synth.playTone(waveform = Waveform.SINE, freqStart = base, freqEnd = base * 1.15f, durationSec = 0.72f, gain = 0.11f * vol, attackSec = 0.02f, pan = Random.nextFloat() * 0.8f - 0.4f, bus = AudioBus.AMBIENT)
+    }
+
+    fun bellToll(gainScale: Float = 1f) {
+        val vol = synth.hearthVolume.coerceIn(0f, 1.5f) * gainScale
+        if (vol <= 0.01f) return
+        synth.playTone(waveform = Waveform.SINE, freqStart = 196f, freqEnd = 194f, durationSec = 2.8f, gain = 0.24f * vol, attackSec = 0.018f, pan = 0f, bus = AudioBus.AMBIENT)
+        synth.playTone(waveform = Waveform.TRIANGLE, freqStart = 392f, freqEnd = 389f, durationSec = 2.1f, gain = 0.11f * vol, attackSec = 0.012f, pan = 0.12f, bus = AudioBus.AMBIENT)
+        synth.playTone(waveform = Waveform.SINE, freqStart = 587f, freqEnd = 584f, durationSec = 1.5f, gain = 0.07f * vol, attackSec = 0.01f, pan = -0.12f, bus = AudioBus.AMBIENT)
+    }
+
+    fun hearthCrackle(pan: Float = 0f) {
+        val vol = synth.hearthVolume.coerceIn(0f, 1.5f)
+        if (vol <= 0.01f) return
+        synth.playTone(
+            waveform = Waveform.BUFFER,
+            freqStart = 1800f,
+            durationSec = 0.055f,
+            gain = 0.07f * vol,
+            attackSec = 0.004f,
+            pan = pan,
+            filterType = FilterKind.BANDPASS,
+            filterFreq = 2600f,
+            filterQ = 2.0f,
+            bus = AudioBus.AMBIENT,
+            buffer = synth.whiteNoise,
+        )
+    }
+
+    fun anomalyHerald(kind: com.example.game.model.WorldAnomalyKind) {
+        val vol = synth.anomalyVolume.coerceIn(0f, 1.5f)
+        if (vol <= 0.01f) return
+        when (kind) {
+            com.example.game.model.WorldAnomalyKind.STARFALL -> {
+                synth.playTone(waveform = Waveform.SINE, freqStart = 880f, freqEnd = 880f, durationSec = 0.9f, gain = 0.14f * vol, attackSec = 0.04f, pan = -0.25f, bus = AudioBus.AMBIENT)
+                synth.playTone(waveform = Waveform.SINE, freqStart = 1318.5f, freqEnd = 1318.5f, durationSec = 1.1f, gain = 0.12f * vol, delaySec = 0.08f, attackSec = 0.04f, pan = 0.25f, bus = AudioBus.AMBIENT)
+            }
+            com.example.game.model.WorldAnomalyKind.BLOOD_MOON -> {
+                synth.playTone(waveform = Waveform.TRIANGLE, freqStart = 110f, freqEnd = 102f, durationSec = 2.2f, gain = 0.20f * vol, attackSec = 0.22f, pan = 0f, bus = AudioBus.AMBIENT)
+                bellToll(0.5f * vol)
+            }
+            com.example.game.model.WorldAnomalyKind.KING_TIDE -> {
+                synth.playTone(waveform = Waveform.SINE, freqStart = 146.83f, freqEnd = 138f, durationSec = 2.0f, gain = 0.16f * vol, attackSec = 0.35f, pan = -0.2f, bus = AudioBus.AMBIENT)
+            }
+            com.example.game.model.WorldAnomalyKind.BLOSSOM_DRIFT -> {
+                synth.playTone(waveform = Waveform.SINE, freqStart = 587.3f, freqEnd = 587.3f, durationSec = 0.8f, gain = 0.11f * vol, attackSec = 0.06f, pan = -0.15f, bus = AudioBus.AMBIENT)
+                synth.playTone(waveform = Waveform.SINE, freqStart = 740f, freqEnd = 740f, durationSec = 1.0f, gain = 0.10f * vol, delaySec = 0.08f, attackSec = 0.06f, pan = 0.15f, bus = AudioBus.AMBIENT)
+            }
+            com.example.game.model.WorldAnomalyKind.THUNDER_CHARGE -> {
+                synth.playTone(waveform = Waveform.SAWTOOTH, freqStart = 190f, freqEnd = 70f, durationSec = 0.9f, gain = 0.14f * vol, attackSec = 0.02f, pan = 0f, bus = AudioBus.AMBIENT, filterType = FilterKind.LOWPASS, filterFreq = 620f)
+            }
+            com.example.game.model.WorldAnomalyKind.EMBER_STORM -> {
+                synth.playTone(waveform = Waveform.BUFFER, freqStart = 600f, freqEnd = 280f, durationSec = 1.6f, gain = 0.18f * vol, attackSec = 0.3f, pan = 0f, bus = AudioBus.AMBIENT, filterType = FilterKind.BANDPASS, filterFreq = 420f, filterQ = 1.2f, buffer = synth.pinkNoise)
+            }
+        }
     }
 }
