@@ -3,104 +3,45 @@ package com.example.game.data
 import com.example.game.model.*
 import kotlin.random.Random
 
-val RIFT_BOSS_PRESETS: List<RiftBossPreset> = listOf(
-    RiftBossPreset(
-        bossId = "boss_woods_warren",
-        title = "Warden of the Rootbound Deep",
-        name = "Elderroot Alpha",
-        kind = EnemyKind.WOLF,
-        realmLabel = "Whispering Woods",
-        originZone = BiomeId.WOODS,
-        baseHp = 340.0,
-        baseDamage = 24.0,
-        speed = 3.25,
-        attackRange = 1.75,
-        accentHex = "#4ade80",
-        loreNote = "An astral projection of the ancient timberland pack-lord, faster and hungrier inside the Rift.",
-    ),
-    RiftBossPreset(
-        bossId = "boss_coast_cavern",
-        title = "Sovereign of Sunken Tides",
-        name = "Abyssal Tide-Drake",
-        kind = EnemyKind.TIDE_DRAKE,
-        realmLabel = "Sunlit Coast",
-        originZone = BiomeId.COAST,
-        baseHp = 410.0,
-        baseDamage = 27.0,
-        speed = 2.9,
-        attackRange = 5.6,
-        accentHex = "#38bdf8",
-        loreNote = "Calls crushing brine bolts and storm surges from the drowned sea-grotto.",
-    ),
-    RiftBossPreset(
-        bossId = "boss_ironcrag_mine",
-        title = "Forged Heart of the Deep Vein",
-        name = "Mithril Core Colossus",
-        kind = EnemyKind.GOLEM,
-        realmLabel = "Ironcrag Mountains",
-        originZone = BiomeId.IRONCRAG,
-        baseHp = 520.0,
-        baseDamage = 32.0,
-        speed = 2.15,
-        attackRange = 2.0,
-        accentHex = "#94a3b8",
-        loreNote = "A runed dwarven titan brimming with unstable mithril shockwaves.",
-    ),
-    RiftBossPreset(
-        bossId = "boss_caldera_sanctum",
-        title = "Ash-Crowned Tyrant of the Rim",
-        name = "Scorchwing Matriarch",
-        kind = EnemyKind.ASH_WYVERN,
-        realmLabel = "Caldera Wastes",
-        originZone = BiomeId.CALDERA,
-        baseHp = 590.0,
-        baseDamage = 36.0,
-        speed = 2.95,
-        attackRange = 6.0,
-        accentHex = "#f97316",
-        loreNote = "Incandescent wyvern matriarch raining volcanic ember-volleys.",
-    ),
-    RiftBossPreset(
-        bossId = "boss_ruins_catacombs",
-        title = "Keeper of the Ossuary Seal",
-        name = "Pale Crown Warden",
-        kind = EnemyKind.LICH_LORD,
-        realmLabel = "Haunted Ruins",
-        originZone = BiomeId.RUINS,
-        baseHp = 650.0,
-        baseDamage = 39.0,
-        speed = 2.35,
-        attackRange = 6.4,
-        accentHex = "#c084fc",
-        loreNote = "Bound sentinel of the sunken catacombs wielding frost-shadow sorcery.",
-    ),
-    RiftBossPreset(
-        bossId = "boss_malakor",
-        title = "Undying Sovereign of the Pale Crown",
-        name = "Malakor the Lich Lord",
-        kind = EnemyKind.LICH_LORD,
-        realmLabel = "Haunted Ruins Citadel",
-        originZone = BiomeId.RUINS,
-        baseHp = 760.0,
-        baseDamage = 44.0,
-        speed = 2.45,
-        attackRange = 7.0,
-        accentHex = "#e879f9",
-        loreNote = "An astral echo of Malakor at full mythic fury — the ultimate crucible of Valenford.",
-    ),
-)
-
-val RIFT_BOSS_PRESET_IDS: Set<String> = RIFT_BOSS_PRESETS.map { it.bossId }.toSet()
-
-fun getRiftBossUnlockHint(bossId: String): String = when (bossId) {
-    "boss_woods_warren" -> "Defeat Elderroot Alpha in Hollowroot Warren (Whispering Woods)"
-    "boss_coast_cavern" -> "Defeat Abyssal Tide-Drake in Drowned Sea-Grotto (Sunlit Coast)"
-    "boss_ironcrag_mine" -> "Defeat Mithril Core Colossus in Deep Vein Foundry (Ironcrag Mountains)"
-    "boss_caldera_sanctum" -> "Defeat Scorchwing Matriarch in Cinder Sanctum (Caldera Wastes)"
-    "boss_ruins_catacombs" -> "Defeat Pale Crown Warden in Sunken Catacombs (Haunted Ruins)"
-    "boss_malakor" -> "Defeat Malakor the Lich Lord at the Haunted Ruins Citadel"
-    else -> "Defeat this realm guardian in the world first"
+private fun riftBossFromRegistry(bossId: String): RiftBossPreset {
+    val def = requireNotNull(WorldRegistry.enemyByCustomOrEliteId(bossId)) {
+        "Missing boss definition in WorldRegistry: $bossId"
+    }
+    val rift = requireNotNull(def.riftStats) {
+        "Missing riftStats on boss definition in WorldRegistry: $bossId"
+    }
+    return RiftBossPreset(
+        bossId = bossId,
+        title = rift.title,
+        name = def.name,
+        kind = def.enemyKind,
+        realmLabel = rift.realmLabel,
+        originZone = def.primaryZoneId,
+        baseHp = rift.baseHp,
+        baseDamage = rift.baseDamage,
+        speed = rift.speed,
+        attackRange = rift.attackRange,
+        accentHex = def.accentHex ?: "#94a3b8",
+        loreNote = def.loreNote,
+    )
 }
+
+val RIFT_BOSS_PRESETS: List<RiftBossPreset> by lazy {
+    listOf(
+        "boss_woods_warren",
+        "boss_coast_cavern",
+        "boss_ironcrag_mine",
+        "boss_caldera_sanctum",
+        "boss_ruins_catacombs",
+        "boss_malakor",
+    ).map(::riftBossFromRegistry)
+}
+
+val RIFT_BOSS_PRESET_IDS: Set<String> get() = RIFT_BOSS_PRESETS.map { it.bossId }.toSet()
+
+fun getRiftBossUnlockHint(bossId: String): String =
+    WorldRegistry.enemyByCustomOrEliteId(bossId)?.riftStats?.unlockHint
+        ?: "Defeat this realm guardian in the world first"
 
 fun isRiftBossUnlocked(
     player: PlayerState,
@@ -169,75 +110,46 @@ data class ArenaWaveEnemySpec(
     val isElite: Boolean = false,
 )
 
-fun buildArenaWaveEnemies(tier: ArenaTier, wave: Int): List<ArenaWaveEnemySpec> = when (tier) {
-    ArenaTier.INITIATE -> when (wave) {
-        1 -> listOf(
-            ArenaWaveEnemySpec(EnemyKind.WOLF, "Arena Timber Wolf", 48.0, 9.0, 3.6, 1.4),
-            ArenaWaveEnemySpec(EnemyKind.BOAR, "Tusked Pit Boar", 56.0, 10.0, 3.2, 1.45),
-        )
-        2 -> listOf(
-            ArenaWaveEnemySpec(EnemyKind.BANDIT, "Pit Cutthroat", 64.0, 11.5, 3.4, 1.5),
-            ArenaWaveEnemySpec(EnemyKind.BANDIT_ARCHER, "Pit Marksman", 52.0, 11.0, 3.1, 6.0),
-        )
-        else -> listOf(
-            ArenaWaveEnemySpec(EnemyKind.THORN_SPRITE, "Bramble Scrapper", 68.0, 12.0, 3.3, 1.6),
-            ArenaWaveEnemySpec(EnemyKind.BANDIT, "Initiate Champion", 105.0, 14.5, 3.6, 1.6, isElite = true),
-        )
+private fun arenaEnemyFromRegistry(enemyDefId: String): ArenaWaveEnemySpec {
+    val def = requireNotNull(WorldRegistry.enemy(enemyDefId)) {
+        "Missing arena enemy definition in WorldRegistry: $enemyDefId"
     }
-    ArenaTier.GLADIATOR -> when (wave) {
-        1 -> listOf(
-            ArenaWaveEnemySpec(EnemyKind.BANDIT, "Ironcrag Raider", 86.0, 15.0, 3.5, 1.5),
-            ArenaWaveEnemySpec(EnemyKind.BANDIT_ARCHER, "Ironcrag Crossbowman", 72.0, 14.5, 3.2, 6.2),
-            ArenaWaveEnemySpec(EnemyKind.WOLF, "War-Hound", 76.0, 14.0, 3.8, 1.45),
-        )
-        2 -> listOf(
-            ArenaWaveEnemySpec(EnemyKind.GOLEM, "Granite Brawler", 118.0, 17.5, 2.3, 1.7),
-            ArenaWaveEnemySpec(EnemyKind.CRAB, "Armored Reef-Crusher", 95.0, 16.0, 3.0, 1.5),
-        )
-        3 -> listOf(
-            ArenaWaveEnemySpec(EnemyKind.SKELETON, "Oathbound Halberdier", 108.0, 18.0, 3.2, 1.6),
-            ArenaWaveEnemySpec(EnemyKind.EMBER_SALAMANDER, "Cinder Spitter", 94.0, 17.0, 3.3, 5.4),
-        )
-        4 -> listOf(
-            ArenaWaveEnemySpec(EnemyKind.TIDE_DRAKE, "Tidepool Striker", 125.0, 19.5, 3.1, 5.4),
-            ArenaWaveEnemySpec(EnemyKind.BANDIT, "Gladiator Duelist", 122.0, 19.0, 3.7, 1.55),
-        )
-        else -> listOf(
-            ArenaWaveEnemySpec(EnemyKind.IRONBACK_BEAR, "Crowned Pit Bear", 185.0, 23.0, 3.2, 1.7, isElite = true),
-            ArenaWaveEnemySpec(EnemyKind.BANDIT_ARCHER, "Arena Tactician", 95.0, 17.5, 3.2, 6.4),
-        )
+    return ArenaWaveEnemySpec(
+        kind = def.enemyKind,
+        name = def.name,
+        hp = def.baseStats.hp,
+        damage = def.baseStats.damage,
+        speed = def.baseStats.speed,
+        attackRange = def.baseStats.attackRange,
+        isElite = def.baseStats.isElite,
+    )
+}
+
+fun buildArenaWaveEnemies(tier: ArenaTier, wave: Int): List<ArenaWaveEnemySpec> {
+    val ids = when (tier) {
+        ArenaTier.INITIATE -> when (wave) {
+            1 -> listOf("enemy_valenford_arena_timber_wolf", "enemy_valenford_arena_pit_boar")
+            2 -> listOf("enemy_valenford_arena_pit_cutthroat", "enemy_valenford_arena_pit_marksman")
+            else -> listOf("enemy_valenford_arena_bramble_scrapper", "enemy_valenford_arena_initiate_champion")
+        }
+        ArenaTier.GLADIATOR -> when (wave) {
+            1 -> listOf("enemy_valenford_arena_ironcrag_raider", "enemy_valenford_arena_ironcrag_crossbowman", "enemy_valenford_arena_war_hound")
+            2 -> listOf("enemy_valenford_arena_granite_brawler", "enemy_valenford_arena_reef_crusher")
+            3 -> listOf("enemy_valenford_arena_oathbound_halberdier", "enemy_valenford_arena_cinder_spitter")
+            4 -> listOf("enemy_valenford_arena_tidepool_striker", "enemy_valenford_arena_gladiator_duelist")
+            else -> listOf("enemy_valenford_arena_crowned_bear", "enemy_valenford_arena_tactician")
+        }
+        ArenaTier.CHAMPION -> when (wave) {
+            1 -> listOf("enemy_valenford_arena_crypt_vanguard", "enemy_valenford_arena_shadow_prowler", "enemy_valenford_arena_veteran_arbalest")
+            2 -> listOf("enemy_valenford_arena_obsidian_sentinel", "enemy_valenford_arena_prism_tail_caster")
+            3 -> listOf("enemy_valenford_arena_rim_wing_diver", "enemy_valenford_arena_magma_lasher")
+            4 -> listOf("enemy_valenford_arena_stormcrest_terror", "enemy_valenford_arena_deepwater_ravager")
+            5 -> listOf("enemy_valenford_arena_frostmane_stalker", "enemy_valenford_arena_tomb_guard")
+            6 -> listOf("enemy_valenford_arena_obsidian_juggernaut", "enemy_valenford_arena_rift_warder")
+            else -> listOf("enemy_valenford_arena_kael_vorn", "enemy_valenford_arena_shade")
+        }
     }
-    ArenaTier.CHAMPION -> when (wave) {
-        1 -> listOf(
-            ArenaWaveEnemySpec(EnemyKind.SKELETON, "Crypt Vanguard", 125.0, 20.0, 3.3, 1.6),
-            ArenaWaveEnemySpec(EnemyKind.GLOOM_STALKER, "Shadow Prowler", 118.0, 21.0, 4.0, 1.5),
-            ArenaWaveEnemySpec(EnemyKind.BANDIT_ARCHER, "Veteran Arbalest", 104.0, 19.5, 3.3, 6.5),
-        )
-        2 -> listOf(
-            ArenaWaveEnemySpec(EnemyKind.GOLEM, "Obsidian Sentinel", 155.0, 22.5, 2.4, 1.75),
-            ArenaWaveEnemySpec(EnemyKind.CRYSTAL_FOX, "Prism-Tail Caster", 120.0, 21.0, 3.7, 5.8),
-        )
-        3 -> listOf(
-            ArenaWaveEnemySpec(EnemyKind.ASH_WYVERN, "Rim-Wing Diver", 145.0, 23.5, 3.4, 5.8),
-            ArenaWaveEnemySpec(EnemyKind.EMBER_SALAMANDER, "Magma Lasher", 132.0, 22.0, 3.3, 5.5),
-        )
-        4 -> listOf(
-            ArenaWaveEnemySpec(EnemyKind.STORMCREST_GRIFFIN, "Stormcrest Terror", 175.0, 25.0, 3.8, 1.75),
-            ArenaWaveEnemySpec(EnemyKind.TIDE_DRAKE, "Deepwater Ravager", 150.0, 23.0, 3.2, 5.6),
-        )
-        5 -> listOf(
-            ArenaWaveEnemySpec(EnemyKind.FROSTMANE_MANTICORE, "Frostmane Stalker", 195.0, 26.5, 3.6, 1.75),
-            ArenaWaveEnemySpec(EnemyKind.SKELETON, "Tomb Guard", 145.0, 22.5, 3.3, 1.6),
-        )
-        6 -> listOf(
-            ArenaWaveEnemySpec(EnemyKind.OBSIDIAN_BEHEMOTH, "Obsidian Juggernaut", 240.0, 28.0, 2.5, 1.85),
-            ArenaWaveEnemySpec(EnemyKind.ASTRAL_SENTINEL, "Rift-Touched Warder", 185.0, 25.5, 3.4, 5.8),
-        )
-        else -> listOf(
-            ArenaWaveEnemySpec(EnemyKind.LICH_LORD, "Grand Champion Kael-Vorn", 285.0, 31.0, 2.8, 6.2, isElite = true),
-            ArenaWaveEnemySpec(EnemyKind.GLOOM_STALKER, "Arena Shade", 150.0, 23.0, 3.9, 1.6),
-        )
-    }
+    return ids.map(::arenaEnemyFromRegistry)
 }
 
 fun getArenaRankTitle(bestTier: Int): String? = when {

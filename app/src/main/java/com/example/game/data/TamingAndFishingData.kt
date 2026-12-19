@@ -11,10 +11,41 @@ import kotlin.random.Random
 private fun round1(v: Double): Double = (v * 10.0).roundToInt() / 10.0
 private fun round2(v: Double): Double = (v * 100.0).roundToInt() / 100.0
 
-val CREATURE_DEFINITIONS: Map<EnemyKind, CreatureTamingSpec> = EXPANDED_CREATURE_DEFINITIONS
+private fun humanSpecFromRegistry(enemyDefId: String, projectileColor: String? = null): CreatureTamingSpec {
+    val def = requireNotNull(WorldRegistry.enemy(enemyDefId)) {
+        "Missing human enemy definition in WorldRegistry: $enemyDefId"
+    }
+    return CreatureTamingSpec(
+        kind = def.enemyKind,
+        label = def.name,
+        isHuman = true,
+        tameable = false,
+        isRanged = def.baseStats.isRanged,
+        projectileColor = projectileColor,
+        minTaming = 999.0,
+        rarityLabel = CreatureRarity.COMMON,
+        companionRole = if (def.baseStats.isRanged) CompanionRole.RANGED else CompanionRole.MELEE,
+        habitats = def.habitatLocationIds.mapNotNull { loc -> BiomeId.entries.firstOrNull { it.wire == loc } },
+        loreHint = def.loreNote,
+    )
+}
 
-val TAMEABLE_CREATURE_SPECS: List<CreatureTamingSpec> =
-    CREATURE_DEFINITIONS.values.filter { it.tameable && !it.isHuman }.sortedBy { it.minTaming }
+val CREATURE_DEFINITIONS: Map<EnemyKind, CreatureTamingSpec> by lazy {
+    val map = LinkedHashMap<EnemyKind, CreatureTamingSpec>()
+    map[EnemyKind.BANDIT] = humanSpecFromRegistry("enemy_ironcrag_raider")
+    map[EnemyKind.BANDIT_ARCHER] = humanSpecFromRegistry("enemy_ironcrag_crossbowman", projectileColor = "#f59e0b")
+    for (beast in WorldRegistry.beasts.values) {
+        map[beast.enemyKind] = beast.toTamingSpec()
+    }
+    map
+}
+
+val TAMEABLE_CREATURE_SPECS: List<CreatureTamingSpec> by lazy {
+    WorldRegistry.beasts.values
+        .filter { it.tamingRequirements.tameable }
+        .sortedBy { it.tamingRequirements.minTaming }
+        .map { it.toTamingSpec() }
+}
 
 fun getTameableSpecsByTier(tier: CreatureRarity): List<CreatureTamingSpec> =
     TAMEABLE_CREATURE_SPECS.filter { it.rarityLabel == tier }
@@ -47,8 +78,11 @@ fun evaluateTamingAttempt(enemy: Enemy, player: PlayerState, requireLureUpfront:
     val missing = mutableListOf<String>()
     var shortTag = "Ready"
 
-    if (spec.isHuman || !spec.tameable) {
+    if (spec.isHuman) {
         return TamingCheckResult(false, spec, listOf("Humans cannot be tamed."), "Human (Untameable)", 0.0)
+    }
+    if (!spec.tameable) {
+        return TamingCheckResult(false, spec, listOf("Sentient sovereigns cannot be tamed."), "Untameable", 0.0)
     }
 
     val playerTaming = player.skills[SkillId.TAMING] ?: 0.0
@@ -96,6 +130,30 @@ fun evaluateTamingAttempt(enemy: Enemy, player: PlayerState, requireLureUpfront:
     val successChance = (baseChance + skillMargin * 0.012 + hpBonus).coerceIn(0.45, 0.98)
 
     return TamingCheckResult(missing.isEmpty(), spec, missing, shortTag, successChance)
+}
+
+data class TamingBaitInfo(
+    val templateId: String,
+    val label: String,
+    val baseCalmBoost: Double,
+    val patienceRestore: Int,
+)
+
+val TAMING_BAIT_ITEMS: List<TamingBaitInfo> by lazy {
+    listOf(
+        TamingBaitInfo("wild_berries", getItemDisplayName("wild_berries"), 26.0, 1),
+        TamingBaitInfo("fish_snapper", getItemDisplayName("fish_snapper"), 28.0, 1),
+        TamingBaitInfo("roasted_venison", getItemDisplayName("roasted_venison"), 32.0, 1),
+        TamingBaitInfo("arcane_herb", getItemDisplayName("arcane_herb"), 32.0, 1),
+        TamingBaitInfo("taming_treat", getItemDisplayName("taming_treat"), 38.0, 1),
+        TamingBaitInfo("fey_dust", getItemDisplayName("fey_dust"), 38.0, 1),
+        TamingBaitInfo("silken_snare", getItemDisplayName("silken_snare"), 40.0, 1),
+        TamingBaitInfo("mithril_ore", getItemDisplayName("mithril_ore"), 40.0, 1),
+        TamingBaitInfo("ember_lure", getItemDisplayName("ember_lure"), 42.0, 1),
+        TamingBaitInfo("rune_tether", getItemDisplayName("rune_tether"), 42.0, 1),
+        TamingBaitInfo("mithril_ingot", getItemDisplayName("mithril_ingot"), 44.0, 1),
+        TamingBaitInfo("soul_seal", getItemDisplayName("soul_seal"), 48.0, 2),
+    )
 }
 
 /** Picks the best carried bait/lure for a given species during a calming ritual (preferring required/favored bait). */
@@ -588,17 +646,18 @@ fun rollFishingCatch(
         val tier = when { lv >= 75 -> 5; lv >= 55 -> 4; lv >= 35 -> 3; else -> 2 }
         return when {
             surpriseRoll < 0.38 -> {
+                val baseDef = WorldRegistry.enemy("enemy_coast_drowned_wraith")
                 val spec = SpawnedEncounterSpec(
-                    kind = if (zoneId == BiomeId.COAST) EnemyKind.TIDE_DRAKE else EnemyKind.SKELETON,
-                    name = if (lv >= 60) "Drowned Abyss-Wraith" else "Haunted Mariner Shade",
-                    hp = (78 + lv * 0.72).roundToInt().toDouble(),
-                    damage = (13 + lv * 0.14).roundToInt().toDouble(),
-                    speed = 2.85,
-                    disposition = CreatureDisposition.HOSTILE,
+                    kind = if (zoneId == BiomeId.COAST) (baseDef?.enemyKind ?: EnemyKind.TIDE_DRAKE) else EnemyKind.SKELETON,
+                    name = if (lv >= 60) (baseDef?.name ?: "Drowned Abyss-Wraith") else "Haunted Mariner Shade",
+                    hp = ((baseDef?.baseStats?.hp ?: 78.0) + lv * 0.72).roundToInt().toDouble(),
+                    damage = ((baseDef?.baseStats?.damage ?: 13.0) + lv * 0.14).roundToInt().toDouble(),
+                    speed = baseDef?.baseStats?.speed ?: 2.85,
+                    disposition = baseDef?.baseStats?.disposition ?: CreatureDisposition.HOSTILE,
                     isRanged = zoneId == BiomeId.COAST,
-                    attackRange = if (zoneId == BiomeId.COAST) 4.8 else 1.6,
-                    goldDrop = (28 + lv.roundToInt() / 2) to (52 + lv.roundToInt()),
-                    lootTable = listOf("ectoplasm", "relic_valenford_doubloon", "lure_siren_chum", "sunken_lockbox"),
+                    attackRange = if (zoneId == BiomeId.COAST) (baseDef?.baseStats?.attackRange ?: 4.8) else 1.6,
+                    goldDrop = ((baseDef?.xpOrCurrencyRewards?.goldMin ?: 28) + lv.roundToInt() / 2) to ((baseDef?.xpOrCurrencyRewards?.goldMax ?: 52) + lv.roundToInt()),
+                    lootTable = baseDef?.lootDropIds ?: listOf("ectoplasm", "relic_valenford_doubloon", "lure_siren_chum", "sunken_lockbox"),
                 )
                 FishingCatchResult(
                     kind = FishingCatchKind.CURSED_CATCH,
@@ -670,38 +729,27 @@ fun rollFishingCatch(
     // 2. Aquatic Rare Monster Encounter
     val enemyChance = (if (lv >= 20) 0.014 else 0.005) + lv * 0.00035 + gear.enemyChanceBonus
     if (Random.nextDouble() < enemyChance) {
-        val spec = when (zoneId) {
-            BiomeId.VALENFORD -> SpawnedEncounterSpec(
-                EnemyKind.CRAB, "Giant Snapping River-Crab",
-                (52 + lv * 0.45).roundToInt().toDouble(), (9 + lv * 0.1).roundToInt().toDouble(), 2.5,
-                CreatureDisposition.HOSTILE, false, 1.5, 18 to 36, listOf("fish_pike", "fish_trout", "copper_ingot", "bottled_treasure_map"),
-            )
-            BiomeId.WOODS -> SpawnedEncounterSpec(
-                EnemyKind.JELLY_WISP, "Luminous Brook-Wisp",
-                (62 + lv * 0.5).roundToInt().toDouble(), (12 + lv * 0.12).roundToInt().toDouble(), 2.75,
-                CreatureDisposition.HOSTILE, true, 4.8, 22 to 42, listOf("fey_dust", "fish_moonbass", "mana_potion", "lure_fey"),
-            )
-            BiomeId.IRONCRAG -> SpawnedEncounterSpec(
-                EnemyKind.CRAB, "Iron-Shell Mire-Crab",
-                (82 + lv * 0.6).roundToInt().toDouble(), (14 + lv * 0.14).roundToInt().toDouble(), 2.45,
-                CreatureDisposition.HOSTILE, false, 1.5, 28 to 50, listOf("iron_ore", "fish_cinderloach", "steel_ingot", "sunken_lockbox"),
-            )
-            BiomeId.COAST -> SpawnedEncounterSpec(
-                EnemyKind.TIDE_DRAKE, "Reef-Tide Drake",
-                (88 + lv * 0.65).roundToInt().toDouble(), (15 + lv * 0.15).roundToInt().toDouble(), 3.05,
-                CreatureDisposition.HOSTILE, true, 5.0, 30 to 56, listOf("fish_snapper", "fish_reefeel", "lure_sardine_plug", "sunken_sea_chest"),
-            )
-            BiomeId.CALDERA -> SpawnedEncounterSpec(
-                EnemyKind.EMBER_SALAMANDER, "Thermal Oasis Salamander",
-                (108 + lv * 0.7).roundToInt().toDouble(), (19 + lv * 0.16).roundToInt().toDouble(), 3.15,
-                CreatureDisposition.HOSTILE, true, 5.2, 36 to 68, listOf("wyvern_scale", "fish_cinderloach", "obsidian_shard", "lure_cinder_spoon"),
-            )
-            BiomeId.RUINS -> SpawnedEncounterSpec(
-                EnemyKind.SKELETON, "Drowned Crypt-Knight",
-                (112 + lv * 0.75).roundToInt().toDouble(), (20 + lv * 0.16).roundToInt().toDouble(), 2.95,
-                CreatureDisposition.HOSTILE, false, 1.6, 40 to 74, listOf("ectoplasm", "fish_abyssray", "mithril_ingot", "sunken_abyssal_coffer"),
-            )
+        val (defId, hpScale, dmgScale) = when (zoneId) {
+            BiomeId.VALENFORD -> Triple("enemy_valenford_river_crab", 0.45, 0.10)
+            BiomeId.WOODS -> Triple("enemy_woods_brook_wisp", 0.50, 0.12)
+            BiomeId.IRONCRAG -> Triple("enemy_ironcrag_mire_crab", 0.60, 0.14)
+            BiomeId.COAST -> Triple("enemy_coast_reef_tide_drake", 0.65, 0.15)
+            BiomeId.CALDERA -> Triple("enemy_caldera_oasis_salamander", 0.70, 0.16)
+            BiomeId.RUINS -> Triple("enemy_ruins_drowned_crypt_knight", 0.75, 0.16)
         }
+        val def = WorldRegistry.enemy(defId)!!
+        val spec = SpawnedEncounterSpec(
+            kind = def.enemyKind,
+            name = def.name,
+            hp = (def.baseStats.hp + lv * hpScale).roundToInt().toDouble(),
+            damage = (def.baseStats.damage + lv * dmgScale).roundToInt().toDouble(),
+            speed = def.baseStats.speed,
+            disposition = def.baseStats.disposition,
+            isRanged = def.baseStats.isRanged,
+            attackRange = def.baseStats.attackRange,
+            goldDrop = def.xpOrCurrencyRewards.goldDrop,
+            lootTable = def.lootDropIds,
+        )
         val bonusFish = createItemFromTemplate(if (lv >= 50) "fish_reefeel" else "fish_pike", 1)
         val tier = when { lv >= 80 -> 5; lv >= 60 -> 4; lv >= 40 -> 3; lv >= 20 -> 2; else -> 1 }
         return FishingCatchResult(

@@ -1143,6 +1143,7 @@ data class StoryChronicleEntry(
     val region: BiomeId?, // null = 'all'
     val excerpt: String,
     val paragraphs: List<String>,
+    val author: String? = null,
 )
 
 data class OriginStoryBlurb(

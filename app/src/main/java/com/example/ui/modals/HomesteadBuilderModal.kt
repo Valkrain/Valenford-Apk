@@ -138,7 +138,7 @@ fun HomesteadBuilderModal(
                                         DetailBadge("9×9 Clear Ground", "#FDE047"),
                                     ),
                                     paragraphs = listOf(
-                                        "Acquire a Homestead Land Deed by purchasing a Royal Charter (100,000g+ minimum) from Mayor Aldric at Valenford Town Hall, or by crafting one under Field Craft → Homestead with Tinkering 25 and mid-tier timber, ingots, hides, coal, and jade.",
+                                        "Acquire a Homestead Land Deed by purchasing a Royal Charter (100,000g+ minimum) from Mayor Aldric III at Valenford Town Hall, or by crafting one under Field Craft → Homestead with Tinkering 25 and mid-tier timber, ingots, hides, coal, and jade.",
                                         "Activate the Deed from your Pack outdoors in any of the 6 biomes to survey a 9×9 clear natural ground footprint outside formal settlement exclusion zones. You may relocate your entire estate later with another Deed or a 25,000g Relocation Charter while keeping all upgrades, wings, and decor.",
                                     ),
                                     sections = listOf(
@@ -278,7 +278,7 @@ fun HomesteadBuilderModal(
                                                 !isPlaced && uiState.homesteadTier >= 1 ->
                                                     "Your existing Tier ${uiState.homesteadTier} estate & upgrades are packed safely. Use your Homestead Land Deed outdoors in any of the 6 biomes to stake your new plot."
                                                 !isPlaced ->
-                                                    "Acquire a Homestead Land Deed (100,000g+ Charter from Mayor Aldric in Valenford Town Hall, or craft under Field Craft → Homestead) to claim an open 9×9 wilderness plot in any biome."
+                                                    "Acquire a Homestead Land Deed (100,000g+ Charter from Mayor Aldric III in Valenford Town Hall, or craft under Field Craft → Homestead) to claim an open 9×9 wilderness plot in any biome."
                                                 uiState.homesteadTier == 1 ->
                                                     "Your Wayfarer Camp provides campfire warmth, safe resting, yard decor, and custom tent styles."
                                                 uiState.homesteadTier == 2 ->
@@ -319,7 +319,7 @@ fun HomesteadBuilderModal(
                                     )
                                     Spacer(Modifier.height(4.dp))
                                     Text(
-                                        text = "• Purchase Charter: Mayor Aldric (Valenford Town Hall Armory) — 100,000g minimum.\n• Craft Deed: Field Craft → Homestead (Tinkering 25, 80 Oak Timber, 45 Yew Heartwood, 60 Iron Ingot, 35 Steel Ingot, 45 Cured Hide, 30 Forge Coal, 8 Jade Gem).\n• Placement: 9×9 (81 tiles) clear natural ground outside formal settlement exclusion zones in any of the 6 biomes.",
+                                        text = "• Purchase Charter: Mayor Aldric III (Valenford Town Hall Armory) — 100,000g minimum.\n• Craft Deed: Field Craft → Homestead (Tinkering 25, 80 Oak Timber, 45 Yew Heartwood, 60 Iron Ingot, 35 Steel Ingot, 45 Cured Hide, 30 Forge Coal, 8 Jade Gem).\n• Placement: 9×9 (81 tiles) clear natural ground outside formal settlement exclusion zones in any of the 6 biomes.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = t.textSecondary,
                                     )

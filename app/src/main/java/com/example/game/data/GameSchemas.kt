@@ -1,9 +1,18 @@
 package com.example.game.data
 
+import com.example.game.model.Alignment
 import com.example.game.model.BiomeId
+import com.example.game.model.CompanionRole
+import com.example.game.model.CreatureDisposition
+import com.example.game.model.CreatureRarity
+import com.example.game.model.CreatureTamingSpec
+import com.example.game.model.EnemyKind
 import com.example.game.model.NpcDirectoryEntry
+import com.example.game.model.PetSignatureSpec
 import com.example.game.model.QuestCategory
 import com.example.game.model.SkillId
+import com.example.game.model.SkillRequirement
+import com.example.game.model.TameItemRequirement
 
 /**
  * Schema version persisted inside every save slot.
@@ -190,4 +199,154 @@ data class WorldSaveProgress(
     val completedQuestIds: Set<String> = emptySet(),
     val unlockedLoreIds: Set<String> = emptySet(),
     val worldFlags: Set<String> = emptySet(),
+)
+
+/**
+ * Immutable base combat and movement attributes for a tameable [BeastDefinition].
+ */
+data class BeastBaseStats(
+    val hp: Double,
+    val damage: Double,
+    val speed: Double,
+    val attackRange: Double,
+    val aggroRange: Double,
+    val wanderRadius: Double,
+    val disposition: CreatureDisposition,
+    val isRanged: Boolean = false,
+    val projectileColor: String? = null,
+    val companionRole: CompanionRole = CompanionRole.MELEE,
+    val rarityLabel: CreatureRarity = CreatureRarity.COMMON,
+)
+
+/**
+ * Immutable taming gate, bait, calming ritual, and threshold rules for a [BeastDefinition].
+ */
+data class BeastTamingRequirements(
+    val tameable: Boolean = true,
+    val minTaming: Double,
+    val supplementalSkills: List<SkillRequirement> = emptyList(),
+    val requiredItem: TameItemRequirement? = null,
+    val favoredBaitId: String? = null,
+    val weakenBelowRatio: Double? = null,
+    val calmSteps: Int = 2,
+    val maxPatience: Int = 4,
+)
+
+/**
+ * Immutable compiled definition for a tameable beast species.
+ * IDs follow the canonical `beast_<region>_<name>` format.
+ */
+data class BeastDefinition(
+    val id: String,
+    val name: String,
+    val speciesOrType: String,
+    val habitatLocationIds: List<String>,
+    val baseStats: BeastBaseStats,
+    val tamingRequirements: BeastTamingRequirements,
+    val abilitiesOrSkills: List<String>,
+    val lootDropIds: List<String>,
+    val loreId: String,
+    val enemyKind: EnemyKind,
+    val goldDrop: Pair<Int, Int>,
+    val signature: PetSignatureSpec? = null,
+    val loreHint: String = "",
+) {
+    /** Projects this beast definition into the legacy [CreatureTamingSpec] runtime contract. */
+    fun toTamingSpec(): CreatureTamingSpec = CreatureTamingSpec(
+        kind = enemyKind,
+        label = name,
+        isHuman = false,
+        tameable = tamingRequirements.tameable,
+        isRanged = baseStats.isRanged,
+        projectileColor = baseStats.projectileColor,
+        minTaming = tamingRequirements.minTaming,
+        supplementalSkills = tamingRequirements.supplementalSkills,
+        requiredItem = tamingRequirements.requiredItem,
+        favoredBaitId = tamingRequirements.favoredBaitId,
+        weakenBelowRatio = tamingRequirements.weakenBelowRatio,
+        rarityLabel = baseStats.rarityLabel,
+        companionRole = baseStats.companionRole,
+        habitats = habitatLocationIds.mapNotNull { loc ->
+            BiomeId.entries.firstOrNull { it.wire == loc }
+        },
+        calmSteps = tamingRequirements.calmSteps,
+        maxPatience = tamingRequirements.maxPatience,
+        signature = signature,
+        loreHint = loreHint,
+    )
+}
+
+/**
+ * Immutable base combat and AI stats for an [EnemyDefinition].
+ */
+data class EnemyBaseStats(
+    val hp: Double,
+    val damage: Double,
+    val speed: Double,
+    val aggroRange: Double,
+    val attackRange: Double,
+    val attackCooldown: Double = 0.0,
+    val wanderRadius: Double? = null,
+    val disposition: CreatureDisposition = CreatureDisposition.HOSTILE,
+    val alignment: Alignment = Alignment.EVIL,
+    val isRanged: Boolean = false,
+    val isBoss: Boolean = false,
+    val isElite: Boolean = false,
+    val mythicTier: Int = 0,
+)
+
+/**
+ * Immutable currency, fame, and skill XP rewards for defeating an [EnemyDefinition].
+ */
+data class EnemyRewards(
+    val goldMin: Int,
+    val goldMax: Int,
+    val fameReward: Int = 0,
+    val combatSkillXp: Double = 0.35,
+    val tacticsSkillXp: Double = 0.25,
+    val companionXpNote: String = "max(1.4, level * 0.45)",
+) {
+    val goldDrop: Pair<Int, Int> get() = goldMin to goldMax
+}
+
+/**
+ * Optional Rift Trial Echo metadata attached to boss [EnemyDefinition] records.
+ */
+data class RiftBossStats(
+    val title: String,
+    val realmLabel: String,
+    val unlockHint: String,
+    val baseHp: Double,
+    val baseDamage: Double,
+    val speed: Double,
+    val attackRange: Double,
+)
+
+/**
+ * Immutable compiled definition for a hostile enemy archetype, named elite, boss, arena wave
+ * challenger, or dynamic encounter creature.
+ * IDs follow the canonical `enemy_<region>_<name>` format.
+ */
+data class EnemyDefinition(
+    val id: String,
+    val name: String,
+    val factionOrType: String,
+    val habitatLocationIds: List<String>,
+    val baseStats: EnemyBaseStats,
+    val behaviorOrAiPattern: String,
+    val abilitiesOrSkills: List<String>,
+    val lootDropIds: List<String>,
+    val xpOrCurrencyRewards: EnemyRewards,
+    val loreId: String,
+    val enemyKind: EnemyKind,
+    val primaryZoneId: BiomeId,
+    val customId: String? = null,
+    val eliteId: String? = null,
+    val eliteTitle: String? = null,
+    val interiorId: String? = null,
+    val defaultX: Double? = null,
+    val defaultY: Double? = null,
+    val loreNote: String = "",
+    val accentHex: String? = null,
+    val riftStats: RiftBossStats? = null,
 )

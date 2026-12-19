@@ -68,7 +68,7 @@ fun QuestsAndBountiesTab(
             val sagaStarted = mainSaga.stage > 0
             val sagaDone = mainSaga.stage >= 99
             val actNum = if (sagaDone) 9 else mainSaga.stage.coerceIn(0, 9)
-            val actTitle = mainSaga.actLabels[mainSaga.stage] ?: if (sagaDone) "Epilogue: Accord Reforged" else "Speak with Mayor Aldric"
+            val actTitle = mainSaga.actLabels[mainSaga.stage] ?: if (sagaDone) "Epilogue: Accord Reforged" else "Speak with Chronicler Orin"
             val hint = WorldRegistry.questLocationHint(mainSaga.id)
             val stageWaypoint = if (sagaStarted && !sagaDone) getQuestStageWaypoint(mainSaga) else null
 
@@ -130,7 +130,7 @@ fun QuestsAndBountiesTab(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = if (sagaStarted) (mainSaga.objectives[mainSaga.stage] ?: mainSaga.summary)
-                    else "Visit Mayor Aldric inside Valenford Town Hall to begin the 9-Act saga spanning all six realms.",
+                    else "Visit Chronicler Orin inside Valenford Town Hall to begin the 9-Act saga spanning all six realms.",
                     style = MaterialTheme.typography.bodySmall,
                     color = t.textSecondary,
                 )

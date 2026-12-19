@@ -281,7 +281,7 @@ fun beginHomesteadPlacementMode(
         }
     } else {
         if (getInventoryResourceQty(p, HOMESTEAD_DEED_TEMPLATE_ID) < 1) {
-            setStatus(session, "Requires a Homestead Land Deed in your Pack (craft via Field Craft or purchase from Mayor Aldric).")
+            setStatus(session, "Requires a Homestead Land Deed in your Pack (craft via Field Craft or purchase from Mayor Aldric III).")
             return false
         }
     }
@@ -780,7 +780,7 @@ fun claimOrUpgradeHomesteadTier(
     if (!hasPlacedHomestead(p)) {
         setStatus(
             session,
-            "Acquire a Homestead Land Deed (craft via Field Craft or buy for 100,000g+ from Mayor Aldric) and use it outdoors to claim your plot first!",
+            "Acquire a Homestead Land Deed (craft via Field Craft or buy for 100,000g+ from Mayor Aldric III) and use it outdoors to claim your plot first!",
         )
         return false
     }

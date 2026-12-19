@@ -111,7 +111,7 @@ val NPC_PROFILES: Map<String, NpcProfile> = mapOf(
     "npc_mira" to NpcProfile(
         id = "npc_mira",
         title = "Mistress of Tinctures",
-        faction = "Apothecary Guild",
+        faction = "Silverwind Collegium",
         dispositionNote = "Silky-voiced pragmatist who prizes secrets above council etiquette.",
         mannerism = "Swirls a violet vial gently against the lantern glow.",
         gender = CharacterGender.FEMALE,
@@ -182,7 +182,7 @@ val NPC_PROFILES: Map<String, NpcProfile> = mapOf(
     "npc_bramwell" to NpcProfile(
         id = "npc_bramwell",
         title = "Master of the Hearthstone",
-        faction = "Hearthstone Players",
+        faction = "Free Road Guild",
         dispositionNote = "Booming laugh, generous ladle, keeps an ear on every caravan road.",
         mannerism = "Wipes a warm stoneware mug with a flour-dusted linen apron.",
         gender = CharacterGender.MALE,
@@ -207,7 +207,7 @@ val NPC_PROFILES: Map<String, NpcProfile> = mapOf(
     "npc_barden_minstrel" to NpcProfile(
         id = "npc_barden_minstrel",
         title = "Hearthstone Balladeer",
-        faction = "Hearthstone Players",
+        faction = "Free Road Guild",
         dispositionNote = "Quick-witted lute player who turns frontier deeds and dice-table upsets into song.",
         mannerism = "Tunes a silver-pegged lute beside the crackling tavern fireplace.",
         gender = CharacterGender.MALE,
@@ -235,7 +235,7 @@ val NPC_PROFILES: Map<String, NpcProfile> = mapOf(
     "npc_fenna" to NpcProfile(
         id = "npc_fenna",
         title = "Valenford Master Tanner",
-        faction = "Leather & Loom Guild",
+        faction = "Guild of the First Anvil",
         dispositionNote = "Brisk, perfectionist craftswoman who values durable stitching over ornament.",
         mannerism = "Tests the supple stretch of a newly oiled leather cloak seam.",
         gender = CharacterGender.FEMALE,
@@ -257,7 +257,7 @@ val NPC_PROFILES: Map<String, NpcProfile> = mapOf(
     "npc_barnaby" to NpcProfile(
         id = "npc_barnaby",
         title = "Silverwind Veteran Angler",
-        faction = "Brookside Anglers",
+        faction = "Sunlit Mariners Guild",
         dispositionNote = "Weathered, twinkly-eyed storyteller who knows every eddy from brook to reef.",
         mannerism = "Ties a feathered spinner fly with calloused, nimble fingers.",
         gender = CharacterGender.MALE,
@@ -689,7 +689,7 @@ val NPC_PROFILES: Map<String, NpcProfile> = mapOf(
     "npc_gareth_arena" to NpcProfile(
         id = "npc_gareth_arena",
         title = "Master of the Proving Grounds",
-        faction = "Valenford Civic Council",
+        faction = "Free Road Guild",
         dispositionNote = "Booming-voiced pit veteran who tests contenders fairly and keeps healers ringside.",
         mannerism = "Rests a notched steel halberd across his gauntlet and chalks wave tallies.",
         gender = CharacterGender.MALE,
@@ -764,6 +764,32 @@ val NPC_PROFILES: Map<String, NpcProfile> = mapOf(
             night = listOf(
                 "Keep your lantern shuttered near the cove stones after dark.",
                 "Best cargo lands when the fog hides Tidewatch's beam.",
+            ),
+        ),
+    ),
+    "npc_pip_clerk" to NpcProfile(
+        id = "npc_pip_clerk",
+        title = "Town Ledger Clerk",
+        faction = "Valenford Civic Council",
+        dispositionNote = "Nervous junior clerk serving Mayor Aldric III and Chronicler Orin; accidentally overhears Council money troubles and frets over unpaid eastern escorts.",
+        mannerism = "Balances three stacked ledgers under one chin while blinking behind brass spectacles.",
+        gender = CharacterGender.MALE,
+        hairStyle = HairStyle.SWEPT,
+        facialHair = FacialHairStyle.NONE,
+        chestArchetype = ItemArchetype.TUNIC,
+        chestMaterial = MaterialId.OAK,
+        chestTrim = TrimStyle.BRASS,
+        cloakColor = "#334155",
+        offhandArchetype = ItemArchetype.GRIMOIRE,
+        offhandMaterial = MaterialId.OAK,
+        ambientBarks = NpcAmbientBarks(
+            day = listOf(
+                "Three copies, stamped twice—or Mayor Aldric III has me re-ink the whole roll!",
+                "Mind the wet wax seals! Half the Ironcrag tariff sheets are still missing.",
+            ),
+            night = listOf(
+                "Tallies never sleep when the eastern escort ledgers are three months overdue.",
+                "If Chronicler Orin asks, I did NOT misplace the Year 24 bridge receipt.",
             ),
         ),
     ),
@@ -1046,7 +1072,7 @@ private fun getBaseDialogueTree(
     val woodsQuest = quests.firstOrNull { it.id == "whispering_blight" }
         ?: QuestProgress("whispering_blight", "Shadows in Whispering Woods", "Captain Lyra", 0, null, "", emptyMap())
     val ledgerQuest = quests.firstOrNull { it.id == "mayors_ledger" }
-        ?: QuestProgress("mayors_ledger", "The Mayor's Missing Ledger", "Mayor Aldric", 0, null, "", emptyMap())
+        ?: QuestProgress("mayors_ledger", "The Mayor's Missing Ledger", "Mayor Aldric III", 0, null, "", emptyMap())
 
     val charName = ctx?.appearance?.name?.trim()?.ifEmpty { null } ?: "traveler"
     val origin = normalizeOriginToCurrent(ctx?.appearance?.origin ?: CharacterOrigin.WARRIOR)
@@ -1110,7 +1136,7 @@ private fun getBaseDialogueTree(
             "rumor_hub" to DialogueNode(
                 id = "rumor_hub",
                 speaker = "Herald Rowan",
-                text = "Caravans bring big tales this week: raiders holding Torin’s coal in Ironcrag, quiet offers surrounding Mayor Aldric’s missing Tax Ledger, watchtowers manned on the frontiers, and how Fame shapes your standing.",
+                text = "Caravans bring big tales this week: raiders holding Torin’s coal in Ironcrag, quiet offers surrounding Mayor Aldric III’s missing Tax Ledger, watchtowers manned on the frontiers, and how Fame shapes your standing.",
                 choices = listOf(
                     DialogueChoice("Tell me about the Ironcrag raiders & Chief Vane.", nextNodeId = "rumor_vane", effect = DialogueEffect(unlockRumorId = "ironcrag_vane_pact", unlockChronicleId = "chronicle_ironcrag")),
                     DialogueChoice("What whispers surround the Mayor’s Tax Ledger?", nextNodeId = "rumor_ledger", effect = DialogueEffect(unlockRumorId = "mira_ledger_interest")),
@@ -1172,6 +1198,7 @@ private fun getBaseDialogueTree(
                 text = "$statusLine$intro",
                 choices = listOf(
                     DialogueChoice("Tell me about the Accord of the First Anvil.", nextNodeId = "accord_lore", effect = DialogueEffect(unlockRumorId = "old_forge_accord", unlockChronicleId = "chronicle_accord")),
+                    DialogueChoice("Who were the Four Founding Champions?", nextNodeId = "founding_champions", effect = DialogueEffect(unlockChronicleId = "chronicle_accord")),
                     DialogueChoice("Who is Arch-Lich Malakor, and why is he in the Ruins?", nextNodeId = "malakor_lore", effect = DialogueEffect(unlockRumorId = "veyra_malakor_notes", unlockChronicleId = "chronicle_malakor")),
                     DialogueChoice("Have your scouts sent word from the frontier watchtowers?", nextNodeId = "scout_reports", effect = DialogueEffect(unlockRumorId = "timberwatch_hollowroot", unlockChronicleId = "chronicle_crossroads")),
                     DialogueChoice("[Cartography 15+] Compare frontier charts and hidden shrines.", nextNodeId = "chart_exchange", requiresSkill = SkillRequirement(SkillId.CARTOGRAPHY, 15.0), effect = DialogueEffect(unlockRumorId = "tidewatch_lighthouse_notes")),
@@ -1181,13 +1208,19 @@ private fun getBaseDialogueTree(
             "accord_lore" to DialogueNode(
                 id = "accord_lore",
                 speaker = "Chronicler Orin",
-                text = "One hundred and eighteen years back, Master Torin’s ancestor, the Silverwind arcanists, and the highland clan-smiths swore mutual supply over one anvil. Dwarven Ember-Coal kept hammers singing; Valenford kept the roads patrolled. Open your Journal → Chronicle anytime to read the valley charters in full.",
+                text = "One hundred and eighteen years back, Forgemaster Dunstan, Thane Dorak Stone-Heart, Warden-Elder Elowen, and Admiral Isolde Tidecaller swore mutual supply over one anvil. Dwarven Ember-Coal kept hammers singing; Valenford kept the roads patrolled. Open your Journal → Chronicle anytime to read the valley charters in full.",
                 choices = listOf(DialogueChoice("Ask about another chronicle.", nextNodeId = "root"), DialogueChoice("Thank you, Orin.")),
+            ),
+            "founding_champions" to DialogueNode(
+                id = "founding_champions",
+                speaker = "Chronicler Orin",
+                text = "Four names anchor the First Accord charter: Forgemaster Dunstan of the First Anvil—Master Torin's great-grandfather; Thane Dorak Stone-Heart of the deep dwarven halls; Warden-Elder Elowen of the Silverwind Rangers; and Admiral Isolde Tidecaller, whose lantern codes still guide Sunlit Harbor. Their oaths bound steel, wood, tide, and mountain against the dark.",
+                choices = listOf(DialogueChoice("Ask about another chronicle.", nextNodeId = "root"), DialogueChoice("Remarkable company.")),
             ),
             "malakor_lore" to DialogueNode(
                 id = "malakor_lore",
                 speaker = "Chronicler Orin",
-                text = "Before the fall, Malakor sat on Valenford’s very council as High Arcanist. Seeking a ward against mortality in the Pale Crown Catacombs, he loosed a curse that claimed the southern garrison. My colleague Scholar Veyra still holds out inside the Sealed Scriptorium in southwest Haunted Ruins.",
+                text = "Fourteen years back, I kept minutes under Mayor Aldric II when High Arcanist Malakor sat on our very council. He excavated the Pale Crown beneath the citadel against Magister Caldris's forgotten warnings—loosing the curse that broke Lord Marshal Vaelor's southern garrison. Scholar Veyra still holds the Sealed Scriptorium in southwest Haunted Ruins.",
                 choices = listOf(DialogueChoice("Ask about another chronicle.", nextNodeId = "root"), DialogueChoice("A grim tale.")),
             ),
             "scout_reports" to DialogueNode(
@@ -1207,6 +1240,17 @@ private fun getBaseDialogueTree(
 
     if (npcId == "npc_torin") {
         val smithRespect = if (origin == CharacterOrigin.CRAFTER) "Another pair of calloused hands—welcome to the hearth, $charName. " else ""
+        val dunstanChoice = DialogueChoice(
+            "Tell me about Forgemaster Dunstan and your apprenticeship.",
+            nextNodeId = "dunstan_lineage",
+            effect = DialogueEffect(unlockRumorId = "old_forge_accord", unlockChronicleId = "chronicle_accord"),
+        )
+        val dunstanNode = DialogueNode(
+            id = "dunstan_lineage",
+            speaker = "Master Torin",
+            text = "My great-grandfather Dunstan laid this very anvil beside Thane Dorak Stone-Heart when the First Accord was struck. I learned honest bevels up in Caldera under Hermit Smith Borin before Roderic Mercer cracked the deep magma shafts. I still wish I'd dragged Borin back down to Valenford instead of leaving him to forty-two years of ash and penance.",
+            choices = listOf(DialogueChoice("Back to forge business.", nextNodeId = "root"), DialogueChoice("Honest steel remembers.")),
+        )
         if (anvilQuest.stage == 0) {
             return mapOf(
                 "root" to DialogueNode(
@@ -1226,6 +1270,7 @@ private fun getBaseDialogueTree(
                         ),
                         DialogueChoice("Can I use your forge in the meantime?", nextNodeId = "forge_hint"),
                         DialogueChoice("You mentioned Hermit Borin—where can I mine Mithril or Obsidian?", nextNodeId = "metal_rumor", effect = DialogueEffect(unlockRumorId = "caldera_volcanic_anvil", unlockChronicleId = "chronicle_caldera")),
+                        dunstanChoice,
                         DialogueChoice("Farewell."),
                     ),
                 ),
@@ -1247,6 +1292,7 @@ private fun getBaseDialogueTree(
                     text = "Borin taught me half what I know before the deep-mine Sundering drove everyone down from Ashen Caldera. Only he stayed by the volcanic vents (190, 182), surrounded by Mithril Veins and Obsidian Spires. Tell him Torin’s forge still stands if you make it up there.",
                     choices = listOf(DialogueChoice("Back to other matters.", nextNodeId = "root"), DialogueChoice("Good to know.")),
                 ),
+                "dunstan_lineage" to dunstanNode,
             )
         }
         if (anvilQuest.stage == 1 || anvilQuest.stage == 2) {
@@ -1272,6 +1318,7 @@ private fun getBaseDialogueTree(
                             ),
                         ),
                         DialogueChoice("Where exactly do the bandits camp in Ironcrag?", nextNodeId = "vane_hint", effect = DialogueEffect(unlockRumorId = "ironcrag_vane_pact", unlockChronicleId = "chronicle_ironcrag")),
+                        dunstanChoice,
                         DialogueChoice("Still hunting them down."),
                     ),
                 ),
@@ -1287,6 +1334,7 @@ private fun getBaseDialogueTree(
                     text = "By the old hammers, you did it! Hear that coal crackle? Take this gold and tempered steel—ingot prices in town will ease now that the foundry roars again.",
                     choices = listOf(DialogueChoice("Glad to serve the guild.")),
                 ),
+                "dunstan_lineage" to dunstanNode,
             )
         }
         return mapOf(
@@ -1300,6 +1348,7 @@ private fun getBaseDialogueTree(
                 },
                 choices = listOf(
                     DialogueChoice("Where can I mine Mithril & Obsidian?", nextNodeId = "caldera_tip", effect = DialogueEffect(unlockRumorId = "caldera_volcanic_anvil", unlockChronicleId = "chronicle_caldera")),
+                    dunstanChoice,
                     DialogueChoice("Back to work."),
                 ),
             ),
@@ -1309,6 +1358,7 @@ private fun getBaseDialogueTree(
                 text = "Take the northern road out of Ironcrag—or the northeast trail through Whispering Woods—into Ashen Caldera. Hermit Smith Borin tends an outpost anvil at the caldera center (190, 182) amidst Mithril and Obsidian deposits.",
                 choices = listOf(DialogueChoice("Thanks, Master Torin.")),
             ),
+            "dunstan_lineage" to dunstanNode,
         )
     }
 
@@ -1571,11 +1621,18 @@ private fun getBaseDialogueTree(
         val coalReaction = if (anvilQuest.stage == 99 && anvilQuest.branch == "bandit_pact") {
             "Torin tells me iron prices jumped because someone cut a deal with Chief Vane. I hope that wasn’t your doing. "
         } else ""
+        val aldricLineageChoice = DialogueChoice("What did your father Aldric II leave behind after the Fracture?", nextNodeId = "aldric_lineage")
+        val aldricLineageNode = DialogueNode(
+            id = "aldric_lineage",
+            speaker = "Mayor Aldric III",
+            text = "My grandfather, Bursar Aldric I, kept the Year 24 mint ledgers tidy when silver flowed easy. My father Aldric II sat beside Malakor in the Council the night the Pale Crown fractured the southern garrison. If my tariffs seem harsh, $charName, it is because I refuse to leave Valenford Square undefended a second time.",
+            choices = listOf(DialogueChoice("Back to civic matters.", nextNodeId = "root"), DialogueChoice("A heavy inheritance, Mayor.")),
+        )
         if (ledgerQuest.stage == 0) {
             return mapOf(
                 "root" to DialogueNode(
                     id = "root",
-                    speaker = "Mayor Aldric",
+                    speaker = "Mayor Aldric III",
                     text = "$merchantNote${coalReaction}A courier fled into the Haunted Ruins to the southeast carrying Valenford’s Sealed Tax Ledger. Recover it before Malakor’s thralls scatter it to ash—or worse, before whispers reach the wrong ears in town.",
                     choices = listOf(
                         DialogueChoice(
@@ -1590,34 +1647,36 @@ private fun getBaseDialogueTree(
                         ),
                         DialogueChoice("How do I reach the Haunted Ruins?", nextNodeId = "ruins_directions", effect = DialogueEffect(unlockRumorId = "lich_citadel_ledger", unlockChronicleId = "chronicle_malakor")),
                         DialogueChoice("What services and laws govern Valenford?", nextNodeId = "civic_laws", effect = DialogueEffect(unlockRumorId = "reputation_fame_ways")),
+                        aldricLineageChoice,
                         DialogueChoice("Maybe later."),
                     ),
                 ),
                 "accepted" to DialogueNode(
                     id = "accepted",
-                    speaker = "Mayor Aldric",
+                    speaker = "Mayor Aldric III",
                     text = "Be prepared—Risen Knights and Arch-Lich Malakor guard the central Haunted Citadel (190, 190). Reach the Ruins either south from Ironcrag or east from Sunlit Coast, and speak with Chronicler Orin here in Town Hall if you want the old charters.",
                     choices = listOf(DialogueChoice("Understood.")),
                 ),
                 "ruins_directions" to DialogueNode(
                     id = "ruins_directions",
-                    speaker = "Mayor Aldric",
+                    speaker = "Mayor Aldric III",
                     text = "Head east into Ironcrag Foothills and follow the road south, or take our South Gate to Sunlit Coast and ride east. In the Ruins center stands Malakor’s walled Citadel (190, 190)—defeat the Lich Lord to reclaim the ledger.",
                     choices = listOf(DialogueChoice("Back to other matters.", nextNodeId = "root"), DialogueChoice("Understood, Mayor.")),
                 ),
                 "civic_laws" to DialogueNode(
                     id = "civic_laws",
-                    speaker = "Mayor Aldric",
+                    speaker = "Mayor Aldric III",
                     text = "Trade freely with me for armor & supplies, Torin for smithing, or Mira for tonics. Guard your Reputation—slaying bandits and monsters wins respect, while turning steel on townsfolk ruins your name across Valenford.",
                     choices = listOf(DialogueChoice("Back to other matters.", nextNodeId = "root"), DialogueChoice("Good day, Mayor.")),
                 ),
+                "aldric_lineage" to aldricLineageNode,
             )
         }
         if (ledgerQuest.stage == 1 || ledgerQuest.stage == 2) {
             return mapOf(
                 "root" to DialogueNode(
                     id = "root",
-                    speaker = "Mayor Aldric",
+                    speaker = "Mayor Aldric III",
                     text = "Have you returned from the Haunted Ruins with the Sealed Tax Ledger?",
                     choices = listOf(
                         DialogueChoice(
@@ -1634,27 +1693,29 @@ private fun getBaseDialogueTree(
                             ),
                         ),
                         DialogueChoice("Where in the Haunted Ruins is the ledger held?", nextNodeId = "where_ledger", effect = DialogueEffect(unlockRumorId = "lich_citadel_ledger")),
+                        aldricLineageChoice,
                         DialogueChoice("Not yet."),
                     ),
                 ),
                 "where_ledger" to DialogueNode(
                     id = "where_ledger",
-                    speaker = "Mayor Aldric",
+                    speaker = "Mayor Aldric III",
                     text = "Inside the walled citadel at the heart of the Haunted Ruins (190, 190). Malakor the Lich Lord keeps it on his person—bring potions, good steel, and a companion if you can.",
                     choices = listOf(DialogueChoice("Back.", nextNodeId = "root"), DialogueChoice("I will bring it back.")),
                 ),
                 "done" to DialogueNode(
                     id = "done",
-                    speaker = "Mayor Aldric",
+                    speaker = "Mayor Aldric III",
                     text = "Valenford owes you a great debt! Take this royal stipend and Mithril bars from the treasury—truth and law stand firmer tonight.",
                     choices = listOf(DialogueChoice("Thank you, Mayor.")),
                 ),
+                "aldric_lineage" to aldricLineageNode,
             )
         }
         return mapOf(
             "root" to DialogueNode(
                 id = "root",
-                speaker = "Mayor Aldric",
+                speaker = "Mayor Aldric III",
                 text = if (ledgerQuest.branch == "sold_to_mira") {
                     "Funny thing—Mira suddenly started clearing tariff audits without a word from me, $charName. I trust you didn’t lose my ledger to private hands."
                 } else {
@@ -1662,15 +1723,17 @@ private fun getBaseDialogueTree(
                 },
                 choices = listOf(
                     DialogueChoice("How are Fame and Reputation judged in Valenford?", nextNodeId = "civic_post", effect = DialogueEffect(unlockRumorId = "reputation_fame_ways")),
+                    aldricLineageChoice,
                     DialogueChoice("Good day."),
                 ),
             ),
             "civic_post" to DialogueNode(
                 id = "civic_post",
-                speaker = "Mayor Aldric",
+                speaker = "Mayor Aldric III",
                 text = "Check your Character Sheet anytime to track your Alignment Reputation and your Fame tier from Utterly Unknown all the way to Known Throughout All the Lands.",
                 choices = listOf(DialogueChoice("Thank you, Mayor.")),
             ),
+            "aldric_lineage" to aldricLineageNode,
         )
     }
 
@@ -1679,7 +1742,7 @@ private fun getBaseDialogueTree(
         val postLedgerMayor = ledgerQuest.stage == 99 && ledgerQuest.branch == "returned_to_mayor"
         val casterNote = if (origin == CharacterOrigin.CASTER) "I smell ozone and Moonleaf on your cuffs—a true scholar of reagents! " else ""
         val rootText = when {
-            ledgerActive -> "${casterNote}Need tinctures for the ruins, $charName? Oh—if you happen to recover Mayor Aldric’s Sealed Tax Ledger out there, bring it to me before Town Hall. I pay 320 gold and discount my tonics for quiet truths."
+            ledgerActive -> "${casterNote}Need tinctures for the ruins, $charName? Oh—if you happen to recover Mayor Aldric III’s Sealed Tax Ledger out there, bring it to me before Town Hall. I pay 320 gold and discount my tonics for quiet truths."
             postLedgerMayor -> "Returned Aldric’s little parchment to Town Hall, did you? Pity—my shelves still hold finer potions and lures than his armory ever will."
             else -> "${casterNote}Welcome to my apothecary, $charName! I brew restorative tonics, craft runed trinkets, and bind taming lures for travelers heading beyond the walls."
         }
@@ -1706,6 +1769,7 @@ private fun getBaseDialogueTree(
             add(DialogueChoice("Tell me about the Taming Lures you sell.", nextNodeId = "lure_lore", effect = DialogueEffect(unlockRumorId = "taming_lures_secrets")))
             add(DialogueChoice("Heard any rumors about Town Hall or the Mayor’s business?", nextNodeId = "mira_whisper", effect = DialogueEffect(unlockRumorId = "mira_ledger_interest")))
             add(DialogueChoice("Do you have arcane contacts beyond Valenford?", nextNodeId = "veyra_mention", effect = DialogueEffect(unlockRumorId = "veyra_malakor_notes")))
+            add(DialogueChoice("Why did you leave the Silverwind Collegium?", nextNodeId = "collegium_wards", effect = DialogueEffect(unlockRumorId = "astral_rift_obelisks")))
             add(DialogueChoice("Just browsing your potions."))
         }
         return mapOf(
@@ -1727,6 +1791,12 @@ private fun getBaseDialogueTree(
                 speaker = "Alchemist Mira",
                 text = "Veyra and I traded Moonleaf tinctures back before Malakor fell. Word says she still keeps the Sealed Scriptorium in southwest Haunted Ruins (92, 282)—she knows higher Magery secrets than anyone left in Valenford.",
                 choices = listOf(DialogueChoice("Ask something else.", nextNodeId = "root"), DialogueChoice("Good to know.")),
+            ),
+            "collegium_wards" to DialogueNode(
+                id = "collegium_wards",
+                speaker = "Alchemist Mira",
+                text = "The Collegium expelled me for saying out loud what every Starfall tremor proves: Malakor wasn't wrong to fear the valley wards decaying—only reckless in what he dug up to patch them. The Astral Rift Obelisks hum louder every season, and Healer Elara would rather pray than read the ley geometry.",
+                choices = listOf(DialogueChoice("Ask something else.", nextNodeId = "root"), DialogueChoice("A troubling theory.")),
             ),
             "mira_deal" to DialogueNode(
                 id = "mira_deal",
@@ -1857,7 +1927,7 @@ private fun getBaseDialogueTree(
             "sundering_story" to DialogueNode(
                 id = "sundering_story",
                 speaker = "Hermit Smith Borin",
-                text = "Forty winters back I watched the old guild shafts crack wide into magma chambers. Everyone ran south to Valenford, even young Torin once his apprenticeship closed. Somebody had to keep the mountain anvil alive for true masterwork metal.",
+                text = "Forty-two winters back, Guildmaster Roderic Mercer ignored every warning I hammered into his iron ledger and drove his crew straight into a live magma seam. The deep halls broke, Thane Dorak's clan shut the lower gates, and everyone—even young Torin—fled south to Valenford. Somebody had to stay by the ash vents and answer for it.",
                 choices = listOf(DialogueChoice("Ask something else.", nextNodeId = "root"), DialogueChoice("Respect, Forgemaster.")),
             ),
             "caldera_routes" to DialogueNode(
@@ -1911,10 +1981,17 @@ private fun getBaseDialogueTree(
                 text = "Hail, $charName! Don't mind Chief Vane's lot up the ridge—I set up this camp right beside the Crossroads Spring and an open-air anvil so smiths and prospectors never have to haul heavy ore back to Valenford. Open Trade above anytime!",
                 choices = listOf(
                     DialogueChoice("Tell me about this anvil and nearby springs.", nextNodeId = "durn_camp", effect = DialogueEffect(unlockRumorId = "survival_brook_rest")),
+                    DialogueChoice("Whose old claim sits up on the northern basalt ridge?", nextNodeId = "roric_claim"),
                     DialogueChoice("Any old mining shacks still standing in the southwest crags?", nextNodeId = "halvard_hint", effect = DialogueEffect(unlockRumorId = "rumor_minor_ironcrag_assay")),
                     DialogueChoice("Where do the Highland passes lead?", nextNodeId = "durn_passes"),
                     DialogueChoice("Good hammering, Durn."),
                 ),
+            ),
+            "roric_claim" to DialogueNode(
+                id = "roric_claim",
+                speaker = "Prospector Durn",
+                text = "My grandfather Roric staked that northern basalt seam before Mercer's Sundering ever blew the Caldera open! Neither Guild syndics nor Chief Vane's toll-takers own a single chisel-mark up there. Once the golems and raiders are cleared off, I'm putting Roric's brass marker right back in stone.",
+                choices = listOf(DialogueChoice("Ask something else.", nextNodeId = "root"), DialogueChoice("An honest claim, Durn.")),
             ),
             "halvard_hint" to DialogueNode(
                 id = "halvard_hint",
@@ -1998,7 +2075,7 @@ private fun getBaseDialogueTree(
             "malakor_history" to DialogueNode(
                 id = "malakor_history",
                 speaker = "Scholar Veyra",
-                text = "We tried to warn him. Malakor feared Valenford’s old Accord wards were weakening, so he excavated the Pale Crown beneath the citadel. It preserved his mind—only by hollowing every spark of mercy from it. Take any spare Moonleaf from the tray and trade via the button above if you need reagents.",
+                text = "We tried to warn him—and Apprentice Veren died carrying his last ink-stained folio out of the outer wing. Malakor feared Valenford’s old Accord wards were failing, yet he ignored Magister Caldris’s uncrowned treatise and excavated the Pale Crown anyway. It preserved his mind—only by hollowing every spark of mercy from it. Take any spare Moonleaf from the tray and trade via the button above if you need reagents.",
                 choices = listOf(DialogueChoice("Ask something else.", nextNodeId = "root"), DialogueChoice("A tragic fall.")),
             ),
             "ruins_dungeons" to DialogueNode(

@@ -54,7 +54,7 @@ val MYSTERY_DEFINITIONS: List<MysteryDef> = listOf(
                 goldReward = 140,
                 skillBonus = SkillId.MERCANTILE to 2.0,
                 aftermathTag = "wellspring_exposed",
-                epilogueText = "Mayor Aldric posts ward-lanterns above the eastern ditch and slashes caravan tariffs for honorable travelers.",
+                epilogueText = "Mayor Aldric III posts ward-lanterns above the eastern ditch and slashes caravan tariffs for honorable travelers.",
             ),
             MysteryChoiceDef(
                 id = "well_purify",

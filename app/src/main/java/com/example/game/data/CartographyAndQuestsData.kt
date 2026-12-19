@@ -1018,41 +1018,38 @@ data class EliteQuarrySpec(
     val lore: String,
 )
 
-val ELITE_QUARRY_DEFS: List<EliteQuarrySpec> = listOf(
-    EliteQuarrySpec(
-        "elite_aurelius_stag", "Aurelius the Gilded Monarch", "Sovereign of the Outer Meadows",
-        EnemyKind.STAG, BiomeId.VALENFORD, "Northwest Silverwind Highlands (78, 96)", 78, 96, 135.0, 14.0, 35,
-        32 to 55, listOf("valenford_hearth_pie", "cured_hide", "fey_dust", "waystone_charge"),
-        "A towering twelve-point stag whose antlers gleam with old-world gold leaf.",
-    ),
-    EliteQuarrySpec(
-        "elite_fenris_alpha", "Fenris the Gloom-Fang", "Apex Terror of Whispering Woods",
-        EnemyKind.WOLF, BiomeId.WOODS, "Deep Northwest Bramble Glade (82, 74)", 82, 74, 175.0, 17.0, 45,
-        42 to 72, listOf("elderwood_venison_stew", "fey_dust", "treasure_map", "silken_snare"),
-        "Battle-scarred dire wolf leader that stalks the northern moonleaf thickets.",
-    ),
-    EliteQuarrySpec(
-        "elite_grimjaw_golem", "Grimjaw the Mithril-Breaker", "Runed Colossus of Ironcrag",
-        EnemyKind.GOLEM, BiomeId.IRONCRAG, "Northern Basalt Escarpment (168, 46)", 168, 46, 240.0, 23.0, 60,
-        58 to 96, listOf("mithril_ingot", "ironcrag_miner_stout", "blank_runestone", "treasure_map"),
-        "An ancient dwarven siege-automaton overloaded with raw mithril resonance.",
-    ),
-    EliteQuarrySpec(
-        "elite_razortide_drake", "Razortide the Reef Sovereign", "Scourge of the Sunken Shoals",
-        EnemyKind.TIDE_DRAKE, BiomeId.COAST, "Eastern Tidepool Cliffs (316, 236)", 316, 236, 195.0, 19.0, 50,
-        48 to 84, listOf("sunlit_saffron_bisque", "lure_mithril", "treasure_map", "fey_dust"),
-        "A crested sea-drake wreathed in bioluminescent spray and barnacled ship-plate.",
-    ),
-    EliteQuarrySpec(
-        "elite_ignis_wyvern", "Ignis the Cinder-Tyrant", "Winged Sovereign of the Rim",
-        EnemyKind.ASH_WYVERN, BiomeId.CALDERA, "Northeast Magma Ridge (274, 88)", 274, 88, 280.0, 25.0, 75,
-        75 to 125, listOf("caldera_cinder_chili", "wyvern_scale", "mithril_ingot", "obsidian_shard"),
-        "An elder volcanic wyvern whose wings scatter white-hot basalt embers.",
-    ),
-    EliteQuarrySpec(
-        "elite_vaelor_knight", "Lord Marshal Vaelor", "Undying Champion of the Pale Crown",
-        EnemyKind.SKELETON, BiomeId.RUINS, "Southern Barrow Courtyard (188, 258)", 188, 258, 265.0, 24.0, 75,
-        72 to 120, listOf("ruins_astral_nectar", "mithril_ingot", "ectoplasm", "soul_seal"),
-        "Malakor’s undefeated field marshal, still guarding the outer causeway in runed plate.",
-    ),
-)
+private fun eliteQuarryFromRegistry(
+    eliteId: String,
+    locationHint: String,
+): EliteQuarrySpec {
+    val def = requireNotNull(WorldRegistry.enemyByCustomOrEliteId(eliteId)) {
+        "Missing elite definition in WorldRegistry: $eliteId"
+    }
+    return EliteQuarrySpec(
+        id = def.eliteId ?: eliteId,
+        name = def.name,
+        title = def.eliteTitle.orEmpty(),
+        kind = def.enemyKind,
+        zoneId = def.primaryZoneId,
+        locationHint = locationHint,
+        x = (def.defaultX ?: 0.0).toInt(),
+        y = (def.defaultY ?: 0.0).toInt(),
+        hp = def.baseStats.hp,
+        damage = def.baseStats.damage,
+        fameReward = def.xpOrCurrencyRewards.fameReward,
+        goldDrop = def.xpOrCurrencyRewards.goldDrop,
+        lootTable = def.lootDropIds,
+        lore = def.loreNote,
+    )
+}
+
+val ELITE_QUARRY_DEFS: List<EliteQuarrySpec> by lazy {
+    listOf(
+        eliteQuarryFromRegistry("elite_aurelius_stag", "Northwest Silverwind Highlands (78, 96)"),
+        eliteQuarryFromRegistry("elite_fenris_alpha", "Deep Northwest Bramble Glade (82, 74)"),
+        eliteQuarryFromRegistry("elite_grimjaw_golem", "Northern Basalt Escarpment (168, 46)"),
+        eliteQuarryFromRegistry("elite_razortide_drake", "Eastern Tidepool Cliffs (316, 236)"),
+        eliteQuarryFromRegistry("elite_ignis_wyvern", "Northeast Magma Ridge (274, 88)"),
+        eliteQuarryFromRegistry("elite_vaelor_knight", "Southern Barrow Courtyard (188, 258)"),
+    )
+}

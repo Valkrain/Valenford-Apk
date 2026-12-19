@@ -143,15 +143,16 @@ fun spawnRoadsideEventInZone(session: GameWorldSession): Boolean {
             zone.id == BiomeId.RUINS && !isCaravan -> EnemyKind.SKELETON
             else -> EnemyKind.BANDIT
         }
+        val raiderDef = requireNotNull(WorldRegistry.enemy("enemy_valenford_road_raider"))
         val eId = "road_raider_${System.nanoTime()}_$idx"
         val baseHp = 52.0 + tier * 28.0
         val baseDmg = 9.0 + tier * 4.5
         zone.enemies += Enemy(
             id = eId,
             kind = enemyKind,
-            name = if (isCaravan) "Road Raider" else "Smuggler Cutthroat",
-            disposition = CreatureDisposition.HOSTILE,
-            alignment = Alignment.EVIL,
+            name = if (isCaravan) raiderDef.name else "Smuggler Cutthroat",
+            disposition = raiderDef.baseStats.disposition,
+            alignment = raiderDef.baseStats.alignment,
             provoked = true,
             x = (rx + ox).coerceIn(4.0, MAP_SIZE - 5.0),
             y = (ry + oy).coerceIn(4.0, MAP_SIZE - 5.0),
@@ -160,12 +161,12 @@ fun spawnRoadsideEventInZone(session: GameWorldSession): Boolean {
             hp = baseHp,
             maxHp = baseHp,
             damage = baseDmg,
-            speed = if (isArcher) 3.1 else 3.5,
-            aggroRange = 13.0,
-            attackRange = if (isArcher) 6.5 else 1.5,
-            attackCooldown = 0.0,
-            lootTable = listOf("cured_hide", "iron_ingot", "trail_rations"),
-            goldDrop = (12 * tier) to (24 * tier),
+            speed = if (isArcher) 3.1 else raiderDef.baseStats.speed,
+            aggroRange = raiderDef.baseStats.aggroRange,
+            attackRange = if (isArcher) 6.5 else raiderDef.baseStats.attackRange,
+            attackCooldown = raiderDef.baseStats.attackCooldown,
+            lootTable = raiderDef.lootDropIds,
+            goldDrop = (raiderDef.xpOrCurrencyRewards.goldMin * tier) to (raiderDef.xpOrCurrencyRewards.goldMax * tier),
             zoneId = zone.id,
             aiState = AiState.CHASE,
         )

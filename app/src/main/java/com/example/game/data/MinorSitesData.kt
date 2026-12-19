@@ -225,6 +225,7 @@ val MINOR_SITE_LORE_BOOKS: Map<String, LoreBookEntry> = mapOf(
         pages = listOf(
             "Southeastern Milestone Check: Cart ruts hold firm toward Sunlit Harbor; ironstone wagons heading east from the Crossroads keep lanterns lit past dusk.",
             "Maintenance Rule: Leave spare timber straps on the bench and dry kindling by the bunk for the next relief patrol.",
+            "Watch Roster Addendum: Quartermaster Vane served honorably under Warden Hal along the eastern road before tariff disputes fractured the highland detachments.",
         ),
     ),
     "book_minor_woods_hermit" to LoreBookEntry(
@@ -238,7 +239,7 @@ val MINOR_SITE_LORE_BOOKS: Map<String, LoreBookEntry> = mapOf(
         insightSkill = SkillId.LUMBERJACKING,
         pages = listOf(
             "True bow-yew grows deep where canopy shadow stays damp. Let crimson heartwood dry beside low hearth smoke for seven nights before shaving bow staves.",
-            "lately dark sap oozes out of north-facing roots—carving ward-pegs from clean yew keeps stray crawlers away from the cabin sill.",
+            "Lately dark sap oozes out of north-facing roots—carving ward-pegs from clean yew keeps stray crawlers away from the cabin sill.",
         ),
     ),
     "book_minor_woods_shrine" to LoreBookEntry(
@@ -779,6 +780,7 @@ fun buildMinorSiteNpcDialogueTree(
                     }
                 }
             }
+            choices += DialogueChoice("Did your grandfather speak of the old mint-bridge?", nextNodeId = "tomas_aldric_story", effect = DialogueEffect(unlockChronicleId = "chronicle_sunken_mint"))
             choices += DialogueChoice("May I use your hearth, water cask, and spare cot?", nextNodeId = "shack_tour")
             choices += DialogueChoice("Watch your flock, Tomas.")
             mapOf(
@@ -814,6 +816,12 @@ fun buildMinorSiteNpcDialogueTree(
                     speaker = "Old Shepherd Tomas",
                     text = "Help yourself! Cook on the hearth stove, fill your waterskin from the cool cask, rest on the Shepherd's Bunk, or read my Pasture Log on the shelf.",
                     choices = listOf(DialogueChoice("Thank you, Tomas.", nextNodeId = "root")),
+                ),
+                "tomas_aldric_story" to DialogueNode(
+                    id = "tomas_aldric_story",
+                    speaker = "Old Shepherd Tomas",
+                    text = "Aye, every winter over spiced cider! Grandfather swore Bursar Aldric I ran the Year 24 mint-bridge carts straight across Silverwind Brook before the spring flood cracked the keystone. The silver vanished in the silt, and Old Barnaby still fishes for the bronze Bridge-Toll Bell downstream.",
+                    choices = listOf(DialogueChoice("Back.", nextNodeId = "root"), DialogueChoice("Fine tale over cider, Tomas.")),
                 ),
             )
         }
@@ -973,6 +981,7 @@ fun buildMinorSiteNpcDialogueTree(
                     choices += DialogueChoice("[Errand] Any hints on Ironcrag veins?", nextNodeId = "q_hint")
                 }
             }
+            choices += DialogueChoice("Who ran the Ironcrag quarry before the golems woke?", nextNodeId = "halvard_thrain_roric")
             choices += DialogueChoice("Can I smelt at your Assay Anvil?", nextNodeId = "office_info")
             choices += DialogueChoice("Steady hammer, Halvard.")
             mapOf(
@@ -1009,6 +1018,12 @@ fun buildMinorSiteNpcDialogueTree(
                     text = "My Assay Anvil, repair bench, and dry bunk cot are all yours to use. Beware the northeastern cliffs, though—an old Quarry Ruin there is haunted by an awakened Stone Warden.",
                     choices = listOf(DialogueChoice("Noted.", nextNodeId = "root")),
                 ),
+                "halvard_thrain_roric" to DialogueNode(
+                    id = "halvard_thrain_roric",
+                    speaker = "Retired Assayer Halvard",
+                    text = "Quarrymaster Thrain ran the main face with fair weights—I still lock his evacuation tally inside my brass box so no syndic rewrites the dead. Up north, Prospector Roric held the cleanest basalt seam in Ironcrag; glad to hear his grandson Durn means to re-stake it honestly.",
+                    choices = listOf(DialogueChoice("Back.", nextNodeId = "root"), DialogueChoice("Honest ledgers outlast stone.")),
+                ),
             )
         }
 
@@ -1039,6 +1054,7 @@ fun buildMinorSiteNpcDialogueTree(
                     }
                 }
             }
+            choices += DialogueChoice("How is Hermit Smith Borin holding up on the rim?", nextNodeId = "veylan_borin_watch")
             choices += DialogueChoice("Tell me about the Refuge stations and Crucible Ruin.", nextNodeId = "refuge_info")
             choices += DialogueChoice("Stay cool, Veylan.")
             mapOf(
@@ -1075,6 +1091,12 @@ fun buildMinorSiteNpcDialogueTree(
                     text = "Brew tonics at the Alchemy Table, refill hydration at the Cool Water Cask, and rest up in the Refuge Cot. Scouts also spotted an old Dwarven Crucible Ruin half-buried in the southeast corner of the basin.",
                     choices = listOf(DialogueChoice("Good intel.", nextNodeId = "root")),
                 ),
+                "veylan_borin_watch" to DialogueNode(
+                    id = "veylan_borin_watch",
+                    speaker = "Ash-Scout Veylan",
+                    text = "Stubborn as volcanic basalt! Captain Lyra tells me to sweep past his vents twice a week just to make sure the old smith's water cask isn't dry. Borin won't leave Caldera while he still blames himself for Mercer's collapse—and Ember-Alchemist Talia refuses to leave him up here alone.",
+                    choices = listOf(DialogueChoice("Back.", nextNodeId = "root"), DialogueChoice("Good looking out for him, Veylan.")),
+                ),
             )
         }
 
@@ -1106,6 +1128,7 @@ fun buildMinorSiteNpcDialogueTree(
                     choices += DialogueChoice("[Errand] Undead cleared: $prog/3 (plus 2x Spectral Ectoplasm needed)", nextNodeId = "q_prog")
                 }
             }
+            choices += DialogueChoice("What bell keeps ringing through the southeastern fog?", nextNodeId = "pell_alden_bell", effect = DialogueEffect(unlockChronicleId = "chronicle_malakor"))
             choices += DialogueChoice("Any intel on the southeastern Bell Chapel or Study?", nextNodeId = "ruins_info")
             choices += DialogueChoice("Hold fast, Initiate.")
             mapOf(
@@ -1141,6 +1164,12 @@ fun buildMinorSiteNpcDialogueTree(
                     speaker = "Scout-Initiate Pell",
                     text = "Use my Maintenance Bench, Water Cask, and Watch Cot anytime. Word says a Wraith still haunts the Bell-Keeper's Shattered Chapel to the southeast, and an old Arcanist Study sits abandoned northeast of the ruins.",
                     choices = listOf(DialogueChoice("Watchful eyes, Pell.", nextNodeId = "root")),
+                ),
+                "pell_alden_bell" to DialogueNode(
+                    id = "pell_alden_bell",
+                    speaker = "Scout-Initiate Pell",
+                    text = "That's Bell-Keeper Alden's phantom toll. Warden-Paladin Cassian says Alden stayed at his rope till Malakor's pale mist froze the southern garrison—ringing warning for townfolk who never heard him past the ridge. Every dusk I keep my silver shutter pointed south so he knows someone still answers the watch.",
+                    choices = listOf(DialogueChoice("Back.", nextNodeId = "root"), DialogueChoice("Courage, Initiate.")),
                 ),
             )
         }

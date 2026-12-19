@@ -393,6 +393,13 @@ private fun buildNewValenfordNpcTree(
                     ),
                 )
             }
+            if (qBell?.stage == 99) {
+                choices += DialogueChoice(
+                    label = "How does it feel hearing the Silverwind Bridge Bell again?",
+                    nextNodeId = "barnaby_epilogue_bell",
+                    effect = DialogueEffect(unlockChronicleId = "chronicle_sunken_mint"),
+                )
+            }
             choices += DialogueChoice("Tell me about your tackle bench and angler log.", nextNodeId = "barnaby_shack")
             choices += DialogueChoice("Any fishing tips for different weather?", nextNodeId = "barnaby_weather")
             choices += DialogueChoice("Tight lines, Barnaby.")
@@ -407,7 +414,7 @@ private fun buildNewValenfordNpcTree(
                 "bell_offer" to DialogueNode(
                     id = "bell_offer",
                     speaker = "Old Barnaby",
-                    text = "Ninety-four years back, the old stone mint-bridge upstream snapped in a spring flood and sent coin coffers and the bronze Bridge-Toll Bell tumbling down Silverwind Brook! Mayor Aldric's clerks laugh when I tell 'em. Cast along Silverwind Brook just south of my shack—if you land 3 catches there, I'll wager that bronze bell finally snags your hook!",
+                    text = "Ninety-four years back, the old stone mint-bridge upstream snapped in a spring flood and sent coin coffers and the bronze Bridge-Toll Bell tumbling down Silverwind Brook! Mayor Aldric III's clerks laugh when I tell 'em. Cast along Silverwind Brook just south of my shack—if you land 3 catches there, I'll wager that bronze bell finally snags your hook!",
                     choices = listOf(
                         DialogueChoice(
                             label = "Accept \"The Drowned Bridge Bell\"",
@@ -463,6 +470,12 @@ private fun buildNewValenfordNpcTree(
                     speaker = "Old Barnaby",
                     text = "Silver Rain speeds bites by 22% across Valenford and Whispering Woods—and when a Coastal Squall whips up down on Sunlit Coast, rare deepwater fish and sunken treasure chests rise right to the pier!",
                     choices = listOf(DialogueChoice("Ask something else.", nextNodeId = "root"), DialogueChoice("I'll watch the skies!")),
+                ),
+                "barnaby_epilogue_bell" to DialogueNode(
+                    id = "barnaby_epilogue_bell",
+                    speaker = "Old Barnaby",
+                    text = "Even Aldric's clerks stopped smirking once Chronicler Orin stamped that Year 24 bridge seal! Every morning now, when the river fog lifts past the shack, I swear the bronze rings clear across the bend—reminding folk that the valley never forgets honest hands.",
+                    choices = listOf(DialogueChoice("Ask something else.", nextNodeId = "root"), DialogueChoice("Long may it ring, Barnaby.")),
                 ),
             )
         }
@@ -606,6 +619,7 @@ private fun buildNewValenfordNpcTree(
                     ),
                 ),
                 DialogueChoice("How do the Proving Grounds rules and safe evacuation work?", nextNodeId = "arena_rules"),
+                DialogueChoice("Tell me the legend of Kael-Vorn.", nextNodeId = "gareth_kael_vorn"),
                 DialogueChoice("Not right now, Gareth."),
             )
             return mapOf(
@@ -621,6 +635,12 @@ private fun buildNewValenfordNpcTree(
                     text = "Each wave spawns inside the sand ring with brief breathers between bouts. Our ringside Sanctuary Healers pull you out at 40% HP if a wave drops you—so you never drop items or coin on defeat! Winning awards Gold, Fame, Arena Marks, and rare Champion relics.",
                     choices = listOf(DialogueChoice("Back to brackets.", nextNodeId = "root"), DialogueChoice("Fair steel, Gareth.")),
                 ),
+                "gareth_kael_vorn" to DialogueNode(
+                    id = "gareth_kael_vorn",
+                    speaker = "Arena Master Gareth",
+                    text = "Back when I ran Ironcrag caravan steel—before a stone golem clipped two fingers off my left hand—Kael-Vorn cleared the proving ring without taking a single healing draught. Folks swear he chipped his iron gauntlet on the champion pillar before marching north into the mists. Think you've got steel to match his record?",
+                    choices = listOf(DialogueChoice("Back to brackets.", nextNodeId = "root"), DialogueChoice("We'll see on the sand, Gareth.")),
+                ),
             )
         }
 
@@ -629,10 +649,11 @@ private fun buildNewValenfordNpcTree(
                 "root" to DialogueNode(
                     id = "root",
                     speaker = "Vex \"Silkhand\" Locke",
-                    text = "${atmos}Keep your voice low, $charName. Honest merchants won't touch hot goods marked STOLEN—but my shadow ledger buys every lifted pouch, scrubs ownership marks clean, and keeps Watch clerks looking the other way.",
+                    text = "${atmos}Keep your voice low, $charName. Honest merchants won't touch hot goods marked STOLEN—but the Silkhand Network buys every lifted pouch, scrubs ownership marks clean, and keeps bribed Watch clerks looking the other way.",
                     choices = listOf(
                         DialogueChoice("How do stolen goods, laundering & Watch bribes work?", nextNodeId = "vex_rules"),
                         DialogueChoice("Any pointers for training Subterfuge & Ambush strikes?", nextNodeId = "vex_tips"),
+                        DialogueChoice("Who runs your coastal end down at Sunlit Coast?", nextNodeId = "vex_silkhand"),
                         DialogueChoice("I'll keep to the shadows."),
                     ),
                 ),
@@ -648,20 +669,39 @@ private fun buildNewValenfordNpcTree(
                     text = "Toggle Sneak before approaching a mark—dusk, night, and light shadow-cloth keep your Stealth Eye closed while heavy plate clanks loud. Strike from stealth for a guaranteed Ambush Crit, lift rich targets via the Cutpurse timing sweep, and always keep Shadow Smoke Pellets on hand to vanish mid-fight!",
                     choices = listOf(DialogueChoice("Back.", nextNodeId = "root"), DialogueChoice("See you in the dark.")),
                 ),
+                "vex_silkhand" to DialogueNode(
+                    id = "vex_silkhand",
+                    speaker = "Vex \"Silkhand\" Locke",
+                    text = "Quartermaster Mirek handles our salt-stained cargo inside Smuggler's Cove west of Sunlit Harbor. Used to keep harbor books until a Council audit ruined him—now he and I pass forged tariff stamps straight past Mayor Aldric III's nose.",
+                    choices = listOf(DialogueChoice("Back.", nextNodeId = "root"), DialogueChoice("Handy network to know.")),
+                ),
             )
         }
 
         "npc_mirek_fence" -> {
+            val qSmug = qMap["smugglers_beacon"]
+            val redPact = qSmug?.stage == 99 && qSmug.branch == "corin_deal"
+            val mirekChoices = buildList {
+                if (redPact) {
+                    add(DialogueChoice("How is the Cove holding up since the cipher stayed quiet?", nextNodeId = "mirek_epilogue_pact"))
+                }
+                add(DialogueChoice("What makes a Forged Watch Writ worth carrying?", nextNodeId = "mirek_writ"))
+                add(DialogueChoice("How does Subterfuge mastery improve my cut?", nextNodeId = "mirek_mastery"))
+                add(DialogueChoice("What salvage comes off Commodore Barret's reef?", nextNodeId = "mirek_barret", effect = DialogueEffect(unlockChronicleId = "chronicle_sunken_storm_log")))
+                add(DialogueChoice("Fair tides, Mirek."))
+            }
             return mapOf(
                 "root" to DialogueNode(
                     id = "root",
                     speaker = "Quartermaster Mirek",
                     text = "Salt air hides a multitude of sins, $charName. Out here in Smuggler's Cove, no Valenford Watchman checks our manifests—bring me your hot cargo, buy fresh Smoke Pellets or Forged Writs, or let me square your Watch bounty off the books.",
-                    choices = listOf(
-                        DialogueChoice("What makes a Forged Watch Writ worth carrying?", nextNodeId = "mirek_writ"),
-                        DialogueChoice("How does Subterfuge mastery improve my cut?", nextNodeId = "mirek_mastery"),
-                        DialogueChoice("Fair tides, Mirek."),
-                    ),
+                    choices = mirekChoices,
+                ),
+                "mirek_epilogue_pact" to DialogueNode(
+                    id = "mirek_epilogue_pact",
+                    speaker = "Quartermaster Mirek",
+                    text = "Smooth seas and shuttered scarlet lanterns! Keeping that cipher out of Mirella's hands saved the Silkhand route for another season—and Corin's quiet bid keeps every Cove deckhand paid.",
+                    choices = listOf(DialogueChoice("Back.", nextNodeId = "root"), DialogueChoice("Quiet tides make rich pockets.")),
                 ),
                 "mirek_writ" to DialogueNode(
                     id = "mirek_writ",
@@ -674,6 +714,46 @@ private fun buildNewValenfordNpcTree(
                     speaker = "Quartermaster Mirek",
                     text = "Every level of Subterfuge sharpens Ambush crits, slows down the Cutpurse timing needle, and improves the price I pay for hot goods. Reach Master (Lv 90) and I'll halve my laundering fee and shave down Watch clerk bribes too!",
                     choices = listOf(DialogueChoice("Back.", nextNodeId = "root"), DialogueChoice("I'll earn that cut.")),
+                ),
+                "mirek_barret" to DialogueNode(
+                    id = "mirek_barret",
+                    speaker = "Quartermaster Mirek",
+                    text = "Commodore Barret sailed the Gilded Gale straight past Tidewatch's scarlet warning lamps in the Great Squall. His crates still wash out of the reef at low neap—brass fittings, spiced brine, and stamped coin older than Aldric's grandfather.",
+                    choices = listOf(DialogueChoice("Back.", nextNodeId = "root"), DialogueChoice("A lucrative wreck.")),
+                ),
+            )
+        }
+
+        "npc_pip_clerk" -> {
+            return mapOf(
+                "root" to DialogueNode(
+                    id = "root",
+                    speaker = "Archivist Pip",
+                    text = "${atmos}Oh—please mind the wet ink, $charName! Mayor Aldric III wants three copies of the tariff roll by noon, Chronicler Orin wants the Year 24 bridge receipt, and I still can't balance the unpaid eastern escort ledger!",
+                    choices = listOf(
+                        DialogueChoice("Tell me about the Council money troubles and eastern escorts.", nextNodeId = "pip_escorts", effect = DialogueEffect(unlockRumorId = "ironcrag_vane_pact")),
+                        DialogueChoice("How do Homestead Land Deeds work?", nextNodeId = "pip_homestead", effect = DialogueEffect(unlockRumorId = "valenford_camp_homestead")),
+                        DialogueChoice("Any old records hidden on these Town Hall shelves?", nextNodeId = "pip_archives", effect = DialogueEffect(unlockChronicleId = "chronicle_accord")),
+                        DialogueChoice("Steady quill, Pip."),
+                    ),
+                ),
+                "pip_escorts" to DialogueNode(
+                    id = "pip_escorts",
+                    speaker = "Archivist Pip",
+                    text = "Please don't tell the Mayor I slipped this! Half the Ironcrag wagon escorts went unpaid two winters running—back when Chief Vane was still a Watch quartermaster under Warden Hal. That's why everyone east of the bridge mutters about tariffs.",
+                    choices = listOf(DialogueChoice("Back.", nextNodeId = "root"), DialogueChoice("I'll keep your secret, Pip.")),
+                ),
+                "pip_homestead" to DialogueNode(
+                    id = "pip_homestead",
+                    speaker = "Archivist Pip",
+                    text = "Oh, I stamp those! A Homestead Land Deed claims any 9×9 plot outside formal settlement zones—either purchased from Mayor Aldric III's Town Hall treasury (100,000g+) or Field-Crafted once your Tinkering reaches 25+!",
+                    choices = listOf(DialogueChoice("Back.", nextNodeId = "root"), DialogueChoice("Good to know, Pip.")),
+                ),
+                "pip_archives" to DialogueNode(
+                    id = "pip_archives",
+                    speaker = "Archivist Pip",
+                    text = "Chronicler Orin guards Bursar Aldric I's Year 24 Silverwind Tariff Roll right beside the Charter Lectern—and the sealed Year 104 Council minutes from the night Malakor turned. Just wipe your boots before leaning near the dry parchment!",
+                    choices = listOf(DialogueChoice("Back.", nextNodeId = "root"), DialogueChoice("I'll handle them carefully.")),
                 ),
             )
         }
@@ -941,6 +1021,19 @@ fun resolveExpandedDialogueTree(
                     }
                 }
             }
+            if (sagaStage >= 99) {
+                extraChoices += DialogueChoice(
+                    label = "How will the chronicles remember Magister Caldris now?",
+                    nextNodeId = "orin_epilogue_caldris",
+                    effect = DialogueEffect(unlockChronicleId = "chronicle_malakor"),
+                )
+                extraNodes["orin_epilogue_caldris"] = DialogueNode(
+                    id = "orin_epilogue_caldris",
+                    speaker = "Chronicler Orin",
+                    text = "At last the ink tells the whole truth! I've shelved Magister Caldris's uncrowned treatise beside the Reforged Accord—no longer buried as heresy, so no future Council repeats the pride of Mayor Aldric II or the fall of Malakor.",
+                    choices = listOf(DialogueChoice("Back.", nextNodeId = "root"), DialogueChoice("History well kept, Orin.")),
+                )
+            }
         }
 
         "npc_torin" -> {
@@ -1016,6 +1109,19 @@ fun resolveExpandedDialogueTree(
                     choices = listOf(DialogueChoice("The valley is free at last.")),
                 )
             }
+            if (sagaStage >= 99 && saga?.branch == "shatter_crown") {
+                extraChoices += DialogueChoice(
+                    label = "How does Dunstan's anvil feel after shattering the Pale Crown?",
+                    nextNodeId = "torin_epilogue_shatter",
+                    effect = DialogueEffect(unlockChronicleId = "chronicle_accord"),
+                )
+                extraNodes["torin_epilogue_shatter"] = DialogueNode(
+                    id = "torin_epilogue_shatter",
+                    speaker = "Master Torin",
+                    text = "Cleanest ring I've heard since I apprenticed under Borin! Not a crack in great-grandfather Dunstan's horn-plate, and the quenching trough hasn't smelled of frost-rot once since those golden cinders died. Valenford's steel belongs to the living again.",
+                    choices = listOf(DialogueChoice("Back.", nextNodeId = "root"), DialogueChoice("Well struck, Master Torin.")),
+                )
+            }
             extraChoices += DialogueChoice("Can I use your workbench and manual inside the Smithy?", nextNodeId = "torin_house")
             extraNodes["torin_house"] = DialogueNode(
                 id = "torin_house",
@@ -1044,7 +1150,7 @@ fun resolveExpandedDialogueTree(
                 )
                 extraNodes["saga_act6_aldric"] = DialogueNode(
                     id = "saga_act6_aldric",
-                    speaker = "Mayor Aldric",
+                    speaker = "Mayor Aldric III",
                     text = "The Reforged Anvil Core... you truly united the valley's three seals! The Council pledges full Guild Compact backing—350 gold from the emergency treasury and lasting trade favor. Seek Scholar Veyra in the Haunted Ruins Scriptorium (92, 282) and shatter Malakor's outer wards!",
                     choices = listOf(DialogueChoice("Onward to the Haunted Ruins.")),
                 )
@@ -1140,6 +1246,19 @@ fun resolveExpandedDialogueTree(
                     choices = listOf(DialogueChoice("Power mastered, never wasted.")),
                 )
             }
+            if (sagaStage >= 99 && saga?.branch == "bind_crown") {
+                extraChoices += DialogueChoice(
+                    label = "How are the bound pale-fire wards holding back the Rifts?",
+                    nextNodeId = "mira_epilogue_bind",
+                    effect = DialogueEffect(unlockRumorId = "astral_rift_obelisks"),
+                )
+                extraNodes["mira_epilogue_bind"] = DialogueNode(
+                    id = "mira_epilogue_bind",
+                    speaker = "Alchemist Mira",
+                    text = "Steady as trapped starlight. Every glass sigil in my cellar hums in answer to the outer Rift Obelisks—even Healer Elara hasn't found a trace of rot in the east spring. Fear makes folk cautious; geometry keeps the sky shut.",
+                    choices = listOf(DialogueChoice("Back.", nextNodeId = "root"), DialogueChoice("Keep a tight stopper on it, Mira.")),
+                )
+            }
         }
 
         "npc_healer_town" -> {
@@ -1215,13 +1334,25 @@ fun resolveExpandedDialogueTree(
                     choices = listOf(DialogueChoice("Let the valley rest in peace.")),
                 )
             }
+            if (sagaStage >= 99 && saga?.branch == "seal_crown") {
+                extraChoices += DialogueChoice(
+                    label = "How holds the vigil beneath the Sanctuary Font?",
+                    nextNodeId = "elara_epilogue_seal",
+                )
+                extraNodes["elara_epilogue_seal"] = DialogueNode(
+                    id = "elara_epilogue_seal",
+                    speaker = "Healer Elara",
+                    text = "Calm as still water. All six of my road healers keep a fresh candle lit against dusk from Westfield to the Ruins gate. The Crown sleeps in silence, and mercy outlasts fear.",
+                    choices = listOf(DialogueChoice("Back.", nextNodeId = "root"), DialogueChoice("Peace to the Sanctuary, Elara.")),
+                )
+            }
         }
 
         "npc_healer_val_field" -> {
             if (qMap["sanctuary_vigil"]?.stage == 1) {
                 extraChoices += DialogueChoice(
                     label = "[Side Quest] Deliver Consecrated Vigil Oil from Healer Elara",
-                    nextNodeId = "talia_oil",
+                    nextNodeId = "linnea_oil",
                     requiresItem = ItemQuantity("consecrated_oil", 1),
                     effect = DialogueEffect(
                         questId = "sanctuary_vigil",
@@ -1231,8 +1362,8 @@ fun resolveExpandedDialogueTree(
                         pinWaypoint = CustomWaypoint(BiomeId.WOODS, 180.0, 228.0, "Wandering Healer Galen (Woods)"),
                     ),
                 )
-                extraNodes["talia_oil"] = DialogueNode(
-                    id = "talia_oil",
+                extraNodes["linnea_oil"] = DialogueNode(
+                    id = "linnea_oil",
                     speaker = "Wandering Healer Linnea",
                     text = "Ah, fresh consecrated oil from Elara! My road lantern already glows twice as warm. Carry the second flask north into Whispering Woods to Wandering Healer Galen (180, 228)!",
                     choices = listOf(DialogueChoice("North to Galen next.")),
@@ -1526,6 +1657,19 @@ fun resolveExpandedDialogueTree(
                     choices = listOf(DialogueChoice("I'll storm Sunken Sea-Cavern!")),
                 )
             }
+            if (qSmug?.stage == 99 && qSmug.branch == "harbor_honor") {
+                extraChoices += DialogueChoice(
+                    label = "How shines Admiral Isolde's beacon since the false lanterns fell?",
+                    nextNodeId = "mirella_epilogue_beacon",
+                    effect = DialogueEffect(unlockRumorId = "tidewatch_lighthouse_notes"),
+                )
+                extraNodes["mirella_epilogue_beacon"] = DialogueNode(
+                    id = "mirella_epilogue_beacon",
+                    speaker = "Tide-Watch Mirella",
+                    text = "Gold and clear from cliff to reef—just as Admiral Isolde Tidecaller penned it! Not one rogue scarlet flash has baited a merchant cutter since you broke the Cove cipher. Honest tides favor Saltreach again.",
+                    choices = listOf(DialogueChoice("Back.", nextNodeId = "root"), DialogueChoice("Fair watch, Mirella.")),
+                )
+            }
         }
 
         "npc_corin" -> {
@@ -1640,7 +1784,7 @@ fun resolveExpandedDialogueTree(
                     choices = listOf(DialogueChoice("North to Ashen Caldera.")),
                 )
             }
-            if (sagaStage == 6) {
+            if (sagaStage == 6 && qMap["fractured_anvil"]?.branch == "bandit_pact") {
                 extraChoices += DialogueChoice(
                     label = "[Main Saga · Act VI] Pledge the Reforged Accord to the Frontier Charter (Chief Vane & Freebooters)",
                     nextNodeId = "saga_act6_frontier_vane",
@@ -1663,6 +1807,17 @@ fun resolveExpandedDialogueTree(
                     choices = listOf(DialogueChoice("The frontier stands together!")),
                 )
             }
+            extraChoices += DialogueChoice(
+                label = "Word in town says you once served under Warden Hal on the Watch roster.",
+                nextNodeId = "vane_watch_past",
+                effect = DialogueEffect(unlockChronicleId = "chronicle_ironcrag"),
+            )
+            extraNodes["vane_watch_past"] = DialogueNode(
+                id = "vane_watch_past",
+                speaker = "Chief Vane",
+                text = "Aye—good steel remembers good officers. Hal kept fair rations on the east road while Bramwell ran tavern carts. It was Aldric's treasury clerks who bled the wagon escorts dry and left the southern garrison to starve. I hold blue Ember-Coal because coin alone never wakes up Valenford Town Hall.",
+                choices = listOf(DialogueChoice("Back.", nextNodeId = "root"), DialogueChoice("Fair enough, Vane.")),
+            )
         }
 
         "npc_borin" -> {
@@ -1751,7 +1906,7 @@ fun resolveExpandedDialogueTree(
                 extraNodes["borin_reforge_core"] = DialogueNode(
                     id = "borin_reforge_core",
                     speaker = "Hermit Smith Borin",
-                    text = "Watch closely—sylvan heartwood, coastal silver, and ironcrag ironstone folding together under magma fire! *CLANG! CLANG!* There she glows—the Reforged Anvil Core! Carry it straight back to Valenford Square and decide who leads the new Accord: Guild Compact (Torin or Aldric), Arcane Covenant (Mira), or Frontier Charter (Captain Lyra)!",
+                    text = "Watch closely—sylvan heartwood, coastal silver, and ironcrag ironstone folding together under magma fire! *CLANG! CLANG!* There she glows—the Reforged Anvil Core! Carry it straight back to Valenford Square and decide who leads the new Accord: Guild Compact (Torin or Aldric), Arcane Covenant (Mira), or Frontier Charter (Captain Lyra—or Chief Vane if you earned his backing)!",
                     choices = listOf(DialogueChoice("Back to Valenford for the Council!")),
                 )
             }

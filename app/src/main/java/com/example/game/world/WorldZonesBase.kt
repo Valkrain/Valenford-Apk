@@ -1,5 +1,6 @@
 package com.example.game.world
 
+import com.example.game.data.WorldRegistry
 import com.example.game.model.*
 import kotlin.math.PI
 import kotlin.math.abs
@@ -562,6 +563,68 @@ internal class ZoneBuilder(
                 CreatureDisposition.HOSTILE -> 3.2
             },
             wanderTimer = rng.next() * 3.0,
+        )
+    }
+
+    fun spawnFromRegistry(
+        enemyDefId: String,
+        x: Double? = null,
+        y: Double? = null,
+        interiorId: String? = null,
+        wanderRadiusOverride: Double? = null,
+    ) {
+        val def = requireNotNull(WorldRegistry.enemy(enemyDefId)) {
+            "Missing enemy definition in WorldRegistry: $enemyDefId"
+        }
+        spawnEnemy(
+            kind = def.enemyKind,
+            name = def.name,
+            x = x ?: requireNotNull(def.defaultX) { "No defaultX for $enemyDefId" },
+            y = y ?: requireNotNull(def.defaultY) { "No defaultY for $enemyDefId" },
+            hp = def.baseStats.hp,
+            damage = def.baseStats.damage,
+            speed = def.baseStats.speed,
+            lootTable = def.lootDropIds,
+            goldDrop = def.xpOrCurrencyRewards.goldDrop,
+            isBoss = def.baseStats.isBoss,
+            disposition = def.baseStats.disposition,
+            attackRange = def.baseStats.attackRange,
+            wanderRadius = wanderRadiusOverride ?: def.baseStats.wanderRadius,
+            interiorId = interiorId ?: def.interiorId,
+            isElite = def.baseStats.isElite,
+            eliteId = def.eliteId,
+            eliteTitle = def.eliteTitle,
+            customId = def.customId,
+        )
+    }
+
+    fun spawnBeastFromRegistry(
+        beastDefId: String,
+        x: Double,
+        y: Double,
+        nameOverride: String? = null,
+        interiorId: String? = null,
+        wanderRadiusOverride: Double? = null,
+        isBoss: Boolean = false,
+    ) {
+        val def = requireNotNull(WorldRegistry.beast(beastDefId)) {
+            "Missing beast definition in WorldRegistry: $beastDefId"
+        }
+        spawnEnemy(
+            kind = def.enemyKind,
+            name = nameOverride ?: def.name,
+            x = x,
+            y = y,
+            hp = def.baseStats.hp,
+            damage = def.baseStats.damage,
+            speed = def.baseStats.speed,
+            lootTable = def.lootDropIds,
+            goldDrop = def.goldDrop,
+            isBoss = isBoss,
+            disposition = def.baseStats.disposition,
+            attackRange = def.baseStats.attackRange,
+            wanderRadius = wanderRadiusOverride ?: def.baseStats.wanderRadius,
+            interiorId = interiorId,
         )
     }
 

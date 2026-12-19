@@ -1419,15 +1419,16 @@ fun stepEnemyArchetypeAndBossAi(
 }
 
 private fun spawnBossMinionSkeleton(session: GameWorldSession, sx: Double, sy: Double, zone: ZoneData) {
+    val def = requireNotNull(WorldRegistry.enemy("enemy_ruins_risen_guard_summon"))
     val minion = Enemy(
         id = "boss_skel_${System.nanoTime()}",
-        kind = EnemyKind.SKELETON,
-        name = "Risen Guard",
-        disposition = CreatureDisposition.HOSTILE,
+        kind = def.enemyKind,
+        name = def.name,
+        disposition = def.baseStats.disposition,
         x = sx, y = sy, homeX = sx, homeY = sy,
-        hp = 48.0, maxHp = 48.0, damage = 11.0, speed = 2.4,
-        aggroRange = 10.0, attackRange = 1.6, attackCooldown = 0.8,
-        lootTable = listOf("ectoplasm"), goldDrop = 6 to 14,
+        hp = def.baseStats.hp, maxHp = def.baseStats.hp, damage = def.baseStats.damage, speed = def.baseStats.speed,
+        aggroRange = def.baseStats.aggroRange, attackRange = def.baseStats.attackRange, attackCooldown = def.baseStats.attackCooldown,
+        lootTable = def.lootDropIds, goldDrop = def.xpOrCurrencyRewards.goldDrop,
         zoneId = session.currentZone, interiorId = session.currentInterior,
         aiState = AiState.CHASE, provoked = true,
     )

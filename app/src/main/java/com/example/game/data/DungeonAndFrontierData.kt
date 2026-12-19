@@ -279,7 +279,7 @@ val FRONTIER_LORE_BOOKS: Map<String, LoreBookEntry> = mapOf(
         id = "book_sanctum_hollowroot_tablet",
         title = "Tablet of the Sylvan Accord",
         subtitle = "Inner Sanctum Pillar · Hollowroot Warren",
-        author = "First Ranger Council",
+        author = "Warden-Elder Elowen",
         location = "Hollowroot Warren Inner Sanctum",
         unlocksChronicleId = "chronicle_accord",
         insightSkill = SkillId.ARCHERY,
@@ -292,7 +292,7 @@ val FRONTIER_LORE_BOOKS: Map<String, LoreBookEntry> = mapOf(
         id = "book_sanctum_seacavern_tablet",
         title = "Tablet of the Maritime Oath",
         subtitle = "Inner Sanctum Pillar · Sunken Sea-Cavern",
-        author = "Harbor Guildmasters of Old",
+        author = "Admiral Isolde Tidecaller",
         location = "Sunken Sea-Cavern Inner Sanctum",
         unlocksChronicleId = "chronicle_sunken_mint",
         insightSkill = SkillId.CARTOGRAPHY,
@@ -305,7 +305,7 @@ val FRONTIER_LORE_BOOKS: Map<String, LoreBookEntry> = mapOf(
         id = "book_sanctum_mithrilmine_tablet",
         title = "Tablet of the Highland Forge-Vow",
         subtitle = "Inner Sanctum Pillar · Collapsed Mithril Mine",
-        author = "Ironcrag Delver Guild",
+        author = "Thane Dorak Stone-Heart",
         location = "Collapsed Mithril Mineshaft Inner Sanctum",
         unlocksChronicleId = "chronicle_caldera",
         insightSkill = SkillId.BLACKSMITHING,
@@ -318,7 +318,7 @@ val FRONTIER_LORE_BOOKS: Map<String, LoreBookEntry> = mapOf(
         id = "book_sanctum_magmavein_tablet",
         title = "Tablet of the Volcanic Quench",
         subtitle = "Inner Sanctum Pillar · Magma-Vein Sanctum",
-        author = "Master Borin & The First Smiths",
+        author = "Hermit Smith Borin",
         location = "Magma-Vein Sanctum Inner Sanctum",
         unlocksChronicleId = "chronicle_caldera",
         insightSkill = SkillId.ALCHEMY,
@@ -331,7 +331,7 @@ val FRONTIER_LORE_BOOKS: Map<String, LoreBookEntry> = mapOf(
         id = "book_sanctum_catacombs_tablet",
         title = "Tablet of the Uncrowned Arcanist",
         subtitle = "Inner Sanctum Pillar · Pale Crown Catacombs",
-        author = "Arch-Arcanist Malakor (Pre-Fall)",
+        author = "Magister Caldris & Pre-Fall Malakor",
         location = "Catacombs of the Pale Crown Inner Sanctum",
         unlocksChronicleId = "chronicle_malakor",
         insightSkill = SkillId.MAGERY,
@@ -347,8 +347,8 @@ val FRONTIER_LORE_BOOKS: Map<String, LoreBookEntry> = mapOf(
  * Merged into NPC_PROFILES in NpcProfilesAndDialogues.kt.
  */
 val FRONTIER_NPC_PROFILES: Map<String, NpcProfile> = mapOf(
-    "npc_rowan_timberwatch" to NpcProfile(
-        id = "npc_rowan_timberwatch",
+    "npc_oswin_timberwatch" to NpcProfile(
+        id = "npc_oswin_timberwatch",
         title = "Timberwatch Master Fletcher",
         faction = "Silverwind Rangers",
         dispositionNote = "Keen-eyed bowyer who carves yew shafts and tracks every hidden trail in the woods.",
@@ -397,7 +397,7 @@ val FRONTIER_NPC_PROFILES: Map<String, NpcProfile> = mapOf(
     "npc_orla_ironcrag" to NpcProfile(
         id = "npc_orla_ironcrag",
         title = "Highland Garrison Quartermaster",
-        faction = "Ironcrag Miners",
+        faction = "Guild of the First Anvil",
         dispositionNote = "No-nonsense veteran smith-soldier keeping the Eastern Watchtower armed and supplied.",
         mannerism = "Tests the balance of a heavy steel warhammer against her gauntlet.",
         gender = CharacterGender.FEMALE,
@@ -469,6 +469,50 @@ val FRONTIER_NPC_PROFILES: Map<String, NpcProfile> = mapOf(
             night = listOf("Hold fast to the Scriptorium light; dawn always returns."),
         ),
     ),
+    "npc_brokk_envoy" to NpcProfile(
+        id = "npc_brokk_envoy",
+        title = "Deep-Gate Factor",
+        faction = "Ironcrag Miners",
+        dispositionNote = "Sole dwarven trade factor remaining topside since Thane Dorak's clan sealed the lower gates after Guildmaster Roderic Mercer's caldera disaster.",
+        mannerism = "Braids soot-darkened beard rings absentmindedly whenever surface mining is mentioned.",
+        gender = CharacterGender.MALE,
+        hairStyle = HairStyle.SHORT,
+        facialHair = FacialHairStyle.BRAIDED_BEARD,
+        chestArchetype = ItemArchetype.HAUBERK,
+        chestMaterial = MaterialId.IRON,
+        chestTrim = TrimStyle.BRASS,
+        cloakColor = "#44403c",
+        weaponArchetype = ItemArchetype.WARHAMMER,
+        weaponMaterial = MaterialId.IRON,
+        ambientBarks = NpcAmbientBarks(
+            day = listOf(
+                "One clean ton of ember-coal above ground is worth ten broken vows below.",
+                "Surface guilds forget why Thane Dorak hammered the Deep Gates shut.",
+            ),
+            night = listOf("Basalt holds its cold longer than dwarven stone holds a grudge."),
+        ),
+    ),
+    "npc_renna_shipwright" to NpcProfile(
+        id = "npc_renna_shipwright",
+        title = "Reef-Hull Wright",
+        faction = "Sunlit Mariners Guild",
+        dispositionNote = "Master ship-carpenter troubled by Eamon's Abyssal Warning after local divers hauled a clapperless brass ship-bell from the outer reef.",
+        mannerism = "Taps oak hull planking with a caulking mallet to listen for hollow rot.",
+        gender = CharacterGender.FEMALE,
+        hairStyle = HairStyle.BRAID,
+        facialHair = FacialHairStyle.NONE,
+        chestArchetype = ItemArchetype.JERKIN,
+        chestMaterial = MaterialId.LEATHER,
+        chestTrim = TrimStyle.AZURE,
+        cloakColor = "#155e75",
+        ambientBarks = NpcAmbientBarks(
+            day = listOf(
+                "Double-caulked oak and tarred hemp—Barret's reef doesn't forgive thin hulls!",
+                "Never haul bronze off the outer shoal unless Tide-Watch Mirella blesses it.",
+            ),
+            night = listOf("Hear that low brass hum when the tide turns? I swear it isn't the wind."),
+        ),
+    ),
 )
 
 /**
@@ -536,7 +580,7 @@ fun buildFrontierNpcDialogueTree(
     )
 
     return when (npcId) {
-        "npc_rowan_timberwatch" -> mapOf(
+        "npc_oswin_timberwatch" -> mapOf(
             "root" to DialogueNode(
                 id = "root",
                 speaker = "Fletcher Oswin",
@@ -734,6 +778,56 @@ fun buildFrontierNpcDialogueTree(
             speaker = "Warden-Paladin Cassian",
             flavorStay = "Take the sanctified cot behind our ward-brazier—not even Malakor's shades cross these thresholds.",
             flavorSong = "A quiet hymn of the First Accord keeps fear from freezing the blood in the Ruins.",
+        )
+
+        "npc_brokk_envoy" -> mapOf(
+            "root" to DialogueNode(
+                id = "root",
+                speaker = "Brokk Coppervein",
+                text = "${weatherLine}${civicAck}Hold your pick quiet a moment, $charName. I am Brokk Coppervein, last dwarven trade factor working topside beside Ironcrag's surface shafts.",
+                choices = listOf(
+                    DialogueChoice("Why did Thane Dorak seal the Deep Gates?", nextNodeId = "brokk_dorak_oath", effect = DialogueEffect(unlockChronicleId = "chronicle_caldera")),
+                    DialogueChoice("What keeps you trading with the surface miners?", nextNodeId = "brokk_trade"),
+                    DialogueChoice("Stone keep you, Brokk."),
+                ),
+            ),
+            "brokk_dorak_oath" to DialogueNode(
+                id = "brokk_dorak_oath",
+                speaker = "Brokk Coppervein",
+                text = "Thane Dorak Stone-Heart swore the Ember-Coal Oath beside Forgemaster Dunstan over a hundred winters back. Then forty-two years ago, Guildmaster Roderic Mercer ignored Hermit Smith Borin's warnings and pierced a live magma seam beneath Caldera. Our clan rolled the basalt doors shut—swearing they stay barred until honest hammers honor the mountain again.",
+                choices = listOf(DialogueChoice("Ask something else.", nextNodeId = "root"), DialogueChoice("An oath worth remembering.")),
+            ),
+            "brokk_trade" to DialogueNode(
+                id = "brokk_trade",
+                speaker = "Brokk Coppervein",
+                text = "Prospector Durn and Old Halvard swing honest picks—not like Mercer's syndics or Chief Vane's toll-takers. So long as honest steel flows south to Valenford, I keep the Ember-Coal tally balanced on my slate.",
+                choices = listOf(DialogueChoice("Ask something else.", nextNodeId = "root"), DialogueChoice("Fair weight, Brokk.")),
+            ),
+        )
+
+        "npc_renna_shipwright" -> mapOf(
+            "root" to DialogueNode(
+                id = "root",
+                speaker = "Shipwright Renna",
+                text = "${weatherLine}${civicAck}Mind the oak shavings and tar pots, $charName! Every cutter sailing past Sunlit Harbor needs double-caulked strakes before braving the outer reef.",
+                choices = listOf(
+                    DialogueChoice("What did divers pull off Commodore Barret's reef?", nextNodeId = "renna_bell", effect = DialogueEffect(unlockChronicleId = "chronicle_sunken_abyss")),
+                    DialogueChoice("Any advice on hullwork or coastal weather?", nextNodeId = "renna_hulls", effect = DialogueEffect(unlockChronicleId = "chronicle_sunken_storm_log")),
+                    DialogueChoice("Steady mallet, Renna."),
+                ),
+            ),
+            "renna_bell" to DialogueNode(
+                id = "renna_bell",
+                speaker = "Shipwright Renna",
+                text = "A clapperless brass ship-bell slick with cold green barnacles—just like Tidewatcher Eamon warned in his Abyssal notes! Even with no tongue inside, it hums whenever fog rolls past the drydock pier. I locked it behind oak wedges until someone smarter than me decides what to do with it.",
+                choices = listOf(DialogueChoice("Ask something else.", nextNodeId = "root"), DialogueChoice("Best left silent.")),
+            ),
+            "renna_hulls" to DialogueNode(
+                id = "renna_hulls",
+                speaker = "Shipwright Renna",
+                text = "Commodore Barret ignored Admiral Isolde's scarlet storm lanterns and split the Gilded Gale across the teeth out west. Respect the harbor beacon, seal every seam with pine pitch, and keep dry wool cloaks below deck.",
+                choices = listOf(DialogueChoice("Ask something else.", nextNodeId = "root"), DialogueChoice("Fair winds, Renna.")),
+            ),
         )
 
         else -> null

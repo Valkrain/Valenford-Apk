@@ -1,5 +1,6 @@
 package com.example.game.engine
 
+import com.example.game.data.WorldRegistry
 import com.example.game.data.createItemFromTemplate
 import com.example.game.model.*
 import kotlin.math.cos
@@ -165,55 +166,30 @@ internal fun rollDungeonOrRuinEncounter(
             val existingAmbush = zone.enemies.count { it.interiorId == building.interiorId && it.id.startsWith("ambush_") && !it.dead }
             if (existingAmbush >= 2) return null
 
-            val enemySpec = when {
-                pLv >= 4 -> EnemySpec(
-                    EnemyKind.LICH_LORD,
-                    "Ambush Shade-Lord",
-                    180.0,
-                    22.0,
-                    2.4,
-                    1.8,
-                    12 to 28,
-                    listOf("obsidian_shard", "gem_amethyst", "gem_ruby", "mana_potion"),
-                )
-                pLv >= 3 -> EnemySpec(
-                    EnemyKind.SKELETON,
-                    "Ambush Risen Assassin",
-                    120.0,
-                    18.0,
-                    2.3,
-                    1.5,
-                    8 to 20,
-                    listOf("ectoplasm", "arcane_herb", "healing_potion", "gem_sapphire"),
-                )
-                pLv >= 2 -> EnemySpec(
-                    EnemyKind.BANDIT,
-                    "Ambush Cutthroat",
-                    85.0,
-                    14.0,
-                    2.2,
-                    1.4,
-                    5 to 14,
-                    listOf("iron_ore", "bandage", "lockpick", "gem_garnet"),
-                )
-                else -> EnemySpec(
-                    EnemyKind.WOLF,
-                    "Ambush Den Stalker",
-                    55.0,
-                    10.0,
-                    2.5,
-                    1.2,
-                    3 to 9,
-                    listOf("raw_meat", "wolf_pelt", "leather_hide", "bandage"),
-                )
+            val ambushId = when {
+                pLv >= 4 -> "enemy_ruins_ambush_shade_lord"
+                pLv >= 3 -> "enemy_ruins_ambush_risen_assassin"
+                pLv >= 2 -> "enemy_ironcrag_ambush_cutthroat"
+                else -> "enemy_woods_ambush_den_stalker"
             }
+            val enemyDef = requireNotNull(WorldRegistry.enemy(ambushId))
+            val enemySpec = EnemySpec(
+                enemyDef.enemyKind,
+                enemyDef.name,
+                enemyDef.baseStats.hp,
+                enemyDef.baseStats.damage,
+                enemyDef.baseStats.speed,
+                enemyDef.baseStats.attackRange,
+                enemyDef.xpOrCurrencyRewards.goldDrop,
+                enemyDef.lootDropIds,
+            )
             val spawns = findSafeAmbushSpawns(session, zone, building, 2)
             val stamp = System.nanoTime()
             val enemy1 = Enemy(
                 id = "ambush_1_$stamp",
                 kind = enemySpec.kind,
                 name = enemySpec.name,
-                disposition = CreatureDisposition.HOSTILE,
+                disposition = enemyDef.baseStats.disposition,
                 x = spawns[0].first,
                 y = spawns[0].second,
                 homeX = spawns[0].first,
@@ -222,9 +198,9 @@ internal fun rollDungeonOrRuinEncounter(
                 maxHp = enemySpec.hp,
                 damage = enemySpec.damage,
                 speed = enemySpec.speed,
-                aggroRange = 8.0,
+                aggroRange = enemyDef.baseStats.aggroRange,
                 attackRange = enemySpec.attackRange,
-                attackCooldown = 0.0,
+                attackCooldown = enemyDef.baseStats.attackCooldown,
                 lootTable = enemySpec.lootTable,
                 goldDrop = enemySpec.goldDrop,
                 zoneId = session.currentZone,

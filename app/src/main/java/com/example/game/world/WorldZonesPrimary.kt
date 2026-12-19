@@ -254,7 +254,7 @@ internal fun generateValenfordZone(rng: SeededRng): ZoneData {
 
     z.npcs += listOf(
         NPC("npc_torin", "Master Torin", role = NpcRole.BLACKSMITH, x = 7.0, y = 4.0, homeX = 7.0, homeY = 4.0, patrolRadius = 1.2, facing = Direction.S, shirtColor = "#6b3e26", hairColor = "#5c5552", skinColor = "#dfb08c", questId = "fractured_anvil", opensMarket = MarketKind.SMITH_SUPPLY, opensForge = true, interiorId = "interior_smithy", zoneId = BiomeId.VALENFORD),
-        NPC("npc_aldric", "Mayor Aldric", role = NpcRole.MAYOR, x = 5.5, y = 3.5, homeX = 5.5, homeY = 3.5, patrolRadius = 1.0, facing = Direction.S, shirtColor = "#364d7a", hairColor = "#c9cdd4", skinColor = "#f2cbb0", questId = "mayors_ledger", opensMarket = MarketKind.ARMORY, interiorId = "interior_townhall", zoneId = BiomeId.VALENFORD),
+        NPC("npc_aldric", "Mayor Aldric III", role = NpcRole.MAYOR, x = 5.5, y = 3.5, homeX = 5.5, homeY = 3.5, patrolRadius = 1.0, facing = Direction.S, shirtColor = "#364d7a", hairColor = "#c9cdd4", skinColor = "#f2cbb0", questId = "mayors_ledger", opensMarket = MarketKind.ARMORY, interiorId = "interior_townhall", zoneId = BiomeId.VALENFORD),
         NPC("npc_orin_archivist", "Chronicler Orin", role = NpcRole.SCHOLAR, x = 8.5, y = 5.5, homeX = 8.5, homeY = 5.5, patrolRadius = 1.1, facing = Direction.SW, shirtColor = "#4c3e73", hairColor = "#9ca3af", skinColor = "#e8bfa0", questId = "main_accord_saga", interiorId = "interior_townhall", zoneId = BiomeId.VALENFORD),
         NPC("npc_mira", "Alchemist Mira", role = NpcRole.ALCHEMIST, x = 6.5, y = 4.2, homeX = 6.5, homeY = 4.2, patrolRadius = 1.1, facing = Direction.S, shirtColor = "#5e3b6e", hairColor = "#8c2d19", skinColor = "#f2cbb0", questId = "apprentice_reagents", opensMarket = MarketKind.ALCHEMIST, interiorId = "interior_apothecary", zoneId = BiomeId.VALENFORD),
         NPC("npc_healer_town", "Healer Elara", role = NpcRole.HEALER, x = 7.0, y = 4.5, homeX = 7.0, homeY = 4.5, patrolRadius = 1.1, facing = Direction.S, shirtColor = "#e2e8f0", hairColor = "#b8823c", skinColor = "#f2cbb0", questId = "sanctuary_vigil", interiorId = "interior_sanctuary", zoneId = BiomeId.VALENFORD),
@@ -309,62 +309,51 @@ internal fun generateValenfordZone(rng: SeededRng): ZoneData {
         z.markOcc(x, y)
     }
 
-    data class FriendlySpawn(val kind: EnemyKind, val name: String, val x: Double, val y: Double, val spd: Double)
+    data class FriendlySpawn(val defId: String, val name: String, val x: Double, val y: Double)
     val valFriendly = listOf(
-        FriendlySpawn(EnemyKind.HARE, "Meadow Hare", 152.0, 184.0, 2.2),
-        FriendlySpawn(EnemyKind.HARE, "Meadow Hare", 242.0, 166.0, 2.2),
-        FriendlySpawn(EnemyKind.HARE, "Meadow Hare", 164.0, 224.0, 2.2),
-        FriendlySpawn(EnemyKind.HARE, "Meadow Hare", 218.0, 232.0, 2.2),
-        FriendlySpawn(EnemyKind.HARE, "Meadow Hare", 74.0, 176.0, 2.2),
-        FriendlySpawn(EnemyKind.HARE, "Meadow Hare", 112.0, 212.0, 2.2),
-        FriendlySpawn(EnemyKind.HARE, "Meadow Hare", 298.0, 152.0, 2.2),
-        FriendlySpawn(EnemyKind.HARE, "Meadow Hare", 262.0, 256.0, 2.2),
-        FriendlySpawn(EnemyKind.FOX, "Red Fox", 138.0, 148.0, 2.35),
-        FriendlySpawn(EnemyKind.FOX, "Red Fox", 246.0, 134.0, 2.35),
-        FriendlySpawn(EnemyKind.FOX, "Red Fox", 88.0, 218.0, 2.35),
-        FriendlySpawn(EnemyKind.FOX, "Red Fox", 310.0, 218.0, 2.35),
-        FriendlySpawn(EnemyKind.FOX, "Red Fox", 142.0, 294.0, 2.35),
-        FriendlySpawn(EnemyKind.LUMIMOTH, "Moonlight Flutterwing", 184.0, 166.0, 1.5),
-        FriendlySpawn(EnemyKind.LUMIMOTH, "Moonlight Flutterwing", 214.0, 198.0, 1.5),
-        FriendlySpawn(EnemyKind.LUMIMOTH, "Moonlight Flutterwing", 124.0, 174.0, 1.5),
-        FriendlySpawn(EnemyKind.LUMIMOTH, "Moonlight Flutterwing", 268.0, 178.0, 1.5),
-        FriendlySpawn(EnemyKind.LUMIMOTH, "Moonlight Flutterwing", 66.0, 192.0, 1.5),
-        FriendlySpawn(EnemyKind.MOSS_TURTLE, "Mossback River Tortoise", 42.0, 266.0, 0.85),
-        FriendlySpawn(EnemyKind.MOSS_TURTLE, "Mossback River Tortoise", 84.0, 264.0, 0.85),
-        FriendlySpawn(EnemyKind.MOSS_TURTLE, "Mossback River Tortoise", 118.0, 278.0, 0.85),
-        FriendlySpawn(EnemyKind.MOSS_TURTLE, "Mossback River Tortoise", 154.0, 268.0, 0.85),
-        FriendlySpawn(EnemyKind.STAR_FAWN, "Starlight Kirin-Fawn", 62.0, 164.0, 2.1),
-        FriendlySpawn(EnemyKind.STAR_FAWN, "Starlight Kirin-Fawn", 276.0, 114.0, 2.1),
-        FriendlySpawn(EnemyKind.STAR_FAWN, "Starlight Kirin-Fawn", 128.0, 316.0, 2.1),
+        FriendlySpawn("beast_valenford_meadow_hare", "Meadow Hare", 152.0, 184.0),
+        FriendlySpawn("beast_valenford_meadow_hare", "Meadow Hare", 242.0, 166.0),
+        FriendlySpawn("beast_valenford_meadow_hare", "Meadow Hare", 164.0, 224.0),
+        FriendlySpawn("beast_valenford_meadow_hare", "Meadow Hare", 218.0, 232.0),
+        FriendlySpawn("beast_valenford_meadow_hare", "Meadow Hare", 74.0, 176.0),
+        FriendlySpawn("beast_valenford_meadow_hare", "Meadow Hare", 112.0, 212.0),
+        FriendlySpawn("beast_valenford_meadow_hare", "Meadow Hare", 298.0, 152.0),
+        FriendlySpawn("beast_valenford_meadow_hare", "Meadow Hare", 262.0, 256.0),
+        FriendlySpawn("beast_valenford_red_fox", "Red Fox", 138.0, 148.0),
+        FriendlySpawn("beast_valenford_red_fox", "Red Fox", 246.0, 134.0),
+        FriendlySpawn("beast_valenford_red_fox", "Red Fox", 88.0, 218.0),
+        FriendlySpawn("beast_valenford_red_fox", "Red Fox", 310.0, 218.0),
+        FriendlySpawn("beast_valenford_red_fox", "Red Fox", 142.0, 294.0),
+        FriendlySpawn("beast_woods_lumimoth", "Moonlight Flutterwing", 184.0, 166.0),
+        FriendlySpawn("beast_woods_lumimoth", "Moonlight Flutterwing", 214.0, 198.0),
+        FriendlySpawn("beast_woods_lumimoth", "Moonlight Flutterwing", 124.0, 174.0),
+        FriendlySpawn("beast_woods_lumimoth", "Moonlight Flutterwing", 268.0, 178.0),
+        FriendlySpawn("beast_woods_lumimoth", "Moonlight Flutterwing", 66.0, 192.0),
+        FriendlySpawn("beast_valenford_mossback_turtle", "Mossback River Tortoise", 42.0, 266.0),
+        FriendlySpawn("beast_valenford_mossback_turtle", "Mossback River Tortoise", 84.0, 264.0),
+        FriendlySpawn("beast_valenford_mossback_turtle", "Mossback River Tortoise", 118.0, 278.0),
+        FriendlySpawn("beast_valenford_mossback_turtle", "Mossback River Tortoise", 154.0, 268.0),
+        FriendlySpawn("beast_woods_starlight_fawn", "Starlight Kirin-Fawn", 62.0, 164.0),
+        FriendlySpawn("beast_woods_starlight_fawn", "Starlight Kirin-Fawn", 276.0, 114.0),
+        FriendlySpawn("beast_woods_starlight_fawn", "Starlight Kirin-Fawn", 128.0, 316.0),
     )
     for (sp in valFriendly) {
-        val isSpirit = sp.kind == EnemyKind.STAR_FAWN || sp.kind == EnemyKind.LUMIMOTH
-        val defDmg = if (sp.kind == EnemyKind.FOX || sp.kind == EnemyKind.STAR_FAWN) 5.0 else 0.0
-        z.spawnEnemy(
-            sp.kind, sp.name, sp.x, sp.y, 30.0, defDmg, sp.spd,
-            if (isSpirit) listOf("arcane_herb", "mana_potion") else listOf("cured_hide", "wild_berries"),
-            1 to 4, disposition = CreatureDisposition.FRIENDLY, wanderRadius = 6.0,
-        )
+        z.spawnBeastFromRegistry(sp.defId, sp.x, sp.y, nameOverride = sp.name, wanderRadiusOverride = 6.0)
     }
 
     val valStags = listOf(94 to 122, 288 to 92, 72 to 242, 296 to 286, 134 to 82, 244 to 308, 326 to 146)
     for ((sx, sy) in valStags) {
-        z.spawnEnemy(EnemyKind.STAG, "Crown Stag", sx.toDouble(), sy.toDouble(), 58.0, 9.0, 2.55, listOf("roasted_venison", "cured_hide"), 4 to 10, disposition = CreatureDisposition.NEUTRAL, wanderRadius = 6.5)
+        z.spawnBeastFromRegistry("beast_woods_sylvan_stag", sx.toDouble(), sy.toDouble(), nameOverride = "Crown Stag", wanderRadiusOverride = 6.5)
     }
     listOf(108 to 156, 258 to 164, 152 to 274, 242 to 278, 304 to 108).forEach { (fx, fy) ->
-        z.spawnEnemy(EnemyKind.PEREGRINE_FALCON, "Peregrine Falcon", fx.toDouble(), fy.toDouble(), 38.0, 7.0, 2.6, listOf("cured_hide", "roasted_venison"), 3 to 7, disposition = CreatureDisposition.NEUTRAL, wanderRadius = 7.0)
+        z.spawnBeastFromRegistry("beast_ironcrag_peregrine_falcon", fx.toDouble(), fy.toDouble(), wanderRadiusOverride = 7.0)
     }
     listOf(46 to 232, 58 to 152).forEach { (wx, wy) ->
-        z.spawnEnemy(EnemyKind.WOLF, "Stray Pasture Wolf", wx.toDouble(), wy.toDouble(), 44.0, 7.0, 2.6, listOf("cured_hide", "roasted_venison"), 5 to 11, disposition = CreatureDisposition.HOSTILE, wanderRadius = 5.0)
+        z.spawnBeastFromRegistry("beast_woods_timber_wolf", wx.toDouble(), wy.toDouble(), nameOverride = "Stray Pasture Wolf", wanderRadiusOverride = 5.0)
     }
-    z.spawnEnemy(EnemyKind.BOAR, "Wild Pasture Boar", 74.0, 248.0, 56.0, 9.0, 2.35, listOf("roasted_venison", "cured_hide"), 5 to 12, disposition = CreatureDisposition.NEUTRAL, wanderRadius = 5.0)
+    z.spawnBeastFromRegistry("beast_woods_tusked_boar", 74.0, 248.0, nameOverride = "Wild Pasture Boar", wanderRadiusOverride = 5.0)
 
-    z.spawnEnemy(
-        EnemyKind.STAG, "Aurelius the Gilded Monarch", 78.0, 96.0, 135.0, 14.0, 2.65,
-        listOf("valenford_hearth_pie", "cured_hide", "fey_dust", "waystone_charge"),
-        32 to 55, disposition = CreatureDisposition.NEUTRAL, wanderRadius = 5.5,
-        isElite = true, eliteId = "elite_aurelius_stag", eliteTitle = "Sovereign of the Outer Meadows",
-    )
+    z.spawnFromRegistry("enemy_valenford_aurelius_stag")
 
     z.populateZoneInteriors(BiomeId.VALENFORD)
     return z.build()
@@ -536,7 +525,7 @@ internal fun generateWoodsZone(rng: SeededRng): ZoneData {
         NPC("npc_healer_wandering_1", "Wandering Healer Galen", role = NpcRole.HEALER, x = 180.0, y = 228.0, homeX = 180.0, homeY = 228.0, patrolRadius = 6.0, facing = Direction.S, shirtColor = "#cbd5e1", hairColor = "#c9cdd4", skinColor = "#dfb08c", zoneId = BiomeId.WOODS),
         NPC("npc_yara_woods", "Trapper Yara", role = NpcRole.MERCHANT, x = 186.0, y = 174.0, homeX = 186.0, homeY = 174.0, patrolRadius = 1.4, facing = Direction.S, shirtColor = "#2d5c3b", hairColor = "#5c2c16", skinColor = "#d9a47e", opensMarket = MarketKind.ARMORY, zoneId = BiomeId.WOODS, nightInteriorId = "interior_woods_tower", nightX = 5.0, nightY = 9.0),
         NPC("npc_kaelen_woods", "Watch-Scout Kaelen", role = NpcRole.SCOUT, x = 6.5, y = 6.5, homeX = 6.5, homeY = 6.5, patrolRadius = 1.3, facing = Direction.S, shirtColor = "#2b4d34", hairColor = "#4a3222", skinColor = "#d69d76", interiorId = "interior_woods_tower", zoneId = BiomeId.WOODS),
-        NPC("npc_rowan_timberwatch", "Fletcher Oswin", role = NpcRole.MERCHANT, x = 9.0, y = 7.5, homeX = 9.0, homeY = 7.5, patrolRadius = 1.2, facing = Direction.W, shirtColor = "#1f4f32", hairColor = "#7c4722", skinColor = "#dfb08c", opensMarket = MarketKind.ARMORY, interiorId = "interior_woods_tower", zoneId = BiomeId.WOODS),
+        NPC("npc_oswin_timberwatch", "Fletcher Oswin", role = NpcRole.MERCHANT, x = 9.0, y = 7.5, homeX = 9.0, homeY = 7.5, patrolRadius = 1.2, facing = Direction.W, shirtColor = "#1f4f32", hairColor = "#7c4722", skinColor = "#dfb08c", opensMarket = MarketKind.ARMORY, interiorId = "interior_woods_tower", zoneId = BiomeId.WOODS),
         NPC("npc_garret_woodsman", "Old Woodsman Garret", role = NpcRole.HERMIT, x = 6.5, y = 4.5, homeX = 6.5, homeY = 4.5, patrolRadius = 1.1, facing = Direction.S, shirtColor = "#14532d", hairColor = "#9ca3af", skinColor = "#d9a47e", questId = "fernhollow_yew_wards", interiorId = "interior_woods_hermit_hut", zoneId = BiomeId.WOODS),
     )
     z.markOcc(186, 174)
@@ -576,74 +565,59 @@ internal fun generateWoodsZone(rng: SeededRng): ZoneData {
         146 to 94, 234 to 62, 84 to 48, 296 to 44, 192 to 118, 46 to 326, 332 to 318,
     )
     for ((ax, ay) in wolfCoords) {
-        z.spawnEnemy(EnemyKind.WOLF, "Timber Wolf", ax.toDouble(), ay.toDouble(), 52.0, 8.0, 2.75, listOf("cured_hide", "arcane_herb", "roasted_venison"), 7 to 16)
-        z.spawnEnemy(EnemyKind.WOLF, "Timber Wolf", (ax + 4).toDouble(), (ay - 3).toDouble(), 52.0, 8.0, 2.75, listOf("cured_hide", "arcane_herb", "roasted_venison"), 7 to 16)
+        z.spawnBeastFromRegistry("beast_woods_timber_wolf", ax.toDouble(), ay.toDouble())
+        z.spawnBeastFromRegistry("beast_woods_timber_wolf", (ax + 4).toDouble(), (ay - 3).toDouble())
     }
 
     val spriteCoords = listOf(76 to 112, 156 to 72, 246 to 84, 316 to 128, 64 to 276, 298 to 288, 116 to 48, 268 to 42)
     for ((sx, sy) in spriteCoords) {
-        z.spawnEnemy(EnemyKind.THORN_SPRITE, "Bramble Husk-Drifter", sx.toDouble(), sy.toDouble(), 66.0, 11.0, 2.25, listOf("oak_timber", "yew_timber", "arcane_herb", "wild_berries"), 10 to 22)
+        z.spawnBeastFromRegistry("beast_woods_thornbound_bramble", sx.toDouble(), sy.toDouble(), nameOverride = "Bramble Husk-Drifter")
     }
 
-    data class WoodsFriendly(val kind: EnemyKind, val name: String, val x: Double, val y: Double, val spd: Double)
+    data class WoodsFriendly(val defId: String, val name: String, val x: Double, val y: Double)
     val woodsFriendly = listOf(
-        WoodsFriendly(EnemyKind.LUMIMOTH, "Moonlight Flutterwing", 184.0, 338.0, 1.5),
-        WoodsFriendly(EnemyKind.LUMIMOTH, "Moonlight Flutterwing", 196.0, 294.0, 1.5),
-        WoodsFriendly(EnemyKind.LUMIMOTH, "Moonlight Flutterwing", 178.0, 152.0, 1.5),
-        WoodsFriendly(EnemyKind.LUMIMOTH, "Moonlight Flutterwing", 202.0, 68.0, 1.5),
-        WoodsFriendly(EnemyKind.LUMIMOTH, "Moonlight Flutterwing", 98.0, 184.0, 1.5),
-        WoodsFriendly(EnemyKind.LUMIMOTH, "Moonlight Flutterwing", 274.0, 186.0, 1.5),
-        WoodsFriendly(EnemyKind.FOX, "Red Fox", 162.0, 314.0, 2.35),
-        WoodsFriendly(EnemyKind.FOX, "Red Fox", 224.0, 258.0, 2.35),
-        WoodsFriendly(EnemyKind.FOX, "Red Fox", 112.0, 212.0, 2.35),
-        WoodsFriendly(EnemyKind.FOX, "Red Fox", 262.0, 148.0, 2.35),
-        WoodsFriendly(EnemyKind.MOSS_TURTLE, "Mossback River Tortoise", 168.0, 160.0, 0.85),
-        WoodsFriendly(EnemyKind.MOSS_TURTLE, "Mossback River Tortoise", 214.0, 162.0, 0.85),
-        WoodsFriendly(EnemyKind.MOSS_TURTLE, "Mossback River Tortoise", 142.0, 74.0, 0.85),
-        WoodsFriendly(EnemyKind.STAR_FAWN, "Starlight Kirin-Fawn", 182.0, 58.0, 2.1),
-        WoodsFriendly(EnemyKind.STAR_FAWN, "Starlight Kirin-Fawn", 200.0, 60.0, 2.1),
-        WoodsFriendly(EnemyKind.STAR_FAWN, "Starlight Kirin-Fawn", 292.0, 112.0, 2.1),
+        WoodsFriendly("beast_woods_lumimoth", "Moonlight Flutterwing", 184.0, 338.0),
+        WoodsFriendly("beast_woods_lumimoth", "Moonlight Flutterwing", 196.0, 294.0),
+        WoodsFriendly("beast_woods_lumimoth", "Moonlight Flutterwing", 178.0, 152.0),
+        WoodsFriendly("beast_woods_lumimoth", "Moonlight Flutterwing", 202.0, 68.0),
+        WoodsFriendly("beast_woods_lumimoth", "Moonlight Flutterwing", 98.0, 184.0),
+        WoodsFriendly("beast_woods_lumimoth", "Moonlight Flutterwing", 274.0, 186.0),
+        WoodsFriendly("beast_valenford_red_fox", "Red Fox", 162.0, 314.0),
+        WoodsFriendly("beast_valenford_red_fox", "Red Fox", 224.0, 258.0),
+        WoodsFriendly("beast_valenford_red_fox", "Red Fox", 112.0, 212.0),
+        WoodsFriendly("beast_valenford_red_fox", "Red Fox", 262.0, 148.0),
+        WoodsFriendly("beast_valenford_mossback_turtle", "Mossback River Tortoise", 168.0, 160.0),
+        WoodsFriendly("beast_valenford_mossback_turtle", "Mossback River Tortoise", 214.0, 162.0),
+        WoodsFriendly("beast_valenford_mossback_turtle", "Mossback River Tortoise", 142.0, 74.0),
+        WoodsFriendly("beast_woods_starlight_fawn", "Starlight Kirin-Fawn", 182.0, 58.0),
+        WoodsFriendly("beast_woods_starlight_fawn", "Starlight Kirin-Fawn", 200.0, 60.0),
+        WoodsFriendly("beast_woods_starlight_fawn", "Starlight Kirin-Fawn", 292.0, 112.0),
     )
     for (sp in woodsFriendly) {
-        val isSpirit = sp.kind == EnemyKind.STAR_FAWN || sp.kind == EnemyKind.LUMIMOTH
-        val defDmg = if (sp.kind == EnemyKind.FOX || sp.kind == EnemyKind.STAR_FAWN) 5.0 else 0.0
-        z.spawnEnemy(
-            sp.kind, sp.name, sp.x, sp.y, 32.0, defDmg, sp.spd,
-            if (isSpirit) listOf("arcane_herb", "mana_potion") else listOf("cured_hide", "wild_berries"),
-            1 to 4, disposition = CreatureDisposition.FRIENDLY, wanderRadius = 5.5,
-        )
+        z.spawnBeastFromRegistry(sp.defId, sp.x, sp.y, nameOverride = sp.name, wanderRadiusOverride = 5.5)
     }
 
     listOf(154 to 246, 234 to 212, 74 to 168, 296 to 162, 174 to 118, 218 to 92).forEach { (sx, sy) ->
-        z.spawnEnemy(EnemyKind.STAG, "Crown Stag", sx.toDouble(), sy.toDouble(), 62.0, 10.0, 2.6, listOf("roasted_venison", "cured_hide", "wild_berries"), 5 to 12, disposition = CreatureDisposition.NEUTRAL, wanderRadius = 6.0)
+        z.spawnBeastFromRegistry("beast_woods_sylvan_stag", sx.toDouble(), sy.toDouble(), nameOverride = "Crown Stag", wanderRadiusOverride = 6.0)
     }
     listOf(118 to 284, 268 to 288, 148 to 146, 254 to 118, 84 to 218, 308 to 206).forEach { (bx, by) ->
-        z.spawnEnemy(EnemyKind.BOAR, "Briarback Boar", bx.toDouble(), by.toDouble(), 68.0, 12.0, 2.4, listOf("roasted_venison", "cured_hide"), 7 to 15, disposition = CreatureDisposition.NEUTRAL, wanderRadius = 5.0)
+        z.spawnBeastFromRegistry("beast_woods_tusked_boar", bx.toDouble(), by.toDouble(), nameOverride = "Briarback Boar", wanderRadiusOverride = 5.0)
     }
     listOf(72 to 252, 276 to 248, 128 to 88, 258 to 68, 168 to 198).forEach { (bx, by) ->
-        z.spawnEnemy(EnemyKind.IRONBACK_BEAR, "Ironback Grizzly", bx.toDouble(), by.toDouble(), 92.0, 15.0, 2.25, listOf("roasted_venison", "cured_hide", "taming_treat"), 12 to 24, disposition = CreatureDisposition.NEUTRAL, wanderRadius = 5.5)
+        z.spawnBeastFromRegistry("beast_woods_ironback_grizzly", bx.toDouble(), by.toDouble(), wanderRadiusOverride = 5.5)
     }
     listOf(188 to 44, 66 to 56, 286 to 62).forEach { (ux, uy) ->
-        z.spawnEnemy(EnemyKind.MOONVEIL_UNICORN, "Moonveil Unicorn", ux.toDouble(), uy.toDouble(), 148.0, 18.0, 2.7, listOf("fey_dust", "arcane_herb", "mana_potion"), 28 to 52, disposition = CreatureDisposition.NEUTRAL, wanderRadius = 6.5)
+        z.spawnBeastFromRegistry("beast_woods_moonveil_unicorn", ux.toDouble(), uy.toDouble(), wanderRadiusOverride = 6.5)
     }
 
-    z.spawnEnemy(EnemyKind.WOLF, "Warren Pack-Wolf", 6.0, 22.0, 56.0, 9.0, 2.75, listOf("cured_hide", "roasted_venison"), 8 to 16, interiorId = "interior_woods_warren", wanderRadius = 2.0)
-    z.spawnEnemy(EnemyKind.THORN_SPRITE, "Hollowroot Creeper", 18.0, 22.0, 68.0, 11.0, 2.2, listOf("yew_timber", "fey_dust", "arcane_herb"), 12 to 24, interiorId = "interior_woods_warren", wanderRadius = 2.0)
-    z.spawnEnemy(EnemyKind.WOLF, "Cave Timber Stalker", 12.0, 19.0, 64.0, 10.0, 2.8, listOf("cured_hide", "arcane_herb", "healing_potion"), 10 to 20, interiorId = "interior_woods_warren", wanderRadius = 2.2)
-    z.spawnEnemy(EnemyKind.WOLF, "Elderroot Alpha", 12.0, 10.0, 165.0, 14.0, 2.85, listOf("cured_hide", "fey_dust", "treasure_map", "mana_potion"), 35 to 65, isBoss = true, interiorId = "interior_woods_warren", wanderRadius = 2.2, customId = "boss_woods_warren")
-    z.spawnEnemy(EnemyKind.STAR_FAWN, "Sanctum Kirin-Fawn", 7.0, 7.0, 38.0, 6.0, 1.9, listOf("fey_dust", "arcane_herb"), 4 to 9, disposition = CreatureDisposition.FRIENDLY, interiorId = "interior_woods_secret", wanderRadius = 2.5)
+    z.spawnFromRegistry("enemy_woods_warren_pack_wolf", 6.0, 22.0)
+    z.spawnFromRegistry("enemy_woods_hollowroot_creeper", 18.0, 22.0)
+    z.spawnFromRegistry("enemy_woods_cave_timber_stalker", 12.0, 19.0)
+    z.spawnFromRegistry("enemy_woods_elderroot_alpha")
+    z.spawnBeastFromRegistry("beast_woods_starlight_fawn", 7.0, 7.0, nameOverride = "Sanctum Kirin-Fawn", interiorId = "interior_woods_secret", wanderRadiusOverride = 2.5)
 
-    z.spawnEnemy(
-        EnemyKind.WOLF, "Fenris the Gloom-Fang", 82.0, 74.0, 175.0, 17.0, 2.85,
-        listOf("elderwood_venison_stew", "fey_dust", "treasure_map", "silken_snare"), 42 to 72,
-        wanderRadius = 4.5, isElite = true, eliteId = "elite_fenris_alpha", eliteTitle = "Apex Terror of Whispering Woods",
-    )
-    z.spawnEnemy(
-        EnemyKind.THORN_SPRITE, "Moss-Bound Treant Stalker", 6.0, 5.5, 145.0, 16.0, 2.3,
-        listOf("yew_timber", "fey_dust", "arcane_herb", "treasure_map"), 30 to 55,
-        interiorId = "interior_woods_shrine_ruin", wanderRadius = 1.8, isElite = true,
-        eliteId = "elite_woods_treant_stalker", eliteTitle = "Guardian of the Sylvan Waystone",
-    )
+    z.spawnFromRegistry("enemy_woods_fenris_alpha")
+    z.spawnFromRegistry("enemy_woods_treant_stalker")
 
     z.populateZoneInteriors(BiomeId.WOODS)
     return z.build()
@@ -851,70 +825,51 @@ internal fun generateIroncragZone(rng: SeededRng): ZoneData {
     )
     banditCoords.forEachIndexed { idx, (ax, ay) ->
         val isMelee = idx % 2 == 0
-        z.spawnEnemy(
-            if (isMelee) EnemyKind.BANDIT else EnemyKind.BANDIT_ARCHER,
-            if (isMelee) "Ironcrag Raider" else "Ironcrag Crossbowman",
+        z.spawnFromRegistry(
+            if (isMelee) "enemy_ironcrag_raider" else "enemy_ironcrag_crossbowman",
             ax.toDouble(), ay.toDouble(),
-            if (isMelee) 78.0 else 62.0,
-            if (isMelee) 13.0 else 11.0,
-            if (isMelee) 2.3 else 2.1,
-            if (isMelee) listOf("iron_ore", "coal", "dwarven_coal", "bandage", "trail_rations")
-            else listOf("cured_hide", "copper_ingot", "dwarven_coal", "spring_waterskin"),
-            if (isMelee) 16 to 34 else 14 to 29,
         )
         if (idx % 3 == 0) {
-            z.spawnEnemy(
-                EnemyKind.BANDIT_ARCHER, "Ironcrag Crossbowman", (ax + 3).toDouble(), (ay + 3).toDouble(),
-                62.0, 11.0, 2.1, listOf("cured_hide", "copper_ingot", "dwarven_coal", "trail_rations"), 14 to 29,
-            )
+            z.spawnFromRegistry("enemy_ironcrag_crossbowman", (ax + 3).toDouble(), (ay + 3).toDouble())
         }
     }
     listOf(218 to 48, 324 to 68, 142 to 42).forEach { (gx, gy) ->
-        z.spawnEnemy(EnemyKind.GOLEM, "Ironcrag Stone Golem", gx.toDouble(), gy.toDouble(), 135.0, 19.0, 1.5, listOf("iron_ingot", "mithril_ore", "coal"), 24 to 48)
+        z.spawnBeastFromRegistry("beast_ironcrag_runed_stone_golem", gx.toDouble(), gy.toDouble(), nameOverride = "Ironcrag Stone Golem")
     }
 
     listOf(42 to 182, 64 to 206, 82 to 148, 134 to 184).forEach { (hx, hy) ->
-        z.spawnEnemy(EnemyKind.HARE, "Crag Hare", hx.toDouble(), hy.toDouble(), 28.0, 0.0, 2.2, listOf("cured_hide", "wild_berries"), 1 to 3, disposition = CreatureDisposition.FRIENDLY, wanderRadius = 5.0)
+        z.spawnBeastFromRegistry("beast_valenford_meadow_hare", hx.toDouble(), hy.toDouble(), nameOverride = "Crag Hare", wanderRadiusOverride = 5.0)
     }
     listOf(108 to 118, 164 to 142, 206 to 224, 268 to 246, 308 to 198, 178 to 294, 294 to 78).forEach { (rx, ry) ->
-        z.spawnEnemy(EnemyKind.RAM, "Highland Crag Ram", rx.toDouble(), ry.toDouble(), 76.0, 13.0, 2.45, listOf("cured_hide", "roasted_venison", "iron_ore"), 8 to 18, disposition = CreatureDisposition.NEUTRAL, wanderRadius = 5.5)
+        z.spawnBeastFromRegistry("beast_ironcrag_craghorn_ram", rx.toDouble(), ry.toDouble(), nameOverride = "Highland Crag Ram", wanderRadiusOverride = 5.5)
     }
     listOf(56 to 242, 136 to 268, 218 to 298, 332 to 264).forEach { (bx, by) ->
-        z.spawnEnemy(EnemyKind.BOAR, "Briarback Boar", bx.toDouble(), by.toDouble(), 72.0, 13.0, 2.4, listOf("roasted_venison", "cured_hide"), 8 to 16, disposition = CreatureDisposition.NEUTRAL, wanderRadius = 5.0)
+        z.spawnBeastFromRegistry("beast_woods_tusked_boar", bx.toDouble(), by.toDouble(), nameOverride = "Briarback Boar", wanderRadiusOverride = 5.0)
     }
     listOf(162 to 68, 238 to 72, 322 to 112, 212 to 128, 116 to 312).forEach { (fx, fy) ->
-        z.spawnEnemy(EnemyKind.CRYSTAL_FOX, "Prism-Tail Vulpine", fx.toDouble(), fy.toDouble(), 84.0, 14.0, 2.65, listOf("mithril_ore", "arcane_herb", "mana_potion"), 14 to 28, disposition = CreatureDisposition.NEUTRAL, wanderRadius = 5.5)
+        z.spawnBeastFromRegistry("beast_ironcrag_crystal_vulpine", fx.toDouble(), fy.toDouble(), nameOverride = "Prism-Tail Vulpine", wanderRadiusOverride = 5.5)
     }
     listOf(78 to 96, 246 to 176, 312 to 248).forEach { (px, py) ->
-        z.spawnEnemy(EnemyKind.PEREGRINE_FALCON, "Crag Peregrine", px.toDouble(), py.toDouble(), 42.0, 8.0, 2.65, listOf("cured_hide", "roasted_venison"), 5 to 11, disposition = CreatureDisposition.NEUTRAL, wanderRadius = 6.5)
+        z.spawnBeastFromRegistry("beast_ironcrag_peregrine_falcon", px.toDouble(), py.toDouble(), nameOverride = "Crag Peregrine", wanderRadiusOverride = 6.5)
     }
     listOf(112 to 238, 264 to 272, 144 to 108).forEach { (bx, by) ->
-        z.spawnEnemy(EnemyKind.IRONBACK_BEAR, "Ironback Grizzly", bx.toDouble(), by.toDouble(), 96.0, 16.0, 2.25, listOf("roasted_venison", "cured_hide", "taming_treat"), 14 to 26, disposition = CreatureDisposition.NEUTRAL, wanderRadius = 5.0)
+        z.spawnBeastFromRegistry("beast_woods_ironback_grizzly", bx.toDouble(), by.toDouble(), wanderRadiusOverride = 5.0)
     }
     listOf(188 to 68, 294 to 92, 92 to 276, 234 to 318).forEach { (gx, gy) ->
-        z.spawnEnemy(EnemyKind.STORMCREST_GRIFFIN, "Stormcrest Griffin", gx.toDouble(), gy.toDouble(), 138.0, 19.0, 2.65, listOf("cured_hide", "silken_snare", "mithril_ore"), 26 to 48, disposition = CreatureDisposition.HOSTILE, wanderRadius = 6.0)
+        z.spawnBeastFromRegistry("beast_ironcrag_stormcrest_griffin", gx.toDouble(), gy.toDouble(), wanderRadiusOverride = 6.0)
     }
     listOf(336 to 84, 152 to 54, 276 to 308).forEach { (mx, my) ->
-        z.spawnEnemy(EnemyKind.FROSTMANE_MANTICORE, "Frostmane Manticore", mx.toDouble(), my.toDouble(), 152.0, 21.0, 2.5, listOf("mithril_ore", "silken_snare", "ember_lure"), 30 to 56, disposition = CreatureDisposition.HOSTILE, wanderRadius = 5.5)
+        z.spawnBeastFromRegistry("beast_ironcrag_frostmane_manticore", mx.toDouble(), my.toDouble(), wanderRadiusOverride = 5.5)
     }
 
-    z.spawnEnemy(EnemyKind.BANDIT, "Shaft Looter", 6.0, 22.0, 82.0, 13.0, 2.3, listOf("iron_ore", "coal", "healing_potion"), 16 to 32, interiorId = "interior_ironcrag_mine", wanderRadius = 2.0)
-    z.spawnEnemy(EnemyKind.BANDIT_ARCHER, "Shaft Crossbowman", 18.0, 22.0, 66.0, 12.0, 2.1, listOf("copper_ingot", "trail_rations", "treasure_map"), 16 to 30, interiorId = "interior_ironcrag_mine", wanderRadius = 2.0)
-    z.spawnEnemy(EnemyKind.GOLEM, "Deep-Vein Stone Golem", 12.0, 19.0, 140.0, 18.0, 1.5, listOf("iron_ingot", "mithril_ore", "coal"), 24 to 48, interiorId = "interior_ironcrag_mine", wanderRadius = 2.2)
-    z.spawnEnemy(EnemyKind.GOLEM, "Mithril Core Colossus", 12.0, 10.0, 215.0, 22.0, 1.65, listOf("mithril_ingot", "mithril_ore", "treasure_map", "coal"), 55 to 95, isBoss = true, interiorId = "interior_ironcrag_mine", wanderRadius = 2.2, customId = "boss_ironcrag_mine")
-    z.spawnEnemy(EnemyKind.CRYSTAL_FOX, "Vault Prism-Vulpine", 7.0, 7.0, 80.0, 13.0, 2.5, listOf("mithril_ore", "mana_potion"), 14 to 26, disposition = CreatureDisposition.NEUTRAL, interiorId = "interior_ironcrag_secret", wanderRadius = 2.4)
+    z.spawnFromRegistry("enemy_ironcrag_shaft_looter", 6.0, 22.0)
+    z.spawnFromRegistry("enemy_ironcrag_shaft_crossbowman", 18.0, 22.0)
+    z.spawnFromRegistry("enemy_ironcrag_deep_vein_golem", 12.0, 19.0)
+    z.spawnFromRegistry("enemy_ironcrag_mithril_colossus")
+    z.spawnBeastFromRegistry("beast_ironcrag_crystal_vulpine", 7.0, 7.0, nameOverride = "Vault Prism-Vulpine", interiorId = "interior_ironcrag_secret", wanderRadiusOverride = 2.4)
 
-    z.spawnEnemy(
-        EnemyKind.GOLEM, "Grimjaw the Mithril-Breaker", 168.0, 46.0, 240.0, 23.0, 1.6,
-        listOf("mithril_ingot", "ironcrag_miner_stout", "blank_runestone", "treasure_map"), 58 to 96,
-        wanderRadius = 4.0, isElite = true, eliteId = "elite_grimjaw_golem", eliteTitle = "Runed Colossus of Ironcrag",
-    )
-    z.spawnEnemy(
-        EnemyKind.GOLEM, "Runed Quarry Warden", 7.0, 5.5, 195.0, 21.0, 1.55,
-        listOf("mithril_ore", "iron_ingot", "dwarven_coal", "treasure_map"), 40 to 72,
-        interiorId = "interior_ironcrag_quarry_ruin", wanderRadius = 1.8, isElite = true,
-        eliteId = "elite_ironcrag_quarry_warden", eliteTitle = "Awakened Quarry Automaton",
-    )
+    z.spawnFromRegistry("enemy_ironcrag_grimjaw_golem")
+    z.spawnFromRegistry("enemy_ironcrag_quarry_warden")
 
     z.populateZoneInteriors(BiomeId.IRONCRAG)
     return z.build()

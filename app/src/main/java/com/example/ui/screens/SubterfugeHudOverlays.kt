@@ -169,7 +169,7 @@ fun StealthAndBountyStatusStrip(
                                 },
                                 paragraphs = listOf(
                                     "Valenford Watch Guards will confront you on sight if you walk openly in front of them while wanted. Sneaking past guards avoids confrontation!",
-                                    "Pay restitution to Watchman Merrick, Mayor Aldric, or Captain Lyra—or visit a Black-Market Fence (Vex behind the Hearthstone Tavern or Mirek at Smuggler's Cove) to bribe Watch clerks at a discount without losing your stolen loot.",
+                                    "Pay restitution to Watchman Merrick, Mayor Aldric III, or Captain Lyra—or visit a Black-Market Fence (Vex behind the Hearthstone Tavern or Mirek at Smuggler's Cove) to bribe Watch clerks at a discount without losing your stolen loot.",
                                 ),
                                 sections = listOf(
                                     DetailSection(

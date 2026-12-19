@@ -766,6 +766,10 @@ val ITEM_WEIGHTS: Map<String, Double> = mapOf(
     "valenford_hearth_pie" to 0.7, "elderwood_venison_stew" to 0.8, "ironcrag_miner_stout" to 0.8,
     "sunlit_saffron_bisque" to 0.8, "caldera_cinder_chili" to 0.8, "ruins_astral_nectar" to 0.6,
     "dwarven_coal" to 0.5, "blighted_heartwood" to 0.8, "tax_ledger" to 0.4,
+    "accord_sovereign_signet" to 0.2, "sylvan_accord_seal" to 0.3, "tidecaller_nav_seal" to 0.3,
+    "highland_stone_heart" to 1.2, "reforged_anvil_core" to 1.8, "shattered_pale_crown" to 0.9,
+    "consecrated_oil" to 0.35, "silverwind_toll_bell" to 1.4, "smuggler_cipher" to 0.2,
+    "durn_survey_deed" to 0.2, "malakor_journal" to 0.6, "fenna_leather_bundle" to 1.8,
 ) + FISHING_EXPANSION_ITEM_WEIGHTS + MAGIC_EXPANSION_ITEM_WEIGHTS + SURVIVAL_GATHERING_ITEM_WEIGHTS + CRAFTING_SYNERGY_ITEM_WEIGHTS + CARTOGRAPHY_ITEM_WEIGHTS + SEASONAL_ITEM_WEIGHTS + HOMESTEAD_ITEM_WEIGHTS + SUBTERFUGE_ITEM_WEIGHTS + HARVESTING_EXPANSION_ITEM_WEIGHTS
 
 private val EQUIPMENT_BASE_WEIGHTS: Map<ItemArchetype, Double> = mapOf(

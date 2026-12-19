@@ -235,6 +235,16 @@ val TRAVELING_NPC_SPECS: List<TravelingNpcSpec> = listOf(
         skinColor = "#f2cbb0",
         routeOffset = 5,
     ),
+    TravelingNpcSpec(
+        id = "npc_malen_riftwatcher",
+        name = "Rift-Seer Malen",
+        title = "Astral Surveyor",
+        role = NpcRole.SCHOLAR,
+        shirtColor = "#4338ca",
+        hairColor = "#cbd5e1",
+        skinColor = "#e8bfa0",
+        routeOffset = 6,
+    ),
 )
 
 val TRAVELER_ROUTE_ANCHORS: Map<BiomeId, Pair<Double, Double>> = mapOf(
@@ -406,7 +416,7 @@ val LIVING_WORLD_NPC_PROFILES: Map<String, NpcProfile> = mapOf(
     "traveler_campfire_minstrel" to NpcProfile(
         id = "traveler_campfire_minstrel",
         title = "Wandering Hearth-Minstrel",
-        faction = "Hearthstone Players",
+        faction = "Free Road Guild",
         dispositionNote = "Theatrical storyteller who trades camp songs by day and ghost tales after dusk.",
         mannerism = "Plucks a carved yew lute while glancing slyly toward the shadows.",
         gender = CharacterGender.MALE,
@@ -472,6 +482,32 @@ val LIVING_WORLD_NPC_PROFILES: Map<String, NpcProfile> = mapOf(
                 "Forged anything Masterwork yet, rival?",
             ),
             night = listOf("Smart explorers carry lanterns and Aether Wards after sundown."),
+        ),
+    ),
+    "npc_malen_riftwatcher" to NpcProfile(
+        id = "npc_malen_riftwatcher",
+        title = "Astral Surveyor",
+        faction = "Silverwind Collegium",
+        dispositionNote = "Eccentric astronomer tracking Starfall, Blood Moon, and Ember-Storm anomalies as signs of thinning valley wards.",
+        mannerism = "Peers briefly through a cracked smoked-glass astrolabe toward the horizon.",
+        gender = CharacterGender.MALE,
+        hairStyle = HairStyle.SWEPT,
+        facialHair = FacialHairStyle.GOATEE,
+        chestArchetype = ItemArchetype.TUNIC,
+        chestMaterial = MaterialId.OBSIDIAN,
+        chestTrim = TrimStyle.AZURE,
+        cloakColor = "#312e81",
+        offhandArchetype = ItemArchetype.ARCANE_ORB,
+        offhandMaterial = MaterialId.OBSIDIAN,
+        ambientBarks = NpcAmbientBarks(
+            day = listOf(
+                "Mark the obelisks when the sky goes amber—the Accord wards breathe thin!",
+                "Starfall glass hums on the exact note Alchemist Mira warned the Collegium about.",
+            ),
+            night = listOf(
+                "Count the fissures by starlight; a Blood Moon always answers the Pale Crown.",
+                "Keep your eyes on the zenith—rifts never ask permission before opening.",
+            ),
         ),
     ),
 )
@@ -748,6 +784,52 @@ fun buildLivingWorldDialogueTree(
                 speaker = "Pathfinder Sera",
                 text = "Not bad! Keep tailoring weatherproof linings and tuning your craft focus—I want a fair race when we cross paths at the next biome gate.",
                 choices = listOf(DialogueChoice("Count on it.")),
+            ),
+        )
+
+        "npc_malen_riftwatcher" -> mapOf(
+            "root" to DialogueNode(
+                id = "root",
+                speaker = "Rift-Seer Malen",
+                text = "Hold still—you're casting a slight astral shadow, $charName! Every Starfall tremor, Blood Moon, and Ember-Storm across the six realms beats to the same cracked drum beneath the Haunted Ruins.",
+                choices = listOf(
+                    DialogueChoice(
+                        "What are the Astral Rift Obelisks measuring?",
+                        nextNodeId = "malen_rifts",
+                        effect = DialogueEffect(
+                            unlockRumorId = "astral_rift_obelisks",
+                            giveSkillXp = SkillId.RUNECRAFT to 0.5,
+                        ),
+                    ),
+                    DialogueChoice(
+                        if (isDarkHours) "[Dusk/Night] Read tonight's sky anomalies (+Lore & Fame)" else "Does Alchemist Mira share your Collegium readings?",
+                        nextNodeId = if (isDarkHours) "malen_night_sky" else "malen_mira",
+                        effect = if (isDarkHours) {
+                            DialogueEffect(giveFame = 8, unlockChronicleId = "chronicle_malakor", unlockRumorId = "astral_rift_obelisks")
+                        } else {
+                            DialogueEffect(unlockRumorId = "veyra_malakor_notes")
+                        },
+                    ),
+                    DialogueChoice("Clear skies, Malen."),
+                ),
+            ),
+            "malen_rifts" to DialogueNode(
+                id = "malen_rifts",
+                speaker = "Rift-Seer Malen",
+                text = "Think of them as tuning forks planted along Magister Caldris's old ley-lines! When the Pale Crown shifts or a storm tears over the valley, Starfall glass collects around those stones—proving the ancient wards need steady tending, not blind pride.",
+                choices = listOf(DialogueChoice("Back.", nextNodeId = "root"), DialogueChoice("Fascinating warning.")),
+            ),
+            "malen_mira" to DialogueNode(
+                id = "malen_mira",
+                speaker = "Rift-Seer Malen",
+                text = "The Collegium cast Mira out for saying the wards were rotting; they merely laughed at me and sent me out on the roads with a cracked astrolabe. Between us, both Scholar Veyra and Mira read the math clearer than the whole council hall.",
+                choices = listOf(DialogueChoice("Back.", nextNodeId = "root"), DialogueChoice("Keep tracking the skies.")),
+            ),
+            "malen_night_sky" to DialogueNode(
+                id = "malen_night_sky",
+                speaker = "Rift-Seer Malen",
+                text = "Look east of zenith—that pale needle isn't a comet! Whenever the veil thins after dusk, Rift sparks drift closest to ancient shrines and obelisks. Mind your footing if the sky turns crimson tonight.",
+                choices = listOf(DialogueChoice("Back.", nextNodeId = "root"), DialogueChoice("I'll watch the stars.")),
             ),
         )
 

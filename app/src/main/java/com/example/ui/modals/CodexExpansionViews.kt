@@ -225,15 +225,14 @@ fun BestiaryCodexView(
     val player = viewModel.session.player
     var rarityFilter by remember { mutableStateOf<CreatureRarity?>(null) }
     val allEntries = remember(uiState.revision, rarityFilter) {
-        EXPANDED_CREATURE_DEFINITIONS.values
+        TAMEABLE_CREATURE_SPECS
             .filter { rarityFilter == null || it.rarityLabel == rarityFilter }
-            .sortedBy { it.minTaming }
     }
-    val seenCount = EXPANDED_CREATURE_DEFINITIONS.keys.count { it in player.encounteredCreatures }
+    val seenCount = TAMEABLE_CREATURE_SPECS.count { it.kind in player.encounteredCreatures }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            text = "Field Bestiary · $seenCount / ${EXPANDED_CREATURE_DEFINITIONS.size} species recorded",
+            text = "Field Bestiary · $seenCount / ${TAMEABLE_CREATURE_SPECS.size} species recorded",
             style = MaterialTheme.typography.labelMedium,
             color = t.accentText,
         )

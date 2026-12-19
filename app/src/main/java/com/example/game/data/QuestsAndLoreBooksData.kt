@@ -27,7 +27,7 @@ val LORE_BOOKS: Map<String, LoreBookEntry> = mapOf(
         id = "book_town_toll_ledger",
         title = "Silverwind River-Bridge & Tariff Roll",
         subtitle = "Municipal Record Shelf · Years 24–112",
-        author = "Bursar Aldric I \"the Elder\"",
+        author = "Bursar Aldric I",
         location = "Valenford Town Hall Archive",
         unlocksChronicleId = "chronicle_sunken_mint",
         unlocksRumorId = "mira_ledger_interest",
@@ -62,7 +62,7 @@ val LORE_BOOKS: Map<String, LoreBookEntry> = mapOf(
         insightSkill = SkillId.MAGERY,
         pages = listOf(
             "When mortal breath falters along the outer roads, the soul does not scatter—it lingers in pale Spirit Form beside the Waystones raised during the First Accord.",
-            "Five wandering healers walk the six realms bearing silvered oak staves: Talia in Valenford's western meadow, Galen in Whispering Woods, Bram along Sunlit Coast, Dain in Ironcrag, Lyssa in Ashen Caldera, and Soren upon the Haunted Ruins verge.",
+            "Six wandering healers walk the six realms bearing silvered oak staves: Linnea in Valenford's western meadow, Galen in Whispering Woods, Bram along Sunlit Coast, Dain in Ironcrag, Lyssa in Ashen Caldera, and Soren upon the Haunted Ruins verge.",
             "Consecrated lantern oil burned before any shrine or brazier pushes back creeping blight and strengthens the veil against Malakor's undead.",
         ),
     ),
@@ -133,6 +133,19 @@ val LORE_BOOKS: Map<String, LoreBookEntry> = mapOf(
         pages = listOf(
             "Arch-Arcanist Malakor did not begin as a tyrant. Fourteen years past, fearing the Accord's wards were guttering out, he entered the Pale Crown Catacombs to unlock pre-Accord immortality.",
             "The Pale Crown drank his warmth and bound his guard captain, Lord Marshal Vaelor, in undying oaths. Only an Anvil-tempered relic carrying the Three Accord Seals can pierce the bone-wards sealing his Citadel.",
+        ),
+    ),
+    "book_astral_rift_echoes" to LoreBookEntry(
+        id = "book_astral_rift_echoes",
+        title = "On Rift Echoes and Mythic Resonances",
+        subtitle = "Field Treatise of the Fractured Firmament",
+        author = "Rift-Seer Malen",
+        location = "Roaming Valley Circuit · Town Hall Archive",
+        unlocksRumorId = "astral_rift_obelisks",
+        insightSkill = SkillId.MAGERY,
+        pages = listOf(
+            "Do not mistake a Rift Echo for mere resurrection. Whenever Elderroot Alpha, Abyssal Tide-Drake, Mithril Core Colossus, Scorchwing Matriarch, Pale Crown Warden, or Malakor himself falls in mortal combat, the valley's Starfall stone remembers the weight of their malice.",
+            "An Astral Rift Obelisk folds that memory into living pressure—sharpening speed, strike force, and arcane resonance across Mythic I, II, and III tiers. Those who conquer the Echoes draw Rift Sigils straight from the stabilized ley-current.",
         ),
     ),
 ) + FRONTIER_LORE_BOOKS + MINOR_SITE_LORE_BOOKS
@@ -338,7 +351,7 @@ fun buildExpandedInitialQuests(): MutableList<QuestProgress> = mutableListOf(
     QuestProgress(
         id = "mayors_ledger",
         title = "The Mayor's Missing Ledger",
-        giver = "Mayor Aldric",
+        giver = "Mayor Aldric III",
         stage = 0,
         category = QuestCategory.SIDE_QUEST,
         region = BiomeId.RUINS,

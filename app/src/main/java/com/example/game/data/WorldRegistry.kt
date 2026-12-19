@@ -12,6 +12,8 @@ data class RegistryIntegrityReport(
     val npcCount: Int,
     val questCount: Int,
     val loreCount: Int,
+    val beastCount: Int = 0,
+    val enemyCount: Int = 0,
 ) {
     val isHealthy: Boolean get() = errors.isEmpty()
 }
@@ -75,6 +77,16 @@ object WorldRegistry {
             HIDDEN_LORE_SHRINES.firstOrNull { it.id == shrineId }
         } else null
 
+    // --- Bestiary & Enemy lookups ---
+    val beasts: Map<String, BeastDefinition> get() = BeastData.entries
+    fun beast(id: String): BeastDefinition? = BeastData.get(id)
+    fun beastByKind(kind: EnemyKind): BeastDefinition? = BeastData.byKind(kind)
+
+    val enemies: Map<String, EnemyDefinition> get() = EnemyData.entries
+    fun enemy(id: String): EnemyDefinition? = EnemyData.get(id)
+    fun enemiesByKind(kind: EnemyKind): List<EnemyDefinition> = EnemyData.byKind(kind)
+    fun enemyByCustomOrEliteId(id: String): EnemyDefinition? = EnemyData.byCustomOrEliteId(id)
+
     // --- Lightweight save progress projection ---
     fun buildSaveProgress(
         player: PlayerState,
@@ -125,13 +137,27 @@ object WorldRegistry {
      */
     fun validateIntegrity(isDebug: Boolean): RegistryIntegrityReport {
         if (!isDebug) {
-            return RegistryIntegrityReport(emptyList(), emptyList(), 0, 0, 0)
+            return RegistryIntegrityReport(emptyList(), emptyList(), 0, 0, 0, 0, 0)
         }
         val errors = mutableListOf<String>()
         val warnings = mutableListOf<String>()
         val npcMap = NpcData.entries
         val questMap = QuestData.entries
         val loreMap = LoreData.entries
+        val beastMap = BeastData.entries
+        val enemyMap = EnemyData.entries
+        val validBiomes = BiomeId.entries.map { it.wire }.toSet()
+
+        val validEnemyKinds = EnemyKind.entries.map { it.wire }.toSet()
+        val validEnemyIds = buildSet {
+            addAll(validEnemyKinds)
+            addAll(RIFT_BOSS_PRESET_IDS)
+            for (e in enemyMap.values) {
+                add(e.id)
+                e.customId?.let { add(it) }
+                e.eliteId?.let { add(it) }
+            }
+        }
 
         // Check QuestData references
         for ((qId, q) in questMap) {
@@ -142,6 +168,11 @@ object WorldRegistry {
             }
             if (q.giverNpcId != null && q.giverNpcId !in npcMap) {
                 errors += "Quest '$qId' references unknown giverNpcId '${q.giverNpcId}'."
+            }
+            for ((itemId, _) in q.rewards.items) {
+                if (itemId !in RESOURCE_ITEMS) {
+                    errors += "Quest '$qId' reward references unknown item ID '$itemId'."
+                }
             }
             if (q.steps.isEmpty()) {
                 errors += "Quest '$qId' has no steps defined."
@@ -154,7 +185,7 @@ object WorldRegistry {
                 if (step.completionFlag.isBlank()) {
                     errors += "Quest '$qId' step ${step.stepIndex} has blank completionFlag."
                 }
-                validateObjectiveNpcRefs(qId, step.stepIndex, step.objectiveType, npcMap, errors)
+                validateObjectiveRefs(qId, step.stepIndex, step.objectiveType, npcMap, validEnemyIds, errors)
             }
         }
 
@@ -187,20 +218,88 @@ object WorldRegistry {
             }
         }
 
+        // Check BeastData IDs, habitats, loot/bait item IDs, and loreId references
+        for ((bId, b) in beastMap) {
+            if (!bId.startsWith("beast_") || bId != b.id) {
+                errors += "Beast '$bId' violates canonical 'beast_<region>_<name>' key/id contract."
+            }
+            if (b.habitatLocationIds.isEmpty()) {
+                errors += "Beast '$bId' has empty habitatLocationIds."
+            }
+            for (hab in b.habitatLocationIds) {
+                if (hab !in validBiomes && !hab.startsWith("interior_")) {
+                    errors += "Beast '$bId' references unknown habitat location '$hab'."
+                }
+            }
+            for (itemId in b.lootDropIds) {
+                if (itemId !in RESOURCE_ITEMS) {
+                    errors += "Beast '$bId' references unknown loot item ID '$itemId'."
+                }
+            }
+            b.tamingRequirements.favoredBaitId?.let { baitId ->
+                if (baitId !in RESOURCE_ITEMS) {
+                    errors += "Beast '$bId' references unknown favoredBaitId '$baitId'."
+                }
+            }
+            b.tamingRequirements.requiredItem?.let { req ->
+                if (req.templateId !in RESOURCE_ITEMS) {
+                    errors += "Beast '$bId' references unknown required tame item '${req.templateId}'."
+                }
+            }
+            if (b.loreId !in loreMap) {
+                errors += "Beast '$bId' references unknown loreId '${b.loreId}'."
+            }
+        }
+
+        // Check EnemyData IDs, habitats, loot item IDs, and loreId references
+        for ((eId, e) in enemyMap) {
+            if (!eId.startsWith("enemy_") || eId != e.id) {
+                errors += "Enemy '$eId' violates canonical 'enemy_<region>_<name>' key/id contract."
+            }
+            if (e.habitatLocationIds.isEmpty()) {
+                errors += "Enemy '$eId' has empty habitatLocationIds."
+            }
+            for (hab in e.habitatLocationIds) {
+                if (hab !in validBiomes && !hab.startsWith("interior_")) {
+                    errors += "Enemy '$eId' references unknown habitat location '$hab'."
+                }
+            }
+            for (itemId in e.lootDropIds) {
+                if (itemId !in RESOURCE_ITEMS) {
+                    errors += "Enemy '$eId' references unknown loot item ID '$itemId'."
+                }
+            }
+            if (e.loreId !in loreMap) {
+                errors += "Enemy '$eId' references unknown loreId '${e.loreId}'."
+            }
+        }
+
         if (errors.isEmpty() && warnings.isEmpty()) {
-            Log.i(TAG, "Integrity check passed: ${npcMap.size} NPCs, ${questMap.size} quests, ${loreMap.size} lore entries.")
+            Log.i(
+                TAG,
+                "Integrity check passed: ${npcMap.size} NPCs, ${questMap.size} quests, ${loreMap.size} lore entries, ${beastMap.size} beasts, ${enemyMap.size} enemies.",
+            )
         } else {
             errors.forEach { Log.e(TAG, "INTEGRITY ERROR: $it") }
             warnings.forEach { Log.w(TAG, "INTEGRITY WARNING: $it") }
         }
-        return RegistryIntegrityReport(errors, warnings, npcMap.size, questMap.size, loreMap.size)
+        return RegistryIntegrityReport(
+            errors = errors,
+            warnings = warnings,
+            npcCount = npcMap.size,
+            questCount = questMap.size,
+            loreCount = loreMap.size,
+            beastCount = beastMap.size,
+            enemyCount = enemyMap.size,
+        )
     }
 
-    private fun validateObjectiveNpcRefs(
+    private fun validateObjectiveRefs(
         questId: String,
         stepIndex: Int,
         objective: QuestStepObjective,
         npcMap: Map<String, NpcDefinition>,
+        validEnemyIds: Set<String>,
         errors: MutableList<String>,
     ) {
         when (objective) {
@@ -209,9 +308,24 @@ object WorldRegistry {
                     errors += "Quest '$questId' step $stepIndex TalkToNpc references unknown NPC '${objective.npcId}'."
                 }
             }
+            is QuestStepObjective.CollectItem -> {
+                if (objective.itemId !in RESOURCE_ITEMS) {
+                    errors += "Quest '$questId' step $stepIndex CollectItem references unknown item '${objective.itemId}'."
+                }
+                objective.altItemId?.let { altId ->
+                    if (altId !in RESOURCE_ITEMS) {
+                        errors += "Quest '$questId' step $stepIndex CollectItem references unknown altItemId '$altId'."
+                    }
+                }
+            }
+            is QuestStepObjective.DefeatTarget -> {
+                if (objective.targetId !in validEnemyIds) {
+                    errors += "Quest '$questId' step $stepIndex DefeatTarget references unknown target '${objective.targetId}'."
+                }
+            }
             is QuestStepObjective.Composite -> {
                 for (sub in objective.objectives) {
-                    validateObjectiveNpcRefs(questId, stepIndex, sub, npcMap, errors)
+                    validateObjectiveRefs(questId, stepIndex, sub, npcMap, validEnemyIds, errors)
                 }
             }
             else -> Unit

@@ -9,7 +9,7 @@ val RUMOR_ENTRIES: List<RumorEntry> = listOf(
         category = RumorCategory.REALM_LORE,
         region = BiomeId.VALENFORD,
         sourceHint = "Ask Herald Rowan in Valenford Square",
-        text = "Around Valenford Capital Plaza stand four stone halls: the Guild Smithy (NW, Master Torin & Master Anvil), Town Hall & Armory (NE, Mayor Aldric), Sanctuary of Light (SW, Healer Elara), and Mira’s Apothecary (SE, Alchemist Mira). Captain Lyra keeps watch by the North Gate.",
+        text = "Around Valenford Capital Plaza stand four stone halls: the Guild Smithy (NW, Master Torin & Master Anvil), Town Hall & Armory (NE, Mayor Aldric III), Sanctuary of Light (SW, Healer Elara), and Mira’s Apothecary (SE, Alchemist Mira). Captain Lyra keeps watch by the North Gate.",
     ),
     RumorEntry(
         id = "frontier_highways",
@@ -44,7 +44,7 @@ val RUMOR_ENTRIES: List<RumorEntry> = listOf(
         region = BiomeId.VALENFORD,
         questId = "mayors_ledger",
         sourceHint = "Ask Alchemist Mira or Herald Rowan",
-        text = "Alchemist Mira in SE Valenford secretly pays 320 gold, healing tonics, and permanent potion discounts if Mayor Aldric’s Sealed Tax Ledger is brought to her instead of Town Hall.",
+        text = "Alchemist Mira in SE Valenford secretly pays 320 gold, healing tonics, and permanent potion discounts if Mayor Aldric III’s Sealed Tax Ledger is brought to her instead of Town Hall.",
     ),
     RumorEntry(
         id = "lich_citadel_ledger",
@@ -52,7 +52,7 @@ val RUMOR_ENTRIES: List<RumorEntry> = listOf(
         category = RumorCategory.QUEST_LEAD,
         region = BiomeId.RUINS,
         questId = "mayors_ledger",
-        sourceHint = "Ask Mayor Aldric, Herald Rowan, or Healer Soren",
+        sourceHint = "Ask Mayor Aldric III, Herald Rowan, or Healer Soren",
         text = "Malakor the Lich Lord commands Risen Knights inside the walled Haunted Citadel at the center of the Haunted Ruins (190, 190). Defeating Malakor drops the Sealed Tax Ledger and opens access to the Lich Lord Treasury inside the keep.",
     ),
     RumorEntry(
@@ -92,7 +92,7 @@ val RUMOR_ENTRIES: List<RumorEntry> = listOf(
         title = "Alignment, Reputation & Fame Tiers",
         category = RumorCategory.REALM_LORE,
         region = null,
-        sourceHint = "Ask Herald Rowan, Mayor Aldric, or Chief Vane",
+        sourceHint = "Ask Herald Rowan, Mayor Aldric III, or Chief Vane",
         text = "Every NPC and creature is attackable. Slaying good townsfolk or spirit fauna lowers Reputation; neutral wildlife leaves it unchanged; defeating raiders and monsters raises honor. Quests, kills, and forging grow Fame from Utterly Unknown to Known Throughout All the Lands.",
     ),
     RumorEntry(
@@ -157,14 +157,14 @@ val RUMOR_ENTRIES: List<RumorEntry> = listOf(
         category = RumorCategory.REALM_LORE,
         region = BiomeId.VALENFORD,
         sourceHint = "Speak with Watchman Merrick during night patrol",
-        text = "Watchman Merrick carries a ward-lantern along Valenford's South Gate cobbles after dusk. Should a wanderer fall into ill repute with the town, paying a civic restitution fine to Merrick, Captain Lyra, or Mayor Aldric clears their standing back to Neutral.",
+        text = "Watchman Merrick carries a ward-lantern along Valenford's South Gate cobbles after dusk. Should a wanderer fall into ill repute with the town, paying a civic restitution fine to Merrick, Captain Lyra, or Mayor Aldric III clears their standing back to Neutral.",
     ),
     RumorEntry(
         id = "valenford_civic_honors",
         title = "Honors of the Valenford Charter",
         category = RumorCategory.REALM_LORE,
         region = BiomeId.VALENFORD,
-        sourceHint = "Speak with Mayor Aldric, Innkeeper Bramwell, or Watchman Merrick",
+        sourceHint = "Speak with Mayor Aldric III, Innkeeper Bramwell, or Watchman Merrick",
         text = "Honest service unlocks formal civic rank across town: Friend of the Watch (+10 Rep) earns complimentary inn stays and 5% trade favor, Chartered Warden (+40 Rep) waives minstrel fees with 12% favor, and Paragon of the Accord (+100 Rep) grants a 20% discount across Valenford!",
     ),
     RumorEntry(
@@ -196,8 +196,8 @@ val RUMOR_ENTRIES: List<RumorEntry> = listOf(
         title = "Homestead Land Deeds & Frontier Estates",
         category = RumorCategory.TRADE_CRAFT,
         region = BiomeId.VALENFORD,
-        sourceHint = "Speak with Mayor Aldric in Town Hall or check Field Craft (Tinkering 25+)",
-        text = "Acquire a sealed Homestead Land Deed—purchased for 100,000g+ from Mayor Aldric in Town Hall or Field-Crafted at Tinkering 25+ from bulk timber, steel, hides, coal, and jade—and use it outdoors to claim a private 9×9 plot anywhere outside the 9 formal settlement exclusion zones.",
+        sourceHint = "Speak with Mayor Aldric III in Town Hall or check Field Craft (Tinkering 25+)",
+        text = "Acquire a sealed Homestead Land Deed—purchased for 100,000g+ from Mayor Aldric III in Town Hall or Field-Crafted at Tinkering 25+ from bulk timber, steel, hides, coal, and jade—and use it outdoors to claim a private 9×9 plot anywhere outside the 9 formal settlement exclusion zones.",
     ),
 ) + MINOR_SITE_RUMORS + HIDDEN_SPELL_RUMORS.map { r ->
     RumorEntry(
@@ -232,8 +232,8 @@ val WORLD_CHRONICLE_ENTRIES: List<StoryChronicleEntry> = listOf(
         region = BiomeId.VALENFORD,
         excerpt = "How four guilds and three highland clans bound the valley in iron, yew, and warded stone.",
         paragraphs = listOf(
-            "When the first settlers raised Valenford’s square beside Silverwind Brook, winter raids and caldera tremors threatened to scatter every steading. It was Master Torin’s forebear who dragged an ironstone block from the eastern crags and struck the First Anvil.",
-            "Over that anvil, highland dwarven miners pledged shipments of blue-burning Ember-Coal, woodland rangers vowed to shelter the timber roads, and Silverwind arcanists etched protective runes into the four guildhall lintels. Valenford became a crossroads where steel, herbcraft, and free trade answered to no distant emperor.",
+            "When the first settlers raised Valenford’s square beside Silverwind Brook, winter raids and caldera tremors threatened to scatter every steading. It was Forgemaster Dunstan—Master Torin’s great-grandfather—who dragged an ironstone block from the eastern crags and struck the First Anvil.",
+            "Over that anvil, Thane Dorak Stone-Heart pledged shipments of blue-burning Ember-Coal, Warden-Elder Elowen vowed the Silverwind Rangers would shelter the timber roads, Admiral Isolde Tidecaller sealed the harbor lantern compact, and Silverwind Collegium arcanists etched protective runes into the four guildhall lintels.",
         ),
     ),
     StoryChronicleEntry(
@@ -244,8 +244,8 @@ val WORLD_CHRONICLE_ENTRIES: List<StoryChronicleEntry> = listOf(
         region = BiomeId.CALDERA,
         excerpt = "Volcanic fire swallowed the northern deep-mines—and forged Borin’s solitary vigil.",
         paragraphs = listOf(
-            "Greed drove the old guild miners too deep beneath the northern peaks. One autumn night, a shaft pierced a chamber of living magma; ash choked the sky for seven days, waking stone golems and driving ember-scaled drakes from the fissures.",
-            "The upper passes were sealed, save for one stubborn smith. Borin, once Torin’s own mentor, refused to abandon the volcanic vents where mithril and obsidian still ran hot enough to shape legendary blades.",
+            "Greed drove Guildmaster Roderic Mercer's mining syndic too deep beneath the northern peaks against Hermit Smith Borin's warnings. One autumn night, a shaft pierced a chamber of living magma; ash choked the sky for seven days, waking stone golems and driving ember-scaled drakes from the fissures.",
+            "The upper passes were sealed, save for one stubborn smith. Borin, once Torin’s own mentor, refused to abandon the volcanic vents in 42 years of penance where mithril and obsidian still run hot enough to shape legendary blades.",
         ),
     ),
     StoryChronicleEntry(
@@ -256,7 +256,7 @@ val WORLD_CHRONICLE_ENTRIES: List<StoryChronicleEntry> = listOf(
         region = BiomeId.RUINS,
         excerpt = "Valenford’s foremost mage sought an edge against death—and left the southern citadel in bone and shadow.",
         paragraphs = listOf(
-            "Arch-Arcanist Malakor once sat beside Aldric II—Mayor Aldric III's father, grandson of Bursar Aldric I \"the Elder\"—on the civic council. Fearing the valley’s wards were fading, he descended into the Pale Crown Catacombs seeking pre-Accord sorcery that could preserve life indefinitely.",
+            "Arch-Arcanist Malakor once sat beside Mayor Aldric II—Mayor Aldric III's father, grandson of Bursar Aldric I—on the civic council. Fearing the valley’s wards were fading, he descended into the Pale Crown Catacombs seeking pre-Accord sorcery that could preserve life indefinitely.",
             "Instead, the Pale Crown hollowed his humanity. When his apprentices tried to seal the scriptorium above him, Malakor’s risen knights overran the southern citadel—turning a thriving garrison town into the Haunted Ruins. Only Scholar Veyra still lingers inside the barricaded Scriptorium to record what remains.",
         ),
     ),
@@ -280,7 +280,7 @@ val WORLD_CHRONICLE_ENTRIES: List<StoryChronicleEntry> = listOf(
         region = BiomeId.IRONCRAG,
         excerpt = "An ambitious quartermaster turns desperate miners into a rival power along the eastern pass.",
         paragraphs = listOf(
-            "When Mayor Aldric raised tariffs to cover missing revenue and castle guards marched south without returning, quartermaster Vane broke away with half the eastern wagon escort. From a timber stockade in Ironcrag Foothills, he now holds Torin’s Dwarven Ember-Coal hostage.",
+            "When Mayor Aldric III raised tariffs to cover missing revenue and castle guards marched south without returning, quartermaster Vane broke away with half the eastern wagon escort. From a timber stockade in Ironcrag Foothills, he now holds Torin’s Dwarven Ember-Coal hostage.",
             "To Valenford’s smiths, Vane is a highwayman starving the forge. To prospectors struggling in the crags, he is a pragmatist offering coin and obsidian to anyone sharp enough to deal.",
         ),
     ),
@@ -292,7 +292,7 @@ val WORLD_CHRONICLE_ENTRIES: List<StoryChronicleEntry> = listOf(
         region = null,
         excerpt = "Every guild looks to uncommitted hands as three crises converge at once.",
         paragraphs = listOf(
-            "Torin needs ember-coal before his quench troughs go dry. Lyra needs eyes on the northern shrine before winter closes the trails. Aldric—and quietly, Alchemist Mira—both watch the southeastern road for word of a vanished courier carrying Valenford’s Sealed Tax Ledger.",
+            "Torin needs ember-coal before his quench troughs go dry. Lyra needs eyes on the northern shrine before winter closes the trails. Mayor Aldric III—and quietly, Alchemist Mira—both watch the southeastern road for word of a vanished courier carrying Valenford’s Sealed Tax Ledger.",
             "Whether you uphold the old guilds, broker your own fortune with frontier outlaws, chart every hidden sanctum across the six realms, or master spells and beasts alike, your ledger begins empty in Valenford square.",
         ),
     ),
@@ -316,9 +316,10 @@ val WORLD_CHRONICLE_ENTRIES: List<StoryChronicleEntry> = listOf(
         region = BiomeId.COAST,
         excerpt = "Water-stained ink from the last watch of the Sunlit Coast lighthouse before the Great Squall.",
         paragraphs = listOf(
-            "Three merchant barques weighed anchor before dusk, ignoring the scarlet tide-lanterns. By midnight, whitecaps swallowed the lower quay and carried copper chests, astrolabes, and whole racks of iron tackle into the outer reef.",
+            "Three merchant barques under Commodore Barret of the Gilded Gale weighed anchor before dusk, ignoring the scarlet tide-lanterns. By midnight, whitecaps swallowed the lower quay and carried copper chests, astrolabes, and whole racks of iron tackle into the outer reef.",
             "Old mariners still swear that when rain lashes the coast, the reef currents roll those sunken lockboxes right back toward shallow casting rocks.",
         ),
+        author = "Commodore Barret",
     ),
     StoryChronicleEntry(
         id = "chronicle_sunken_mint",
@@ -354,6 +355,19 @@ val WORLD_CHRONICLE_ENTRIES: List<StoryChronicleEntry> = listOf(
         paragraphs = listOf(
             "Not everything resting beneath Valenford's waves sleeps peacefully. Barnacle-encrusted idols, wailing amphorae, and bronze ship-bells carried down with lost crews still hum with siren resonance.",
             "Anglers bearing Mithril or Astral rods can ward off their hex and turn abyssal omens into rare fortune—yet reckless casters may wake drowned shades along the shore.",
+        ),
+        author = "Tidewatcher Eamon",
+    ),
+    StoryChronicleEntry(
+        id = "chronicle_vaelith",
+        chapter = "Pre-Accord Legend",
+        title = "Vaelith, Sovereign of the Outer Rift",
+        era = "Pre-Accord Legend · Haunted Ruins Outer Rim",
+        region = BiomeId.RUINS,
+        excerpt = "Before the First Accord raised four guildhalls, the primordial Elder Void-Dragon Vaelith circled the Starfall limestone south of Silverwind Brook.",
+        paragraphs = listOf(
+            "Unlike Ashen Caldera's ash-wyverns, Vaelith was never hatched from mountain magma. Pre-Accord stargazers carved warnings of a winged void-drake drawn to places where Starfall glass pierced deep limestone.",
+            "When Magister Caldris etched the First Accord lintels, those runes anchored the southern veil and drove Vaelith beyond the outer ridge. Fourteen years past, when Arch-Arcanist Malakor forced the Pale Crown onto his brow, the shock cracked the outer rim—allowing Vaelith to reclaim the ruins at (312, 292).",
         ),
     ),
 ) + MINOR_SITE_CHRONICLES
@@ -442,7 +456,7 @@ val NPC_DIRECTORY: List<NpcDirectoryEntry> = listOf(
         notes = "Sells basic ores, ingots, timber, rations, and taming treats; houses the Guild Master Anvil.",
     ),
     NpcDirectoryEntry(
-        id = "npc_aldric", name = "Mayor Aldric", role = "Town Mayor", zoneId = BiomeId.VALENFORD,
+        id = "npc_aldric", name = "Mayor Aldric III", role = "Town Mayor", zoneId = BiomeId.VALENFORD,
         location = "Valenford Town Hall & Armory (NE Plaza)",
         services = listOf("Armory & Provisions Market", "Contract"),
         questTitle = "The Mayor's Missing Ledger",

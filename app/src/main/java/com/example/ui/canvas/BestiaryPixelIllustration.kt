@@ -35,7 +35,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * Dedicated High-Clarity Pixel-Art Bestiary Illustration Canvas for all 32 tameable pets.
+ * Dedicated High-Clarity Pixel-Art Bestiary Illustration Canvas for all 31 tameable pets (plus untameable Lich Lord).
  * Renders a biome-themed pixel vignette backdrop, crisp 1px dark-ink outline around the creature,
  * full-clarity scaled pixel sprite, elemental sparkles, and Awakening star accents.
  */

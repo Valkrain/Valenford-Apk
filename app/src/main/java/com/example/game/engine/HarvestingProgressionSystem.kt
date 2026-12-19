@@ -307,18 +307,24 @@ fun performResourceNodeHarvest(
         spec.isHighTier &&
         p.hp > p.maxHp * 0.45
     if (isWildFrontier && Random.nextDouble() < 0.055) {
-        val guardKind = if (gatherSkill == SkillId.MINING) EnemyKind.GOLEM else EnemyKind.THORN_SPRITE
-        val guardName = if (gatherSkill == SkillId.MINING) "Seam-Crystal Guardian" else "Rootbound Bramble-Sprite"
+        val guardDefId = if (gatherSkill == SkillId.MINING) {
+            "enemy_valenford_harvest_guardian_golem"
+        } else {
+            "enemy_woods_harvest_bramble_sprite"
+        }
+        val guardDef = requireNotNull(WorldRegistry.enemy(guardDefId))
+        val guardKind = guardDef.enemyKind
+        val guardName = guardDef.name
         val zone = session.getZone()
         val gx = (node.x + (if (Random.nextBoolean()) 1.2 else -1.2)).coerceIn(4.0, (zone.map.width - 5).toDouble())
         val gy = (node.y + (if (Random.nextBoolean()) 1.2 else -1.2)).coerceIn(4.0, (zone.map.height - 5).toDouble())
-        val guardHp = 58.0 + spec.minSkill * 1.15
+        val guardHp = guardDef.baseStats.hp + spec.minSkill * 1.15
         zone.enemies += Enemy(
             id = "harvest_guard_${System.nanoTime()}",
             kind = guardKind,
             name = guardName,
-            disposition = CreatureDisposition.HOSTILE,
-            alignment = Alignment.NEUTRAL,
+            disposition = guardDef.baseStats.disposition,
+            alignment = guardDef.baseStats.alignment,
             provoked = true,
             x = gx,
             y = gy,
@@ -326,13 +332,13 @@ fun performResourceNodeHarvest(
             homeY = gy,
             hp = guardHp,
             maxHp = guardHp,
-            damage = 9.0 + spec.minSkill * 0.14,
-            speed = 2.6,
-            aggroRange = 9.0,
-            attackRange = 1.45,
-            attackCooldown = 1.35,
-            lootTable = listOf(spec.yieldTemplateId, "cracked_geode", "gem_sapphire", "fey_dust"),
-            goldDrop = (22 + spec.minSkill / 2) to (42 + spec.minSkill),
+            damage = guardDef.baseStats.damage + spec.minSkill * 0.14,
+            speed = guardDef.baseStats.speed,
+            aggroRange = guardDef.baseStats.aggroRange,
+            attackRange = guardDef.baseStats.attackRange,
+            attackCooldown = guardDef.baseStats.attackCooldown,
+            lootTable = listOf(spec.yieldTemplateId) + guardDef.lootDropIds,
+            goldDrop = (guardDef.xpOrCurrencyRewards.goldMin + spec.minSkill / 2) to (guardDef.xpOrCurrencyRewards.goldMax + spec.minSkill),
             zoneId = session.currentZone,
         )
         session.rebuildPartition(session.currentZone)

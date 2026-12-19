@@ -50,7 +50,7 @@ object QuestData {
                 ),
                 4 to QuestStepObjective.Composite(
                     listOf(
-                        QuestStepObjective.DefeatTarget("elite_grimjaw", 1, "Grimjaw the Mithril-Breaker (or Vane accord)"),
+                        QuestStepObjective.DefeatTarget("elite_grimjaw_golem", 1, "Grimjaw the Mithril-Breaker (or Vane accord)"),
                         QuestStepObjective.CollectItem("highland_stone_heart", 1),
                         QuestStepObjective.TalkToNpc("npc_orin_archivist", "Valenford Town Hall"),
                     )
@@ -62,11 +62,11 @@ object QuestData {
                         QuestStepObjective.TalkToNpc("npc_borin", "Caldera Forge Outpost"),
                     )
                 ),
-                6 to QuestStepObjective.SetFlag("accord_faction_pledged", "Pledge to Guild Compact, Arcane Covenant, or Frontier Charter"),
+                6 to QuestStepObjective.SetFlag("accord_faction_pledged", "Pledge the Reforged Accord"),
                 7 to QuestStepObjective.Composite(
                     listOf(
                         QuestStepObjective.TalkToNpc("npc_veyra_ruins", "Sealed Scriptorium"),
-                        QuestStepObjective.DefeatTarget("elite_vaelor", 1, "Lord Marshal Vaelor"),
+                        QuestStepObjective.DefeatTarget("elite_vaelor_knight", 1, "Lord Marshal Vaelor"),
                     )
                 ),
                 8 to QuestStepObjective.Composite(
@@ -83,7 +83,7 @@ object QuestData {
             rewards = QuestReward(gold = 180, fame = 40, note = "Deliver Ember-Coal to Torin or strike a pact with Chief Vane."),
             stepObjectives = mapOf(
                 0 to QuestStepObjective.TalkToNpc("npc_torin", "Valenford Guild Smithy"),
-                1 to QuestStepObjective.CollectItem("ember_coal", 1, altItemId = "iron_ingot", altQuantity = 3),
+                1 to QuestStepObjective.CollectItem("dwarven_coal", 1, altItemId = "iron_ingot", altQuantity = 3),
                 2 to QuestStepObjective.TalkToNpc("npc_torin", "Valenford Guild Smithy or Chief Vane's Stockade"),
             ),
         ),
@@ -112,7 +112,7 @@ object QuestData {
                 0 to QuestStepObjective.TalkToNpc("npc_bramwell", "The Hearthstone Tavern"),
                 1 to QuestStepObjective.Composite(
                     listOf(
-                        QuestStepObjective.CollectItem("hearthloaf_bread", 2, altItemId = "roasted_venison", altQuantity = 2),
+                        QuestStepObjective.CollectItem("hearth_bread", 2, altItemId = "roasted_venison", altQuantity = 2),
                         QuestStepObjective.TalkToNpc("npc_lyra", "Valenford North Gate"),
                     )
                 ),
@@ -154,12 +154,18 @@ object QuestData {
         ),
         "sanctuary_vigil" to QuestMeta(
             giverNpcId = "npc_healer_town",
-            rewards = QuestReward(gold = 115, fame = 30, reputation = 10, skillXp = mapOf(SkillId.MAGERY to 1.8)),
+            rewards = QuestReward(
+                gold = 165,
+                fame = 35,
+                reputation = 22,
+                items = mapOf("healing_potion" to 3),
+                skillXp = mapOf(SkillId.MAGERY to 2.5),
+            ),
             stepObjectives = mapOf(
                 0 to QuestStepObjective.TalkToNpc("npc_healer_town", "Sanctuary of Light"),
-                1 to QuestStepObjective.TalkToNpc("npc_healer_val_field", "Valenford Western Road (102, 186)"),
-                2 to QuestStepObjective.TalkToNpc("npc_healer_wandering_1", "Whispering Woods Trail (180, 228)"),
-                3 to QuestStepObjective.TalkToNpc("npc_healer_town", "Sanctuary of Light"),
+                1 to QuestStepObjective.TalkToNpc("npc_healer_val_field", "West Road (102, 186)"),
+                2 to QuestStepObjective.TalkToNpc("npc_healer_wandering_1", "Whispering Woods (180, 228)"),
+                3 to QuestStepObjective.TalkToNpc("npc_healer_town", "Valenford Sanctuary"),
             ),
         ),
         "chronicle_of_stones" to QuestMeta(
@@ -182,7 +188,13 @@ object QuestData {
         ),
         "trapper_snare_line" to QuestMeta(
             giverNpcId = "npc_yara_woods",
-            rewards = QuestReward(gold = 140, fame = 32, note = "3x Cured Hide yields Silken Snare; 2x Fey Dust yields Rune Tether."),
+            rewards = QuestReward(
+                gold = 170,
+                fame = 35,
+                items = mapOf("silken_snare" to 3),
+                skillXp = mapOf(SkillId.TAMING to 3.2),
+                note = "Fey-Dust turn-in grants 210g, 40 Fame, 2x rune_tether, and +3.8 Taming XP.",
+            ),
             stepObjectives = mapOf(
                 0 to QuestStepObjective.TalkToNpc("npc_yara_woods", "Whispering Brook Camp"),
                 1 to QuestStepObjective.CollectItem("cured_hide", 3, altItemId = "fey_dust", altQuantity = 2),
@@ -214,10 +226,20 @@ object QuestData {
         ),
         "borins_obsidian_temper" to QuestMeta(
             giverNpcId = "npc_borin",
-            rewards = QuestReward(gold = 340, fame = 80, skillXp = mapOf(SkillId.BLACKSMITHING to 3.5)),
+            rewards = QuestReward(
+                gold = 320,
+                fame = 65,
+                items = mapOf("caldera_cinder_chili" to 2),
+                skillXp = mapOf(SkillId.BLACKSMITHING to 4.5),
+            ),
             stepObjectives = mapOf(
                 0 to QuestStepObjective.TalkToNpc("npc_borin", "Caldera Forge Outpost"),
-                1 to QuestStepObjective.CollectItem("wyvern_scale", 1, altItemId = "obsidian_shard", altQuantity = 2),
+                1 to QuestStepObjective.Composite(
+                    listOf(
+                        QuestStepObjective.CollectItem("obsidian_shard", 2),
+                        QuestStepObjective.DefeatTarget("elite_ignis_wyvern", 1, "Ignis the Cinder-Tyrant"),
+                    )
+                ),
                 2 to QuestStepObjective.TalkToNpc("npc_borin", "Caldera Forge Outpost"),
             ),
         ),
@@ -244,7 +266,7 @@ object QuestData {
             rewards = QuestReward(gold = 85, fame = 18),
             stepObjectives = mapOf(
                 0 to QuestStepObjective.TalkToNpc("npc_tomas_shepherd", "Westfield Shepherd's Shack"),
-                1 to QuestStepObjective.DefeatTarget("meadow_predator", 3, "Meadow Foxes, Wolves, or Boars"),
+                1 to QuestStepObjective.DefeatTarget("wolf", 3, "Meadow Foxes, Wolves, or Boars"),
             ),
         ),
         "fernhollow_yew_wards" to QuestMeta(
@@ -252,7 +274,7 @@ object QuestData {
             rewards = QuestReward(gold = 110, fame = 24, skillXp = mapOf(SkillId.LUMBERJACKING to 2.0)),
             stepObjectives = mapOf(
                 0 to QuestStepObjective.TalkToNpc("npc_garret_woodsman", "Fernhollow Woodsman's Hut"),
-                1 to QuestStepObjective.CollectItem("yew_log", 3),
+                1 to QuestStepObjective.CollectItem("yew_timber", 3),
             ),
         ),
         "driftwood_tide_nets" to QuestMeta(
@@ -260,7 +282,7 @@ object QuestData {
             rewards = QuestReward(gold = 120, fame = 26, skillXp = mapOf(SkillId.FISHING to 2.0)),
             stepObjectives = mapOf(
                 0 to QuestStepObjective.TalkToNpc("npc_maris_fisher", "Driftwood Fisher's Hut"),
-                1 to QuestStepObjective.DefeatTarget("sandcrab", 3, "Coral Sandcrabs or Reef Drakes"),
+                1 to QuestStepObjective.DefeatTarget("crab", 3, "Coral Sandcrabs or Reef Drakes"),
             ),
         ),
         "assay_ore_samples" to QuestMeta(
@@ -308,14 +330,63 @@ object QuestData {
                         } else {
                             QuestStepObjective.SetFlag("quest:${q.id}:step_$stepIdx", desc)
                         }
-                    QuestStep(
-                        stepIndex = stepIdx,
-                        description = desc,
-                        objectiveType = objective,
-                        completionFlag = if (stepIdx >= 99) "quest:${q.id}:complete" else "quest:${q.id}:step_$stepIdx",
-                        actLabel = q.actLabels[stepIdx],
-                    )
+                    val patchedStep = when {
+                        q.id == "main_accord_saga" && stepIdx == 6 -> QuestStep(
+                            stepIndex = 6,
+                            actLabel = "Act VI · Council of Valenford",
+                            description = "Pledge the Reforged Anvil Core to Guild Compact (Torin or Aldric), Arcane Covenant (Mira), or Frontier Charter (Captain Lyra—or Chief Vane if already allied).",
+                            objectiveType = QuestStepObjective.SetFlag(
+                                flagId = "accord_faction_pledged",
+                                label = "Pledge the Reforged Accord",
+                            ),
+                            completionFlag = "main_accord_act6_complete",
+                        )
+                        q.id == "sanctuary_vigil" && stepIdx == 1 -> QuestStep(
+                            stepIndex = 1,
+                            description = "Deliver 1x Consecrated Vigil Oil to Wandering Healer Linnea on the western meadow road.",
+                            objectiveType = objective,
+                            completionFlag = "sanctuary_vigil_step1",
+                        )
+                        q.id == "sanctuary_vigil" && stepIdx == 2 -> QuestStep(
+                            stepIndex = 2,
+                            description = "Deliver 1x Consecrated Vigil Oil to Wandering Healer Galen in Whispering Woods.",
+                            objectiveType = objective,
+                            completionFlag = "sanctuary_vigil_step2",
+                        )
+                        q.id == "sanctuary_vigil" && stepIdx == 3 -> QuestStep(
+                            stepIndex = 3,
+                            description = "Return to Healer Elara inside the Sanctuary of Light.",
+                            objectiveType = objective,
+                            completionFlag = "sanctuary_vigil_complete",
+                        )
+                        q.id == "trapper_snare_line" && stepIdx == 1 -> QuestStep(
+                            stepIndex = 1,
+                            description = "Bring 3x Cured Hide OR 2x Luminous Fey-Pollen to Trapper Yara.",
+                            objectiveType = objective,
+                            completionFlag = "trapper_snare_line_complete",
+                        )
+                        q.id == "borins_obsidian_temper" && stepIdx == 1 -> QuestStep(
+                            stepIndex = 1,
+                            description = "Gather 2x Obsidian Shard and slay Ignis the Cinder-Tyrant (or bring a Cinderheart Scale) for Hermit Smith Borin.",
+                            objectiveType = objective,
+                            completionFlag = "borins_obsidian_temper_complete",
+                        )
+                        else -> QuestStep(
+                            stepIndex = stepIdx,
+                            description = desc,
+                            objectiveType = objective,
+                            completionFlag = if (stepIdx >= 99) "quest:${q.id}:complete" else "quest:${q.id}:step_$stepIdx",
+                            actLabel = q.actLabels[stepIdx],
+                        )
+                    }
+                    patchedStep
                 }
+            val patchedSummary = when (q.id) {
+                "sanctuary_vigil" -> "Carry Healer Elara's Consecrated Vigil Oil to Wandering Healer Linnea on the west road and Wandering Healer Galen in Whispering Woods."
+                "trapper_snare_line" -> "Supply Trapper Yara with either 3x Cured Hide for snare leather or 2x Luminous Fey-Pollen for rune-tethers."
+                "borins_obsidian_temper" -> "Bring 2x Obsidian Shard and prove your mettle against Ignis the Cinder-Tyrant so Hermit Smith Borin can test volcanic temper."
+                else -> q.summary
+            }
             out[q.id] = QuestDefinition(
                 id = q.id,
                 title = q.title,
@@ -323,7 +394,7 @@ object QuestData {
                 giverLabel = q.giver,
                 category = q.category,
                 region = q.region,
-                summary = q.summary,
+                summary = patchedSummary,
                 prerequisiteQuestIds = meta?.prerequisiteQuestIds.orEmpty(),
                 requiredFlags = meta?.requiredFlags.orEmpty(),
                 steps = steps,

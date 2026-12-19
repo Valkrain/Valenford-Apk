@@ -445,14 +445,18 @@ private fun spawnTreasureGuardians(
     val count = if (clue.tier >= 3 || clue.kind == TreasureClueKind.DUNGEON) 3 else 2
     val ids = mutableListOf<String>()
 
-    val (kind, baseName, hp, dmg, spd, loot) = when (clue.zoneId) {
-        BiomeId.WOODS -> GuardianSpec(EnemyKind.GLOOM_STALKER, "Relic Warden Stalker", 95.0, 14.0, 3.3, listOf("fey_dust", "yew_timber", "healing_potion"))
-        BiomeId.COAST -> GuardianSpec(EnemyKind.TIDE_DRAKE, "Sunken Reef Guardian", 105.0, 15.0, 3.1, listOf("silken_snare", "gem_sapphire", "mana_potion"))
-        BiomeId.IRONCRAG -> GuardianSpec(EnemyKind.GOLEM, "Vault Sentinel Golem", 130.0, 17.0, 2.5, listOf("iron_ingot", "mithril_ore", "blank_runestone"))
-        BiomeId.CALDERA -> GuardianSpec(EnemyKind.EMBER_SALAMANDER, "Cinder-Vault Drake", 155.0, 20.0, 3.2, listOf("wyvern_scale", "obsidian_shard", "gem_sunstone"))
-        BiomeId.RUINS -> GuardianSpec(EnemyKind.SKELETON, "Pale Crown Custodian", 150.0, 19.0, 3.0, listOf("ectoplasm", "mithril_ingot", "soul_seal"))
-        BiomeId.VALENFORD -> GuardianSpec(EnemyKind.BANDIT_ARCHER, "Tomb Raider Ambush", 72.0, 12.0, 3.1, listOf("copper_ingot", "lockpick", "bandage"))
+    val guardianId = when (clue.zoneId) {
+        BiomeId.WOODS -> "enemy_woods_relic_warden_stalker"
+        BiomeId.COAST -> "enemy_coast_sunken_reef_guardian"
+        BiomeId.IRONCRAG -> "enemy_ironcrag_vault_sentinel_golem"
+        BiomeId.CALDERA -> "enemy_caldera_cinder_vault_drake"
+        BiomeId.RUINS -> "enemy_ruins_pale_crown_custodian"
+        BiomeId.VALENFORD -> "enemy_valenford_tomb_raider_ambush"
     }
+    val gDef = requireNotNull(WorldRegistry.enemy(guardianId))
+    val (kind, baseName, hp, dmg, spd, loot) = GuardianSpec(
+        gDef.enemyKind, gDef.name, gDef.baseStats.hp, gDef.baseStats.damage, gDef.baseStats.speed, gDef.lootDropIds,
+    )
 
     for (i in 0 until count) {
         val ang = (Math.PI * 2.0 / count) * i + 0.5

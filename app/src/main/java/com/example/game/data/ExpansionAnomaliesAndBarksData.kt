@@ -203,6 +203,18 @@ val NPC_AFTERMATH_BARKS: Map<String, List<String>> = mapOf(
     "arcanist_archived" to listOf(
         "Orin's new ward-page in Town Hall gives me chills.",
     ),
+    "wellspring_concealed" to listOf(
+        "Odd hush over the eastern ditch lately—nobody asks about the seal.",
+        "Funny how quickly those ledger clerks moved on from the spring.",
+    ),
+    "bell_salvaged" to listOf(
+        "Shame that old Silverwind bell went to scrap—the valley feels quieter.",
+        "No evening chime off the brook anymore, just wind through the reeds.",
+    ),
+    "arcanist_absorbed" to listOf(
+        "Blue sparks still prickle the air near the square after your study.",
+        "They say you carry a spark of old Caldris's lore right in your stride.",
+    ),
 )
 
 val COMPANION_BARKS: List<String> = listOf(

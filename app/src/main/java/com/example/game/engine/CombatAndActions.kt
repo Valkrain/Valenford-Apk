@@ -376,15 +376,12 @@ fun handleEnemyDeath(
     if (en.lootTable.isNotEmpty()) {
         val count = if (en.isBoss || en.isElite) 2 else 1
         repeat(count) {
-            val tpl = en.lootTable.random()
-            val mapped = if (tpl == "raw_hide") "cured_hide" else if (tpl == "venison") "roasted_venison" else tpl
+            val mapped = en.lootTable.random()
             if (mapped == "tax_ledger") {
                 val ledgerQuest = session.quests.firstOrNull { it.id == "mayors_ledger" }
                 if (ledgerQuest != null && ledgerQuest.stage >= 1 && ledgerQuest.stage < 99) {
                     dropItems += createItemFromTemplate("tax_ledger", 1)
                 }
-            } else if (mapped == "dwarven_coal") {
-                dropItems += createItemFromTemplate("dwarven_coal", 1)
             } else {
                 dropItems += createItemFromTemplate(mapped, 1)
             }
@@ -401,6 +398,9 @@ fun handleEnemyDeath(
     val isBeast = en.kind in setOf(
         EnemyKind.WOLF, EnemyKind.BOAR, EnemyKind.STAG, EnemyKind.FOX,
         EnemyKind.HARE, EnemyKind.RAM, EnemyKind.ASH_WYVERN, EnemyKind.TIDE_DRAKE,
+        EnemyKind.IRONBACK_BEAR, EnemyKind.STORMCREST_GRIFFIN, EnemyKind.FROSTMANE_MANTICORE,
+        EnemyKind.PEREGRINE_FALCON, EnemyKind.MOONVEIL_UNICORN, EnemyKind.CRAB,
+        EnemyKind.EMBER_SALAMANDER, EnemyKind.GLOOM_STALKER,
     )
     if (isBeast) {
         if (Random.nextDouble() < 0.45 + survSkill * 0.004) {
@@ -434,7 +434,11 @@ fun handleEnemyDeath(
     // Lost Spell Scroll drop from bosses, elites & mystic enemies
     val scrollChance = when {
         en.isBoss || en.isElite -> 0.58
-        en.kind in setOf(EnemyKind.LICH_LORD, EnemyKind.GOLEM, EnemyKind.ASH_WYVERN, EnemyKind.TIDE_DRAKE, EnemyKind.GLOOM_STALKER) -> 0.14
+        en.kind in setOf(
+            EnemyKind.LICH_LORD, EnemyKind.GOLEM, EnemyKind.ASH_WYVERN, EnemyKind.TIDE_DRAKE,
+            EnemyKind.GLOOM_STALKER, EnemyKind.ASTRAL_SENTINEL, EnemyKind.ELDER_VOID_DRAGON,
+            EnemyKind.CINDERBORN_PHOENIX, EnemyKind.CRYSTAL_FOX, EnemyKind.MOONVEIL_UNICORN,
+        ) -> 0.14
         else -> 0.025
     }
     val scrollTier = if (en.isBoss || en.isElite) 3 else 2
@@ -442,12 +446,12 @@ fun handleEnemyDeath(
         dropItems += scroll
     }
 
-    if (en.kind == EnemyKind.LICH_LORD) {
+    if (en.id == "boss_malakor") {
         val ledgerQuest = session.quests.firstOrNull { it.id == "mayors_ledger" }
         if (ledgerQuest != null && ledgerQuest.stage == 1 && dropItems.none { it.templateId == "tax_ledger" }) {
             dropItems += createItemFromTemplate("tax_ledger", 1)
             ledgerQuest.stage = 2
-            setStatus(session, "Malakor fell! Recovered the Sealed Tax Ledger — return to Mayor Aldric or speak to Mira.")
+            setStatus(session, "Malakor fell! Recovered the Sealed Tax Ledger — return to Mayor Aldric III or speak to Mira.")
         }
         val saga = session.quests.firstOrNull { it.id == "main_accord_saga" }
         if (saga != null && saga.stage == 8) {
@@ -467,13 +471,13 @@ fun handleEnemyDeath(
         if (en.eliteId == "elite_fenris_alpha") {
             wolfBane.subProgress = wolfBane.subGoal
             spawnFloatingText(session, en.x, en.y - 1.4, "Wolf Pack Broken!", "#fbbf24", 1.8)
-            setStatus(session, "Fenris the Pale Alpha slain! Return to Ranger Kaelen at Timberwatch.")
+            setStatus(session, "Fenris the Gloom-Fang slain! Return to Watch-Scout Kaelen at Timberwatch.")
         } else if (en.kind == EnemyKind.WOLF || en.kind == EnemyKind.THORN_SPRITE) {
             if (wolfBane.subProgress < wolfBane.subGoal) {
                 wolfBane.subProgress += 1
                 spawnFloatingText(session, en.x, en.y - 1.3, "Pack Culled ${wolfBane.subProgress}/${wolfBane.subGoal}", "#fbbf24", 1.4)
                 if (wolfBane.subProgress >= wolfBane.subGoal) {
-                    setStatus(session, "Northern wolf pack culled (${wolfBane.subGoal}/${wolfBane.subGoal})! Report back to Ranger Kaelen.")
+                    setStatus(session, "Northern wolf pack culled (${wolfBane.subGoal}/${wolfBane.subGoal})! Report back to Watch-Scout Kaelen.")
                 }
             }
         }
